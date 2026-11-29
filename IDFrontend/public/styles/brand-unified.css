@@ -96,20 +96,3 @@ a:focus-visible,button:focus-visible,summary:focus-visible{
   .sk-static-bottom-nav{gap:10px;}
   .sk-static-bottom-nav a{width:61px;height:60px;min-height:60px;flex-basis:61px;border-radius:22px;}
 }
-
-/* Match the SK Calendar customer palette on crawlable service pages. */
-:root{--ink:#2e2538;--teal:#84277e;--deep:#6e2069;--gold:#84277e;--cream:#faf8fc;--line:#e9e1ed}
-html,body{background:#faf8fc;color:#2e2538}
-a,.eyebrow,.section-kicker,.feature .number{color:#84277e}
-.site-header,header,header nav,.site-header .nav{background:#fff;border-color:#e9e1ed;color:#2e2538}
-.hero{background:#eee5f2;color:#2e2538;border-color:#e9e1ed;border-radius:20px}
-.hero h1,.hero .lead,.hero .eyebrow{color:#2e2538}
-.hero-art{background:#f9f5fb;border-color:#e9e1ed}
-.btn-primary,.actions .button:first-child,.button:not(.alt),.hero .btn-primary{background:#84277e;color:white;border-color:#84277e;border-radius:12px}
-.btn-outline{color:#84277e;border-color:#84277e}
-.nav-call,.btn-green,.button.alt,.btn.alt,.links a{background:#f3edf6;color:#84277e;border-color:#e9e1ed}
-.feature,.card,.box,.contact-card,.service-area,.faq details{border-color:#e9e1ed;border-radius:15px;box-shadow:0 3px 14px #43244d08}
-.why{background:#f3edf6;border-color:#e9e1ed}
-.sk-static-bottom-nav a{border-radius:16px;border-color:#e9e1ed;color:#84277e;box-shadow:0 4px 16px #43244d16}
-.sk-static-bottom-nav a:hover{background:#eee5f2}
-a:focus-visible,button:focus-visible,summary:focus-visible{outline-color:#84277e}
