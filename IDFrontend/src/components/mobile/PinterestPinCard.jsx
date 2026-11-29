@@ -1,12 +1,23 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {productPath} from '../../utils/productUrl';
 import { FaHeart, FaRegHeart, FaWhatsapp } from 'react-icons/fa';
 import { useFavorites } from '../../context/FavoritesContext';
-import { optimizedImage } from '../../utils/media';
+import { imageCandidates } from '../../utils/media';
 import {recordDesignInterest} from './interestRank.mjs';
 import { trackWhatsAppClick,trackAnalyticsEvent } from '../../hooks/useAnalytics';
 import { saveEnquiryLead } from '../../hooks/useWhatsApp';
+
+function PinImage({image,title,index}) {
+  const candidates=imageCandidates(image,540);
+  const [attempt,setAttempt]=useState(0),[loaded,setLoaded]=useState(false);
+  const src=candidates[attempt];
+  if(!src)return <span className="sk-pin-image-unavailable" role="img" aria-label={title+' image unavailable'}>Image unavailable</span>;
+  return <span className={'sk-pin-image-frame'+(loaded?' is-loaded':'')}>
+    {!loaded&&<span className="sk-pin-image-placeholder sk-pin-skeleton-cover" aria-hidden="true"/>}
+    <img key={src} src={src} alt={title+' custom design by SANJU SK Digital, Gondia'} loading={index<3?'eager':'lazy'} decoding="async" width="480" height="600" onLoad={()=>setLoaded(true)} onError={()=>{setLoaded(false);setAttempt(i=>i+1)}}/>
+  </span>;
+}
 
 function PinterestPinCard({ product, index = 0, categoryName = '', whatsappNumber = '919372333633' }) {
   const { favorites, toggleFavorite } = useFavorites();
@@ -42,10 +53,8 @@ function PinterestPinCard({ product, index = 0, categoryName = '', whatsappNumbe
     <article className={'sk-pin-card sk-pin-shape-' + (index % 5)}>
       <div className="sk-pin-cover-wrap">
         <Link to={url} state={{ product }} onClick={openPin} className="sk-pin-cover" aria-label={'Open ' + product.title}>
-          {image ? <img src={optimizedImage(image, 540)}
-            alt={product.title + ' custom design by SANJU SK Digital, Gondia'}
-            loading={index < 3 ? 'eager' : 'lazy'} decoding="async" width="480" height="600"/> :
-            <span className="sk-pin-no-image" aria-label="Image unavailable">✦</span>}
+          {image ? <PinImage key={image} image={image} title={product.title} index={index}/> :
+            <span className="sk-pin-image-unavailable" role="img" aria-label="Image unavailable">Image unavailable</span>}
         </Link>
         <a href={whatsapp} target="_blank" rel="noopener noreferrer"
           className="sk-pin-hover-quote" onClick={enquire}>

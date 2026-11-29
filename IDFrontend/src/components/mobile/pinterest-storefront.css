@@ -361,3 +361,11 @@
   .sk-pin-header .sk-pin-brand-name strong{font-size:15px;}
   .sk-pin-header .sk-pin-brand-name small{font-size:10px;}
 }
+
+/* Keep failed image requests from exposing oversized broken-image alt text.
+   Successful uploads keep their own dimensions and original gallery styling. */
+.sk-pin-image-frame{display:block;position:relative;width:100%;}
+.sk-pin-image-frame:not(.is-loaded){aspect-ratio:var(--sk-pin-aspect,.83);}
+.sk-pin-image-frame:not(.is-loaded)>img{position:absolute;inset:0;opacity:0;width:100%;height:100%;}
+.sk-pin-image-placeholder{position:absolute;inset:0;border-radius:inherit;}
+.sk-pin-image-unavailable{display:grid;place-items:center;width:100%;aspect-ratio:var(--sk-pin-aspect,.83);background:#f4f3f1;color:#777;font-size:12px;text-align:center;padding:12px;}

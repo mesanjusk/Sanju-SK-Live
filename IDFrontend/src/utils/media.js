@@ -13,3 +13,10 @@ export function optimizedImage(src, width = 720) {
     return url.toString();
   } catch { return src; }
 }
+
+// Prefer the optimized image, but keep the actual uploaded URL as a fallback.
+export function imageCandidates(src,width=720){
+  if(typeof src!=='string'||!src.trim())return [];
+  const original=src.trim().replace(/^http:\/\/res\.cloudinary\.com\//i,'https://res.cloudinary.com/');
+  return [...new Set([optimizedImage(original,width),original].filter(Boolean))];
+}
