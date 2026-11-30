@@ -1,0 +1,1 @@
+import Editor from '../../editor';export default async function Page({params}){const {token}=await params;return <Editor token={token}/>}

@@ -1,0 +1,1440 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --radius: 0.75rem;
+
+  /* SK Digital lavender wedding palette — soft lavender, plum, ivory and antique gold. */
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.285 0.045 305);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.285 0.045 305);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.285 0.045 305);
+
+  --primary: oklch(0.42 0.095 305);
+  --primary-foreground: oklch(0.985 0.012 305);
+  --secondary: oklch(0.95 0.035 305);
+  --secondary-foreground: oklch(0.34 0.07 305);
+  --muted: oklch(0.975 0.018 305);
+  --muted-foreground: oklch(0.52 0.04 305);
+  --accent: oklch(0.72 0.10 80);
+  --accent-foreground: oklch(0.30 0.06 305);
+  --destructive: oklch(0.58 0.17 24);
+
+  --border: oklch(0.84 0.045 305);
+  --input: oklch(0.89 0.038 305);
+  --ring: oklch(0.64 0.085 305);
+
+  --chart-1: oklch(0.75 0.12 340);
+  --chart-2: oklch(0.75 0.09 200);
+  --chart-3: oklch(0.7 0.08 250);
+  --chart-4: oklch(0.85 0.1 90);
+  --chart-5: oklch(0.78 0.1 150);
+
+  --sidebar: oklch(1 0 0);
+  --sidebar-foreground: oklch(0.34 0.065 305);
+  --sidebar-primary: oklch(0.56 0.11 305);
+  --sidebar-primary-foreground: oklch(0.99 0.006 305);
+  --sidebar-accent: oklch(0.92 0.045 305);
+  --sidebar-accent-foreground: oklch(0.34 0.07 305);
+  --sidebar-border: oklch(0.89 0.035 305);
+  --sidebar-ring: oklch(0.69 0.08 305);
+}
+
+.dark {
+  --background: oklch(0.19 0.012 55);
+  --foreground: oklch(0.91 0.04 82);
+  --card: oklch(0.235 0.014 55);
+  --card-foreground: oklch(0.91 0.04 82);
+  --popover: oklch(0.235 0.014 55);
+  --popover-foreground: oklch(0.91 0.04 82);
+
+  --primary: oklch(0.76 0.08 78);
+  --primary-foreground: oklch(0.2 0.014 55);
+  --secondary: oklch(0.3 0.02 58);
+  --secondary-foreground: oklch(0.91 0.04 82);
+  --muted: oklch(0.29 0.018 56);
+  --muted-foreground: oklch(0.69 0.035 78);
+  --accent: oklch(0.55 0.07 75);
+  --accent-foreground: oklch(0.94 0.04 82);
+  --destructive: oklch(0.64 0.15 24);
+
+  --border: oklch(0.72 0.05 77 / 22%);
+  --input: oklch(0.75 0.05 77 / 22%);
+  --ring: oklch(0.73 0.08 77);
+
+  --chart-1: oklch(0.75 0.12 340);
+  --chart-2: oklch(0.7 0.11 200);
+  --chart-3: oklch(0.72 0.1 250);
+  --chart-4: oklch(0.8 0.11 90);
+  --chart-5: oklch(0.75 0.11 150);
+
+  --sidebar: oklch(0.25 0.025 320);
+  --sidebar-foreground: oklch(0.94 0.02 320);
+  --sidebar-primary: oklch(0.72 0.1 340);
+  --sidebar-primary-foreground: oklch(0.2 0.03 320);
+  --sidebar-accent: oklch(0.31 0.03 320);
+  --sidebar-accent-foreground: oklch(0.94 0.02 320);
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: oklch(0.72 0.1 340);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-playfair);
+  --font-script: var(--font-great-vibes);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(circle at 12% 0%, rgba(170, 142, 205, 0.10), transparent 24rem),
+      radial-gradient(circle at 95% 8%, rgba(196, 167, 219, 0.08), transparent 26rem);
+  }
+}
+
+@layer components {
+  .wedding-shell {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 10% 10%, rgba(181, 153, 211, 0.14), transparent 24rem),
+      radial-gradient(circle at 90% 14%, rgba(203, 178, 222, 0.10), transparent 28rem),
+      linear-gradient(180deg, #ffffff 0%, #faf6fd 48%, #ffffff 100%);
+  }
+
+  .wedding-pattern {
+    background-image:
+      radial-gradient(circle at 20% 20%, rgba(173, 133, 68, 0.12) 0 1.5px, transparent 2.1px),
+      radial-gradient(circle at 70% 70%, rgba(72, 58, 45, 0.08) 0 1.5px, transparent 2.1px);
+    background-size: 42px 42px, 56px 56px;
+  }
+
+  .wedding-orb {
+    position: absolute;
+    border-radius: 999px;
+    filter: blur(6px);
+    opacity: 0.72;
+    animation: wedding-float 7s ease-in-out infinite;
+  }
+
+  .wedding-orb:nth-child(2) {
+    animation-delay: -2.2s;
+  }
+
+  .wedding-orb:nth-child(3) {
+    animation-delay: -4.1s;
+  }
+
+  .wedding-glass {
+    border: 1px solid rgba(159, 126, 189, 0.34);
+    background: rgba(252, 248, 255, 0.86);
+    box-shadow:
+      0 24px 70px rgba(53, 42, 30, 0.10),
+      inset 0 1px 0 rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(18px);
+  }
+
+  .wedding-card {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(160, 128, 189, 0.30);
+    background:
+      linear-gradient(145deg, rgba(255, 252, 255, 0.98), rgba(241, 232, 248, 0.96));
+    box-shadow:
+      0 18px 45px rgba(55, 43, 29, 0.10),
+      0 2px 0 rgba(255, 255, 255, 0.82) inset;
+  }
+
+  .wedding-card::after {
+    content: "";
+    position: absolute;
+    inset: -45% auto auto -25%;
+    width: 65%;
+    height: 180%;
+    transform: rotate(22deg);
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+    animation: wedding-shine 6s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  .wedding-cta {
+    border: 1px solid rgba(143, 105, 166, 0.28);
+    background: linear-gradient(135deg, #6c4b7e, #8a67a0 52%, #a987bd);
+    color: #ffffff;
+    box-shadow: 0 14px 34px rgba(44, 35, 25, 0.24);
+  }
+
+  .wedding-cta:hover {
+    transform: translateY(-2px) scale(1.015);
+    box-shadow: 0 18px 42px rgba(63, 48, 29, 0.30);
+  }
+
+  .wedding-gold {
+    background: linear-gradient(135deg, #ede3f4, #cdb8dc 55%, #9b78b0);
+    color: #4b3659;
+  }
+
+  .wedding-title {
+    background: linear-gradient(110deg, #4b3659 0%, #76508c 34%, #a884ba 52%, #4b3659 100%);
+    background-size: 220% 100%;
+    animation: royal-title-sweep 8s ease-in-out infinite;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .wedding-badge {
+    border: 1px solid rgba(166, 133, 188, 0.34);
+    background: rgba(248, 243, 252, 0.92);
+    color: #5f476c;
+    box-shadow: 0 8px 24px rgba(63, 49, 29, 0.08);
+  }
+}
+
+@layer components {
+  .pill-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 999px;
+    padding: 13px 22px;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  /* ---------------------------------------------------------------------
+     Live editor affordances. These only ever apply inside the editor —
+     the public invitation renders the same components without them, so
+     nothing here can leak into what guests see.
+     --------------------------------------------------------------------- */
+
+  .inv-editable {
+    display: inline-block;
+    position: relative;
+    cursor: text;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--inv-accent) 45%, transparent);
+    background: color-mix(in srgb, var(--inv-accent) 7%, transparent);
+    padding: 0 6px;
+    margin: 0 -2px;
+    transition:
+      box-shadow 0.15s ease,
+      background 0.15s ease;
+    /* A tap on a heading should open the caret, never select the word. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .inv-editable:hover,
+  .inv-editable:focus-visible {
+    box-shadow: inset 0 0 0 1.5px var(--inv-accent);
+    background: color-mix(in srgb, var(--inv-accent) 14%, transparent);
+    outline: none;
+  }
+
+  .inv-editable[data-editing="true"] {
+    /* An emptied field still has to be a caret someone can see and tap. */
+    min-width: 2ch;
+    box-shadow: inset 0 0 0 1.5px var(--inv-accent);
+    background: color-mix(in srgb, var(--inv-background) 88%, white 12%);
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+  }
+
+  .inv-editable-empty {
+    opacity: 0.55;
+    font-style: italic;
+  }
+
+  /* The tappable strip a section shows for things that aren't text —
+     "Change photos", "Add a ceremony", "Change music". */
+  .inv-edit-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px dashed color-mix(in srgb, var(--inv-accent) 60%, transparent);
+    background: color-mix(in srgb, var(--inv-background) 82%, white 18%);
+    color: var(--inv-primary);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .inv-edit-chip:active {
+    transform: scale(0.97);
+  }
+
+  /* The invitation's own floating controls (language, music) sit above every
+     section by design. While an editor sheet is open they would sit above
+     that too, so they step out of the way until it closes. */
+  .inv-sheet-open .inv-float {
+    display: none;
+  }
+}
+
+@keyframes petal-fall {
+  0% {
+    transform: translateY(-10%) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(115vh) translateX(var(--drift)) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sparkle-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Artwork belongs behind the text, above every section's stock background. */
+.inv-section-artwork section {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+/* Theme studio option: remove the opaque content card while keeping readable text. */
+.inv-section-no-box section > div,
+.inv-section-no-box section > div > div,
+.inv-section-no-box section [class*="rounded-[20px]"] {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.inv-section-no-box section [class*="rounded-[20px]"] {
+  border-color: transparent !important;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+  }
+
+  /* Let the full invitation flow across pages instead of clipping mid-section. */
+  main {
+    height: auto !important;
+    overflow: visible !important;
+  }
+}
+
+
+@keyframes wedding-float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -18px, 0) scale(1.04); }
+}
+
+@keyframes wedding-shine {
+  0%, 72%, 100% { transform: translateX(-140%) rotate(22deg); opacity: 0; }
+  82% { opacity: 0.7; }
+  94% { transform: translateX(290%) rotate(22deg); opacity: 0; }
+}
+
+@keyframes wedding-pulse {
+  0%, 100% { transform: scale(1); opacity: .7; }
+  50% { transform: scale(1.18); opacity: 1; }
+}
+
+
+/* Invitation preview motion system ------------------------------------------------ */
+.wedding-mockup-primary {
+  animation: wedding-mockup-primary 5.8s ease-in-out infinite;
+  transform-origin: 50% 70%;
+  will-change: transform;
+}
+
+.wedding-mockup-side,
+.wedding-float-left,
+.wedding-float-right,
+.wedding-float-far-left,
+.wedding-float-far-right,
+.wedding-preview-snap {
+  will-change: transform;
+}
+
+.wedding-mockup-left {
+  animation: wedding-mockup-left 6.3s ease-in-out infinite;
+}
+
+.wedding-mockup-right {
+  animation: wedding-mockup-right 6.8s ease-in-out infinite;
+}
+
+.wedding-float-left {
+  animation: wedding-float-left 7.2s ease-in-out infinite;
+}
+
+.wedding-float-right {
+  animation: wedding-float-right 6.8s ease-in-out infinite;
+}
+
+.wedding-float-far-left {
+  animation: wedding-float-far-left 8.2s ease-in-out infinite;
+}
+
+.wedding-float-far-right {
+  animation: wedding-float-far-right 7.7s ease-in-out infinite;
+}
+
+.wedding-preview-snap {
+  animation: wedding-preview-snap 5.4s ease-in-out infinite;
+}
+
+.wedding-preview-halo {
+  animation: wedding-halo 7s ease-in-out infinite;
+}
+
+.wedding-preview-halo-delayed {
+  animation-delay: -3.2s;
+}
+
+.wedding-petal {
+  position: absolute;
+  z-index: 35;
+  width: 14px;
+  height: 22px;
+  border-radius: 80% 20% 80% 20%;
+  background: linear-gradient(145deg, #d8c1e5, #9c79b5);
+  box-shadow: 0 6px 16px rgba(164, 37, 79, .16);
+  opacity: .82;
+  pointer-events: none;
+}
+
+.wedding-petal-a {
+  animation: wedding-petal-a 6.5s ease-in-out infinite;
+}
+
+.wedding-petal-b {
+  width: 11px;
+  height: 18px;
+  background: linear-gradient(145deg, #eee4f4, #b995cd);
+  animation: wedding-petal-b 7.3s ease-in-out infinite;
+  animation-delay: -2.3s;
+}
+
+.wedding-petal-c {
+  width: 12px;
+  height: 19px;
+  background: linear-gradient(145deg, #cdb6dc, #76508c);
+  animation: wedding-petal-c 8s ease-in-out infinite;
+  animation-delay: -4s;
+}
+
+.wedding-sparkle {
+  position: absolute;
+  z-index: 38;
+  color: #8f6aa6;
+  font-size: 18px;
+  line-height: 1;
+  text-shadow: 0 5px 14px rgba(216, 138, 31, .24);
+  animation: wedding-sparkle-pop 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.wedding-sparkle-delay {
+  color: #a47fba;
+  animation-delay: -1.8s;
+}
+
+.template-preview-stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.template-preview-stage::before {
+  content: "";
+  position: absolute;
+  inset: auto -25% -45% -25%;
+  height: 72%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(173, 137, 199, .16), transparent 68%);
+  pointer-events: none;
+}
+
+.template-preview-stage::after {
+  content: "✦";
+  position: absolute;
+  right: 10%;
+  top: 7%;
+  color: rgba(118, 80, 140, .48);
+  font-size: 18px;
+  animation: wedding-sparkle-pop 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.template-phone-lift {
+  transition:
+    transform .45s cubic-bezier(.22, 1, .36, 1),
+    filter .45s ease;
+}
+
+.group:hover .template-phone-lift {
+  transform: translateY(-6px) rotate(.8deg) scale(1.018);
+  filter: saturate(1.08);
+}
+
+.template-shimmer {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.template-shimmer::after {
+  content: "";
+  position: absolute;
+  top: -25%;
+  left: -55%;
+  width: 34%;
+  height: 150%;
+  transform: rotate(18deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent);
+  animation: wedding-preview-shimmer 5.8s ease-in-out infinite;
+}
+
+@keyframes wedding-mockup-primary {
+  0%, 100% { transform: translateX(-50%) translateY(0) rotate(0deg); }
+  50% { transform: translateX(-50%) translateY(-10px) rotate(.7deg); }
+}
+
+@keyframes wedding-mockup-left {
+  0%, 100% { transform: rotate(-10deg) translateY(0); }
+  50% { transform: rotate(-7deg) translateY(-8px); }
+}
+
+@keyframes wedding-mockup-right {
+  0%, 100% { transform: rotate(10deg) translateY(0); }
+  50% { transform: rotate(7deg) translateY(-10px); }
+}
+
+@keyframes wedding-float-left {
+  0%, 100% { transform: rotate(-10deg) translateY(0); }
+  50% { transform: rotate(-7deg) translateY(-12px); }
+}
+
+@keyframes wedding-float-right {
+  0%, 100% { transform: rotate(9deg) translateY(0); }
+  50% { transform: rotate(6deg) translateY(-10px); }
+}
+
+@keyframes wedding-float-far-left {
+  0%, 100% { transform: rotate(-15deg) translateY(0) scale(.96); }
+  50% { transform: rotate(-11deg) translateY(-9px) scale(1); }
+}
+
+@keyframes wedding-float-far-right {
+  0%, 100% { transform: rotate(15deg) translateY(0) scale(.96); }
+  50% { transform: rotate(11deg) translateY(-11px) scale(1); }
+}
+
+@keyframes wedding-preview-snap {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(.4deg); }
+}
+
+@keyframes wedding-halo {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: .55; }
+  50% { transform: translate(-50%, -50%) scale(1.08); opacity: .9; }
+}
+
+@keyframes wedding-petal-a {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(18deg); }
+  50% { transform: translate3d(10px, 15px, 0) rotate(52deg); }
+}
+
+@keyframes wedding-petal-b {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-18deg); }
+  50% { transform: translate3d(-12px, 18px, 0) rotate(24deg); }
+}
+
+@keyframes wedding-petal-c {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(25deg); }
+  50% { transform: translate3d(12px, -12px, 0) rotate(65deg); }
+}
+
+@keyframes wedding-sparkle-pop {
+  0%, 100% { transform: scale(.72) rotate(0deg); opacity: .35; }
+  50% { transform: scale(1.2) rotate(22deg); opacity: 1; }
+}
+
+@keyframes wedding-preview-shimmer {
+  0%, 65%, 100% { transform: translateX(-10%) rotate(18deg); opacity: 0; }
+  76% { opacity: .65; }
+  90% { transform: translateX(470%) rotate(18deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wedding-mockup-primary,
+  .wedding-mockup-left,
+  .wedding-mockup-right,
+  .wedding-float-left,
+  .wedding-float-right,
+  .wedding-float-far-left,
+  .wedding-float-far-right,
+  .wedding-preview-snap,
+  .wedding-preview-halo,
+  .wedding-petal,
+  .wedding-sparkle,
+  .template-shimmer::after {
+    animation: none !important;
+  }
+}
+
+
+/* Lightweight wedding ambience: GPU-friendly transform/opacity only. */
+.wedding-ambient {
+  --ambient-glow-opacity: .42;
+  --ambient-sparkle-speed: 4.2s;
+  contain: layout paint style;
+}
+
+.wedding-ambient[data-ambient-variant="browser"] {
+  opacity: .72;
+}
+
+.wedding-ambient[data-ambient-variant="viewer"] {
+  opacity: .82;
+}
+
+.wedding-ambient-glow {
+  position: absolute;
+  width: min(44vw, 360px);
+  aspect-ratio: 1;
+  border-radius: 999px;
+  filter: blur(32px);
+  opacity: var(--ambient-glow-opacity);
+  will-change: transform, opacity;
+  animation: wedding-ambient-breathe 7.5s ease-in-out infinite;
+}
+
+.wedding-ambient-glow-a {
+  left: -10%;
+  top: 8%;
+  background: radial-gradient(circle, rgba(244, 165, 54, .34), transparent 68%);
+}
+
+.wedding-ambient-glow-b {
+  right: -12%;
+  bottom: 9%;
+  background: radial-gradient(circle, rgba(106, 67, 55, .20), transparent 68%);
+  animation-delay: -3.6s;
+}
+
+.wedding-ambient-petal {
+  position: absolute;
+  top: -10vh;
+  border-radius: 82% 18% 78% 22%;
+  background: linear-gradient(145deg, rgba(234,209,151,.94), rgba(154,112,55,.92));
+  box-shadow: 0 7px 18px rgba(143, 31, 72, .12);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: wedding-ambient-petal-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.wedding-ambient-petal:nth-of-type(even) {
+  background: linear-gradient(145deg, rgba(255,220,133,.95), rgba(227,139,38,.92));
+}
+
+.wedding-ambient-confetti {
+  position: absolute;
+  top: -8vh;
+  width: 5px;
+  height: 12px;
+  border-radius: 999px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: wedding-ambient-confetti-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.wedding-ambient-confetti-1 {
+  background: #8c4d4f;
+}
+
+.wedding-ambient-confetti-2 {
+  background: #c69a4e;
+}
+
+.wedding-ambient-confetti-3 {
+  background: #d1bce0;
+}
+
+.wedding-ambient-sparkle {
+  position: absolute;
+  color: color-mix(in srgb, var(--inv-accent, #d88a1f) 72%, #f4a62d 28%);
+  font-size: 13px;
+  line-height: 1;
+  opacity: .3;
+  text-shadow: 0 5px 18px rgba(224, 150, 42, .24);
+  will-change: transform, opacity;
+  animation: wedding-ambient-sparkle var(--ambient-sparkle-speed) ease-in-out infinite;
+}
+
+.wedding-music-bloom {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  width: 150px;
+  height: 150px;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity .8s ease;
+}
+
+.wedding-music-bloom span {
+  position: absolute;
+  inset: 25%;
+  border: 1px solid color-mix(in srgb, var(--inv-accent, #d89a32) 52%, transparent);
+  border-radius: 999px;
+  opacity: 0;
+}
+
+.wedding-ambient[data-music-active="true"] {
+  --ambient-glow-opacity: .56;
+  --ambient-sparkle-speed: 3.1s;
+}
+
+.wedding-ambient[data-music-active="true"] .wedding-ambient-glow {
+  animation-duration: 5.4s;
+}
+
+.wedding-ambient[data-music-active="true"] .wedding-music-bloom {
+  opacity: .55;
+}
+
+.wedding-ambient[data-music-active="true"] .wedding-music-bloom span {
+  animation: wedding-music-ring 2.8s ease-out infinite;
+}
+
+.wedding-ambient[data-music-active="true"] .wedding-music-bloom span:nth-child(2) {
+  animation-delay: -.9s;
+}
+
+.wedding-ambient[data-music-active="true"] .wedding-music-bloom span:nth-child(3) {
+  animation-delay: -1.8s;
+}
+
+@keyframes wedding-ambient-petal-fall {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% { opacity: .78; }
+  50% {
+    transform: translate3d(18px, 52vh, 0) rotate(175deg);
+    opacity: .72;
+  }
+  92% { opacity: .42; }
+  100% {
+    transform: translate3d(-14px, 112vh, 0) rotate(350deg);
+    opacity: 0;
+  }
+}
+
+@keyframes wedding-ambient-confetti-fall {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% { opacity: .72; }
+  48% {
+    transform: translate3d(-12px, 52vh, 0) rotate(210deg);
+    opacity: .62;
+  }
+  100% {
+    transform: translate3d(16px, 112vh, 0) rotate(430deg);
+    opacity: 0;
+  }
+}
+
+@keyframes wedding-ambient-sparkle {
+  0%, 100% {
+    transform: scale(.72) rotate(0deg);
+    opacity: .18;
+  }
+  48% {
+    transform: scale(1.18) rotate(18deg);
+    opacity: .9;
+  }
+}
+
+@keyframes wedding-ambient-breathe {
+  0%, 100% {
+    transform: scale(.94);
+    opacity: .3;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: var(--ambient-glow-opacity);
+  }
+}
+
+@keyframes wedding-music-ring {
+  0% {
+    transform: scale(.55);
+    opacity: 0;
+  }
+  22% {
+    opacity: .5;
+  }
+  100% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .wedding-ambient-petal:nth-of-type(n+5),
+  .wedding-ambient-confetti:nth-of-type(n+4) {
+    display: none;
+  }
+
+  .wedding-ambient-glow {
+    filter: blur(26px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wedding-ambient-glow,
+  .wedding-ambient-petal,
+  .wedding-ambient-confetti,
+  .wedding-ambient-sparkle,
+  .wedding-music-bloom span {
+    animation: none !important;
+  }
+
+  .wedding-ambient-petal,
+  .wedding-ambient-confetti,
+  .wedding-music-bloom {
+    display: none;
+  }
+}
+
+
+.template-mini-confetti {
+  position: absolute;
+  z-index: 28;
+  width: 5px;
+  height: 11px;
+  border-radius: 999px;
+  opacity: .28;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: template-mini-confetti 5.6s ease-in-out infinite;
+}
+
+.template-mini-confetti-a {
+  left: 10%;
+  top: 16%;
+  background: #8f6aa6;
+  rotate: 22deg;
+}
+
+.template-mini-confetti-b {
+  right: 12%;
+  top: 22%;
+  background: #b995cd;
+  rotate: -18deg;
+  animation-delay: -2.1s;
+}
+
+.template-mini-confetti-c {
+  right: 20%;
+  bottom: 12%;
+  background: #6d7351;
+  rotate: 35deg;
+  animation-delay: -3.7s;
+}
+
+.group:hover .template-mini-confetti,
+.group:focus-within .template-mini-confetti {
+  opacity: .78;
+  animation-duration: 2.9s;
+}
+
+@keyframes template-mini-confetti {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(.82);
+  }
+  50% {
+    transform: translate3d(4px, -7px, 0) scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .template-mini-confetti {
+    animation: none !important;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
+   SK Digital royal brand system — HTML/CSS motion, no heavy canvas effects.
+   -------------------------------------------------------------------------- */
+.royal-logo-frame {
+  border: 1px solid rgba(177, 145, 203, .42);
+  background: #ffffff;
+  box-shadow:
+    0 8px 24px rgba(91,67,107,.10),
+    0 0 0 1px rgba(255,255,255,.7) inset;
+  animation: royal-logo-breathe 6.8s ease-in-out infinite;
+}
+
+.royal-logo-glint {
+  position: absolute;
+  inset: -30% auto -30% -52%;
+  width: 28%;
+  transform: rotate(15deg);
+  background: linear-gradient(90deg, transparent, rgba(205,181,222,.62), transparent);
+  animation: royal-logo-glint 5.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.royal-wordmark {
+  color: #4b3659;
+  line-height: .98;
+  text-shadow: none;
+}
+
+.royal-nav {
+  position: sticky;
+  isolation: isolate;
+}
+
+.royal-nav::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(174,139,203,.42), rgba(201,171,220,.38), transparent);
+  background-size: 220% 100%;
+  animation: royal-border-flow 7s linear infinite;
+  pointer-events: none;
+}
+
+.royal-gold-button {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(176,145,198,.48);
+  background: linear-gradient(110deg, #6b4b7c 0%, #8c68a1 36%, #a887ba 62%, #76548a 100%);
+  background-size: 220% 100%;
+  color: #ffffff;
+  box-shadow:
+    0 12px 30px rgba(91,67,107,.14),
+    inset 0 1px 0 rgba(255,255,255,.38);
+  animation: royal-gold-flow 8s ease-in-out infinite;
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+
+.royal-gold-button:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 18px 38px rgba(91,67,107,.20),
+    inset 0 1px 0 rgba(255,255,255,.44);
+}
+
+.royal-gold-button::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -35%;
+  width: 22%;
+  transform: rotate(14deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+  animation: royal-button-glint 5.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.royal-menu {
+  animation: royal-menu-in .28s ease-out both;
+}
+
+.royal-dust {
+  background-image:
+    radial-gradient(circle at 14% 23%, rgba(184,151,208,.34) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 73% 16%, rgba(168,132,194,.24) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 38% 76%, rgba(201,177,219,.22) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 88% 68%, rgba(154,116,183,.26) 0 1px, transparent 1.5px);
+  background-size: 88px 88px, 123px 123px, 147px 147px, 171px 171px;
+  animation: royal-dust-drift 28s linear infinite;
+}
+
+.royal-corner {
+  position: absolute;
+  z-index: 1;
+  width: 120px;
+  height: 120px;
+  opacity: .34;
+  pointer-events: none;
+}
+
+.royal-corner::before,
+.royal-corner::after {
+  content: "";
+  position: absolute;
+  background: linear-gradient(90deg, transparent, rgba(175,143,198,.62));
+}
+
+.royal-corner::before {
+  width: 100%;
+  height: 1px;
+  top: 0;
+  left: 0;
+}
+
+.royal-corner::after {
+  width: 1px;
+  height: 100%;
+  top: 0;
+  left: 0;
+  background: linear-gradient(180deg, rgba(175,143,198,.62), transparent);
+}
+
+.royal-corner-tl {
+  left: 18px;
+  top: 18px;
+}
+
+.royal-corner-br {
+  right: 18px;
+  bottom: 18px;
+  transform: rotate(180deg);
+}
+
+.royal-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(175,143,198,.46), transparent);
+}
+
+.royal-orbit {
+  position: absolute;
+  border-radius: 999px;
+  border: 1px solid rgba(175,143,198,.18);
+  pointer-events: none;
+  animation: royal-orbit-spin 22s linear infinite;
+}
+
+.royal-orbit::before,
+.royal-orbit::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  border: 1px solid rgba(175,143,198,.12);
+}
+
+.royal-orbit::before { inset: 12%; }
+.royal-orbit::after { inset: 28%; }
+
+.royal-orbit-a {
+  left: -120px;
+  top: -90px;
+  width: 360px;
+  height: 360px;
+}
+
+.royal-orbit-b {
+  right: -160px;
+  bottom: -130px;
+  width: 430px;
+  height: 430px;
+  animation-direction: reverse;
+  animation-duration: 30s;
+}
+
+.royal-orbit-sidebar {
+  right: -92px;
+  top: 34%;
+  width: 190px;
+  height: 190px;
+  animation-duration: 26s;
+}
+
+.royal-auth-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.royal-auth-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(135deg, rgba(224,189,117,.11), transparent 30%),
+    radial-gradient(circle at 85% 8%, rgba(201,164,90,.1), transparent 35%);
+  pointer-events: none;
+}
+
+.royal-panel {
+  position: relative;
+  overflow: hidden;
+}
+
+.royal-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -30%;
+  width: 25%;
+  transform: skewX(-16deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+  animation: royal-panel-shine 8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.royal-title-dark {
+  color: #4b3659;
+  text-shadow: 0 1px 0 rgba(255,255,255,.5);
+}
+
+.royal-title-light {
+  background: linear-gradient(110deg, #4b3659 0%, #76508c 38%, #a987bd 62%, #4b3659 100%);
+  background-size: 230% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: royal-title-sweep 8s ease-in-out infinite;
+  text-shadow: none;
+}
+
+.royal-gold-text {
+  background: linear-gradient(110deg, #5a4168, #8c68a1 45%, #ad8bc0 70%, #6b4b7c);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: royal-title-sweep 8s ease-in-out infinite;
+}
+
+.royal-hero {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(201,169,225,.18), transparent 30rem),
+    radial-gradient(circle at 86% 20%, rgba(187,151,211,.10), transparent 28rem),
+    linear-gradient(145deg, #ffffff 0%, #fbf7fd 42%, #f6effa 100%);
+  color: #4b3659;
+}
+
+.royal-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 49.8%, rgba(220,181,104,.07) 50%, transparent 50.2%),
+    linear-gradient(0deg, transparent 49.8%, rgba(220,181,104,.045) 50%, transparent 50.2%);
+  background-size: 92px 92px;
+  opacity: .45;
+  pointer-events: none;
+}
+
+.royal-hero-glow {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(18px);
+  opacity: .45;
+  animation: royal-hero-breathe 9s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.royal-glass-dark {
+  border: 1px solid rgba(178,150,198,.34);
+  background: rgba(255,255,255,.88);
+  color: #5b4268;
+  box-shadow: 0 14px 34px rgba(91,67,107,.10);
+  backdrop-filter: blur(18px);
+}
+
+.royal-kicker {
+  color: #8a649d;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+
+.royal-section {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(182,150,207,.12), transparent 24rem),
+    radial-gradient(circle at 92% 18%, rgba(195,165,216,.08), transparent 22rem),
+    linear-gradient(180deg, #ffffff 0%, #faf6fd 100%);
+}
+
+@keyframes royal-logo-breathe {
+  0%, 100% { transform: translateY(0); box-shadow: 0 8px 24px rgba(0,0,0,.26), 0 0 0 1px rgba(255,255,255,.035) inset; }
+  50% { transform: translateY(-2px); box-shadow: 0 13px 30px rgba(0,0,0,.32), 0 0 0 1px rgba(229,195,126,.08) inset; }
+}
+
+@keyframes royal-logo-glint {
+  0%, 62%, 100% { transform: translateX(0) rotate(15deg); opacity: 0; }
+  72% { opacity: .75; }
+  88% { transform: translateX(420%) rotate(15deg); opacity: 0; }
+}
+
+@keyframes royal-border-flow {
+  from { background-position: 200% 0; }
+  to { background-position: -20% 0; }
+}
+
+@keyframes royal-gold-flow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes royal-button-glint {
+  0%, 68%, 100% { transform: translateX(0) rotate(14deg); opacity: 0; }
+  77% { opacity: .75; }
+  91% { transform: translateX(620%) rotate(14deg); opacity: 0; }
+}
+
+@keyframes royal-menu-in {
+  from { opacity: 0; transform: translateY(-8px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes royal-dust-drift {
+  from { background-position: 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 88px 44px, -123px 61px, 74px -147px, -85px 171px; }
+}
+
+@keyframes royal-orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes royal-panel-shine {
+  0%, 72%, 100% { transform: translateX(0) skewX(-16deg); opacity: 0; }
+  82% { opacity: .75; }
+  95% { transform: translateX(520%) skewX(-16deg); opacity: 0; }
+}
+
+@keyframes royal-title-sweep {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes royal-hero-breathe {
+  0%, 100% { transform: scale(.92); opacity: .28; }
+  50% { transform: scale(1.08); opacity: .48; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .royal-logo-frame,
+  .royal-logo-glint,
+  .royal-nav::after,
+  .royal-gold-button,
+  .royal-gold-button::after,
+  .royal-dust,
+  .royal-orbit,
+  .royal-panel::after,
+  .royal-title-light,
+  .royal-gold-text,
+  .royal-hero-glow,
+  .wedding-title {
+    animation: none !important;
+  }
+}
+
+/* Lavender wedding skin: final override for public/product surfaces still using royal utility names. */
+body {
+  background-color: #ffffff;
+  color: #4b3659;
+}
+.royal-menu,
+[data-radix-popper-content-wrapper] > div {
+  --tw-shadow-color: rgba(91, 67, 107, .12);
+}
+.lavender-wedding-surface {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(183,151,208,.10), transparent 26rem),
+    radial-gradient(circle at 90% 14%, rgba(191,160,213,.07), transparent 24rem),
+    linear-gradient(180deg, #ffffff, #fbf8fd);
+}
+
+/* A scaled admin phone retains a real mobile viewport, independent of desktop height. */
+.theme-phone-viewport section { min-height: var(--theme-preview-height); }
+
+/* Customer pages always use a phone canvas; admin routes retain their workspace. */
+body:has(.customer-surface) {
+  background: radial-gradient(ellipse at 50% 0%, #e8dcef, #f4edf7 65%);
+}
+.customer-surface {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  min-height: 100svh;
+  margin-inline: auto;
+  background: #fffaf7;
+  box-shadow: 0 0 70px #76508c18;
+  overflow-x: clip;
+  container-type: inline-size;
+}
+.customer-surface .fixed.inset-0,
+.customer-surface .fixed.inset-x-0,
+body:has(.customer-surface) [data-slot="sheet-overlay"],
+body:has(.customer-surface) [data-slot="dialog-overlay"],
+body:has(.customer-surface) [data-slot="sheet-content"].inset-x-0 {
+  left: max(0px, calc((100% - 430px) / 2)) !important;
+  right: max(0px, calc((100% - 430px) / 2)) !important;
+}
+.customer-surface .fixed.inset-x-3 {
+  left: max(12px, calc((100% - 430px) / 2 + 12px)) !important;
+  right: max(12px, calc((100% - 430px) / 2 + 12px)) !important;
+}
+.customer-surface .inv-float.fixed {
+  right: max(16px, calc((100% - 430px) / 2 + 16px)) !important;
+}
+.customer-surface .inv-scroll-progress {
+  right: max(0px, calc((100% - 430px) / 2)) !important;
+}
+body:has(.customer-surface) [data-slot="sheet-content"].right-0 {
+  right: max(0px, calc((100% - 430px) / 2)) !important;
+  max-width: min(100%, 430px) !important;
+}
+body:has(.customer-surface) [data-slot="sheet-content"].left-0 {
+  left: max(0px, calc((100% - 430px) / 2)) !important;
+  max-width: min(100%, 430px) !important;
+}
+body:has(.customer-surface) [data-slot="dialog-content"] {
+  max-width: min(calc(100% - 24px), 406px) !important;
+  max-height: calc(100svh - 24px);
+  overflow-y: auto;
+}
+body:has(.customer-surface) [data-slot="sheet-content"] {
+  max-height: 92svh;
+  overflow-y: auto;
+}
+/* Viewport breakpoints must not turn a 430px customer canvas into desktop grids. */
+.customer-surface :is([class*="sm:grid-cols-"], [class*="md:grid-cols-"], [class*="lg:grid-cols-"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.customer-surface [class~="grid-cols-2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.customer-surface [class~="grid-cols-3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.customer-surface [class~="sm:flex-row"] { flex-direction: column; }
+.royal-landing-hero {
+  background: radial-gradient(ellipse at 50% 60%, #e6d5ee 0%, transparent 65%), linear-gradient(#fffaf7, #f3eaf8);
+}
+.royal-hero-halo {
+  position: absolute; width: 280px; height: 280px; left: 50%; top: 15px;
+  transform: translateX(-50%); border: 1px solid #b9986540; border-radius: 50%;
+  box-shadow: 0 0 0 14px #fffaf430, 0 0 0 15px #b9986520;
+}
+.royal-hero-side {
+  position: absolute; top: 40px; width: 145px; height: 232px;
+  border: 4px solid #fffaf4; border-radius: 80px 80px 18px 18px;
+  overflow: hidden; box-shadow: 0 12px 25px #76508c20;
+}
+.royal-hero-side-left { left: 0; transform: rotate(-12deg); }
+.royal-hero-side-right { right: 0; transform: rotate(12deg); }
+.royal-hero-primary { animation: royal-landing-float 6s ease-in-out infinite; }
+.royal-artwork-arch {
+  position: absolute; inset: 8% 9%; border: 1px solid #b9986590;
+  border-radius: 50% 50% 8px 8px;
+  box-shadow: inset 0 0 0 6px #fffaf420;
+}
+@keyframes royal-landing-float {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .royal-hero-primary { animation: none; }
+  .royal-coded-artwork * { animation: none !important; }
+}
+/* Radix reserves the removed scrollbar on body; align portals with that canvas. */
+body[data-scroll-locked]:has(.customer-surface) :is([data-slot="sheet-overlay"], [data-slot="dialog-overlay"], [data-slot="sheet-content"].inset-x-0) {
+  left: max(0px, calc((100% - 430px - var(--removed-body-scroll-bar-size, 0px)) / 2)) !important;
+  right: max(var(--removed-body-scroll-bar-size, 0px), calc((100% - 430px + var(--removed-body-scroll-bar-size, 0px)) / 2)) !important;
+}
+body[data-scroll-locked]:has(.customer-surface) [data-slot="sheet-content"].right-0 {
+  right: max(var(--removed-body-scroll-bar-size, 0px), calc((100% - 430px + var(--removed-body-scroll-bar-size, 0px)) / 2)) !important;
+}
+body[data-scroll-locked]:has(.customer-surface) [data-slot="sheet-content"].left-0 {
+  left: max(0px, calc((100% - 430px - var(--removed-body-scroll-bar-size, 0px)) / 2)) !important;
+}
+body[data-scroll-locked]:has(.customer-surface) [data-slot="dialog-content"] {
+  left: calc(50% - var(--removed-body-scroll-bar-size, 0px) / 2) !important;
+}
+body:has(.customer-surface) [data-sonner-toaster] {
+  width: min(calc(100% - 32px), 398px) !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%);
+}

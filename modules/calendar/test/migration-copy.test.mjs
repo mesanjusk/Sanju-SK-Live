@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {fingerprint,copyDatabase} from '../lib/migration-copy.mjs';
+const json={stringify:JSON.stringify};
+test('fingerprints compare independent of property order and retain array order',()=>{assert.equal(fingerprint({a:1,b:{z:2,x:3}},json),fingerprint({b:{x:3,z:2},a:1},json));assert.notEqual(fingerprint({a:[1,2]},json),fingerprint({a:[2,1]},json));});
+test('wrong target and unclaimed destinations fail before copying',async()=>{await assert.rejects(copyDatabase({source:{},target:{databaseName:'other'},owner:'website',EJSON:json}),/Invalid migration destination/);const source={listCollections:()=>({toArray:async()=>[{name:'users',type:'collection'}]})};const target={databaseName:'sanjusk',collection:()=>({findOne:async()=>null}),listCollections:()=>({hasNext:async()=>true})};await assert.rejects(copyDatabase({source,target,owner:'website',EJSON:json}),/unclaimed/);});

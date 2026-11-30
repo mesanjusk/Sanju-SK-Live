@@ -1,0 +1,91 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=EB+Garamond:wght@400;500&family=Great+Vibes&display=swap');
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--cream);
+}
+
+#root {
+  max-width: 430px; /* iPhone 14 Pro Max width */
+  margin: 0 auto;
+  overflow-x: hidden;
+  position: relative;
+}
+
+:root {
+  --maroon: #7a2e2e;
+  --maroon-dark: #4f1c1c;
+  --gold: #c9942a;
+  --gold-light: #e8c777;
+  --cream: #faf3ea;
+  --blush: #f3d9d9;
+  --text-dark: #3a1414;
+  --text-medium: #6b4a3a;
+  --font-display: 'Playfair Display', serif;
+  --font-body: 'Cormorant Garamond', serif;
+  --font-script: 'Great Vibes', cursive;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--text-dark);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.eyebrow {
+  font-family: var(--font-body);
+  letter-spacing: 0.3em;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.pill-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 13px 22px;
+  font-family: var(--font-body);
+  letter-spacing: 0.12em;
+  font-size: 13px;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+}
+
+@keyframes petal-fall {
+  0% {
+    transform: translateY(-10%) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(115vh) translateX(var(--drift)) rotate(360deg);
+    opacity: 0;
+  }
+}
