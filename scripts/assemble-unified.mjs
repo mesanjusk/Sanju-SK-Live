@@ -54,6 +54,11 @@ const ip=json(join(inv,'package.json')),sp=json(join(shop,'package.json')),cp=js
 const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies};
 const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts:{build:'prisma generate && next build',start:'next start -H 0.0.0.0'},dependencies:deps,devDependencies:ip.devDependencies};
 write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
+cpSync(join(inv,'package-lock.json'),join(out,'package-lock.json'));
+// Pin the shared framework to the already tested Einvite versions. Calendar and storefront are separately tested in CI.
+const lock=json(join(out,'package-lock.json'));
+for(const name of ['next','react','react-dom'])if(lock.packages?.['node_modules/'+name]?.version)pkg.dependencies[name]=lock.packages['node_modules/'+name].version;
+write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 // Keep copied invitation Prisma model names but namespace physical collections. Never run db push as a build step.
 const schema=join(out,'prisma/schema.prisma');
 write(schema,read(schema).replace(/@@map\("([^"]+)"\)/g,'@@map("einvite_$1")'));

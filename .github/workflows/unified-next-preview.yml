@@ -22,7 +22,8 @@ jobs:
       - run: npm ci --prefix IDFrontend
       - run: npm run build --prefix IDFrontend
       - run: node scripts/assemble-unified.mjs
-      - run: npm install --prefix .unified-build --include=dev --no-audit --no-fund
+      - run: npx --yes npm@10.9.4 install --prefix .unified-build --include=dev --no-audit --no-fund --legacy-peer-deps
+      - run: npm ls next react react-dom --prefix .unified-build --depth=0
       - run: npm run build --prefix .unified-build
       - name: Smoke test combined route groups
         run: |
