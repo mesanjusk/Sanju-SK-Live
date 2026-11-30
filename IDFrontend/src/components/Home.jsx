@@ -19,6 +19,8 @@ import PinterestFeedLoading from './mobile/PinterestFeedLoading';
 import FAQSection from './FAQSection';
 import LocalContactFooter from './LocalContactFooter';
 import ServiceGallery from './ServiceGallery';
+import SupplementalCatalogue, {useSupplementalCatalogue} from './mobile/supplementalCatalogue';
+import {filterSupplementalCards} from './mobile/catalogueFilter.mjs';
 
 const idOf = (value) => String(value?._id || value?.category_uuid || value || '');
 // Stable while visiting product pages; reset/randomized on each full reload.
@@ -97,6 +99,9 @@ export default function Home() {
   const [showVideos, setShowVideos] = useState(false);
   const [showBottomNav, setShowBottomNav] = useState(true);
   const deferredSearch = useDeferredValue(searchTerm);
+  const supplementalCatalogue = useSupplementalCatalogue();
+  const nativeCategory = Boolean(selectedCategory?.catalogueSource);
+  const supplementalCards = filterSupplementalCards(supplementalCatalogue.cards, selectedCategory, deferredSearch);
   // All public enquiry links use the verified Gondia business WhatsApp number.
   const whatsappNumber = String(seo.phone || '+919372333633').replace(/\D/g, '');
   const phoneNumber = seo.phone;
@@ -168,7 +173,7 @@ export default function Home() {
   // ascending and descending data sets, with locally shuffled cards per batch.
   // All filters/search run on MongoDB BEFORE pagination, not on just page 1.
   const queryParams=useMemo(()=>{
-    const category=[selectedCategory?._id,selectedCategory?.category_uuid]
+    const category=nativeCategory ? [] : [selectedCategory?._id,selectedCategory?.category_uuid]
       .filter(Boolean).map(String);
     return {
       direction:Number(feedSeed)%2===0?'asc':'desc',
@@ -179,7 +184,7 @@ export default function Home() {
       }:{ }),
       ...(deferredSearch.trim()?{search:deferredSearch.trim()}:{ })
     };
-  },[selectedCategory,selectedSubcategory,deferredSearch,feedSeed]);
+  },[selectedCategory,selectedSubcategory,deferredSearch,feedSeed,nativeCategory]);
   const feedKey=JSON.stringify({seed:feedSeed,...queryParams});
   const fetchFeedPage=useCallback(async(page,signal)=>{
     const response=await api.get('/api/listings',{
@@ -277,19 +282,21 @@ export default function Home() {
     setCatalogRetry(value=>value+1);
   };
 
-  const orderedCategories=useMemo(()=>orderStoreCategories(categories,
-    {seed:feedSeed,keyword:LANDING_KEYWORD}),[categories,feedSeed]);
+  const orderedCategories=useMemo(()=>{
+    const [first, ...remaining] = orderStoreCategories(categories, {seed:feedSeed,keyword:LANDING_KEYWORD});
+    return [...(first ? [first] : []), ...supplementalCatalogue.categories, ...remaining];
+  },[categories,feedSeed,supplementalCatalogue.categories]);
   useEffect(()=>{
     if(!returnView || !catalogReady)return;
     if(returnView.categoryId){
-      const cat=categories.find(c=>idOf(c)===returnView.categoryId||String(c.category_uuid||'')===returnView.categoryId);
+      const cat=orderedCategories.find(c=>idOf(c)===returnView.categoryId||String(c.category_uuid||'')===returnView.categoryId);
       if(cat)setSelectedCategory(cat);
     }
     if(returnView.subcategoryId){
       const sub=subcategories.find(c=>idOf(c)===returnView.subcategoryId);
       if(sub)setSelectedSubcategory(sub);
     }
-  },[catalogReady,categories,subcategories,returnView]);
+  },[catalogReady,orderedCategories,subcategories,returnView]);
   const categoryById = useMemo(() => {
     const index = new Map();
     for (const category of categories) {
@@ -408,7 +415,7 @@ export default function Home() {
 
   const handleTabCategorySelect = (category) => {
     if(category)trackAnalyticsEvent('category_view',{categoryId:idOf(category),categoryName:category.name});
-    if (!catalogReady) return;
+    if (!catalogReady && !category?.catalogueSource && !nativeCategory) return;
     setSearchTerm('');
     setSelectedSubcategory(null);
     setSelectedCategory(category || null);
@@ -455,13 +462,19 @@ export default function Home() {
         onCategorySelect={handleTabCategorySelect}
         searchTerm={searchTerm}
         onSearchChange={handleSearchChange}
-        catalogReady={catalogReady}
+        catalogReady={catalogReady || supplementalCatalogue.categories.length > 0}
         searchOpen={searchOpen}
         onSearchOpen={handleSearchVisibility}
         whatsappNumber={whatsappNumber}
         phoneNumber={phoneNumber}
       />
       <main id="sk-pin-feed" className="sk-pin-feed-wrap">
+        <SupplementalCatalogue
+          cards={supplementalCards}
+          category={nativeCategory ? selectedCategory : null}
+          showAll={nativeCategory || Boolean(deferredSearch.trim())}
+        />
+        {!nativeCategory && <>
         {selectedCategory && visibleSubcategories.length > 0 && (
           <nav className="sk-pin-subcategories" aria-label="Filter by design style">
             <button type="button" onClick={() => setSelectedSubcategory(null)}
@@ -493,11 +506,12 @@ export default function Home() {
             whatsappNumber={whatsappNumber}
             hasMore={feedMeta.hasMore} loadingMore={loadingMore}
             loadError={moreFailed} onLoadMore={loadMore} />
-        ) : (
+        ) : supplementalCards.length ? null : (
           <div className="sk-pin-end-note">
             No designs matched. Try another category or a different search.
           </div>
         )}
+        </>}
       </main>
       <footer id="sk-store-footer" className="sk-store-footer" aria-label="SANJU SK Digital business information">
         <details id="sk-business-information" className="sk-store-footer-details group">
