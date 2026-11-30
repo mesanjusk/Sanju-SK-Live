@@ -1,0 +1,35 @@
+name: Unified Next application preview
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  unified:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SK_PREVIEW: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix IDFrontend
+      - run: npm run build --prefix IDFrontend
+      - run: node scripts/assemble-unified.mjs
+      - run: npm install --prefix .unified-build --include=dev --no-audit --no-fund
+      - run: npm run build --prefix .unified-build
+      - name: Smoke test combined route groups
+        run: |
+          set -euo pipefail
+          npm run start --prefix .unified-build -- -p 3100 > /tmp/sk-unified.log 2>&1 &
+          for i in $(seq 1 40); do if curl --fail --silent http://127.0.0.1:3100/robots.txt > /dev/null; then break; fi; sleep 1; done
+          curl --fail --silent http://127.0.0.1:3100/ | grep -q 'SK Digital'
+          curl --fail --silent http://127.0.0.1:3100/calendar | grep -q 'Personalised calendars'
+          curl --fail --silent http://127.0.0.1:3100/invitations | grep -qi 'invitation'
+          curl --fail --silent http://127.0.0.1:3100/robots.txt | grep -q 'Disallow: /'
