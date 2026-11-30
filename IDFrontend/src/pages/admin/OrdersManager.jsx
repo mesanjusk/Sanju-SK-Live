@@ -7,6 +7,7 @@ import api from '../../api';
 import {printJobSheet} from './productionJobSheet.mjs';
 import DesignPreview from '../../components/print/DesignPreview';
 import {printDesign} from '../../components/print/templateRender.mjs';
+import SheetStudio from './SheetStudio';
 const stages=[
   ['new_order','New order'],['design_in_progress','Designing'],
   ['awaiting_approval','Awaiting approval'],['ready_for_print','Approved for print'],
@@ -183,6 +184,7 @@ export default function OrdersManager(){
       </Stack>
       <Stack spacing={2}>
         {selected.printDesign&&<Box><Typography variant="subtitle2">Saved personalised artwork</Typography><DesignPreview template={selected.printDesign.template} values={selected.printDesign.values}/><Stack direction="row" gap={1} flexWrap="wrap" sx={{mt:1}}><Button variant="outlined" disabled={actionBusy||['delivered','cancelled','ready_for_print','in_print','post_print','ready'].includes(selected.workflowStatus)} onClick={()=>apply('submit_template',null)}>Request approval of this design</Button><Button variant="contained" disabled={selected.artworkStatus!=='approved'||selected.approvalSource!=='template'} onClick={()=>{if(!printDesign(selected.printDesign))setError('Allow popups to print artwork.')}}>Print artwork / Save PDF</Button></Stack></Box>}
+        {selected.printDesign&&<SheetStudio key={selected._id} order={selected}/>}
         <Box><Typography variant="subtitle2" mb={1}>Artwork proof for customer approval</Typography>
           <Stack direction={{xs:'column',md:'row'}} gap={1}>
             <TextField fullWidth size="small" label="Cloudinary image preview URL"
