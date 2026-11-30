@@ -1,0 +1,44 @@
+name: Import pinned SK modules
+on:
+  push:
+    branches: [feat/consolidate-calendar-einvite]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'mesanjusk/Sanju-SK-Live' && github.ref == 'refs/heads/feat/consolidate-calendar-einvite'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+      - name: Copy exact source snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          test ! -e modules/calendar
+          test ! -e modules/einvite
+          mkdir -p modules/calendar modules/einvite
+          git init -q "$work/calendar"
+          git -C "$work/calendar" fetch --depth=1 https://github.com/mesanjusk/sk-calendar.git 5f3cd8f249b48b0f01ddfeef3b873ac427225b93
+          test "$(git -C "$work/calendar" rev-parse FETCH_HEAD)" = 5f3cd8f249b48b0f01ddfeef3b873ac427225b93
+          git -C "$work/calendar" archive FETCH_HEAD | tar -x -C modules/calendar
+          git init -q "$work/einvite"
+          git -C "$work/einvite" fetch --depth=1 https://github.com/mesanjusk/Einvite-.git 02ac55f78f095311c2c36516d8a20a9c454f8894
+          test "$(git -C "$work/einvite" rev-parse FETCH_HEAD)" = 02ac55f78f095311c2c36516d8a20a9c454f8894
+          git -C "$work/einvite" archive FETCH_HEAD | tar -x -C modules/einvite
+          # Do not copy environment credentials, repository-specific automations or deployment config.
+          find modules -type f \( -name '.env' -o -name '.env.local' -o -name '.env.production' -o -name '.env.development' -o -name '.env.test' -o -name '*.pem' -o -name '*.key' \) -delete
+          rm -rf modules/calendar/.github modules/einvite/.github
+          test -f modules/calendar/app/editor.js
+          test -f modules/calendar/lib/print.mjs
+          test -f modules/einvite/prisma/schema.prisma
+          test -f modules/einvite/src/app/page.tsx
+          git add -f modules/calendar modules/einvite
+          git diff --cached --stat | tail -1
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Import exact SK Calendar and Einvite source snapshots'
+          git push origin HEAD:refs/heads/feat/consolidate-calendar-einvite

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "modules": {
+    "calendar": {
+      "repository": "https://github.com/mesanjusk/sk-calendar.git",
+      "commit": "5f3cd8f249b48b0f01ddfeef3b873ac427225b93",
+      "path": "modules/calendar"
+    },
+    "einvite": {
+      "repository": "https://github.com/mesanjusk/Einvite-.git",
+      "commit": "02ac55f78f095311c2c36516d8a20a9c454f8894",
+      "path": "modules/einvite"
+    }
+  }
+}
