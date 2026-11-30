@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import api from '../api';
 import { useNavigate, useLocation } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
+import ReplaceProductImages from './ReplaceProductImages';
 import toast, { Toaster } from 'react-hot-toast';
 import {
   FaPlus,
@@ -59,6 +60,8 @@ const CreateListing = () => {
 
   const [listings, setListings] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [imageFilter, setImageFilter] = useState('all');
+  const [replaceProduct, setReplaceProduct] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [modalImageSrc, setModalImageSrc] = useState(null);
@@ -423,11 +426,10 @@ const CreateListing = () => {
     );
   };
 
-  const filtered = listings.filter((l) =>
-    l.title
-      ?.toLowerCase()
-      .includes(searchTerm.toLowerCase())
-  );
+  const isOldImage = l => (Array.isArray(l.images)?l.images:[]).some(url=>typeof url==='string'&&url.includes('res.cloudinary.com/dadcprflr/'));
+  const oldCount=listings.filter(isOldImage).length;
+  const filtered = listings.filter(l => [l.title,l._id,l.slug].some(v=>String(v||'').toLowerCase().includes(searchTerm.trim().toLowerCase())) &&
+    (imageFilter==='all'||(imageFilter==='old'&&isOldImage(l))||(imageFilter==='missing'&&!l.images?.length)));
 
   return (
     <div>
@@ -456,7 +458,7 @@ const CreateListing = () => {
 
       <input
         type="text"
-        placeholder="Search products..."
+        placeholder="Search products by name or ID..."
         value={searchTerm}
         onChange={(e) =>
           setSearchTerm(e.target.value)
@@ -464,6 +466,10 @@ const CreateListing = () => {
         className="mb-4 w-full max-w-sm rounded-xl border border-gray-200 px-4 py-2.5 text-sm outline-none focus:border-[#25D366]"
       />
 
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <label className="text-sm font-medium">Image status <select value={imageFilter} onChange={e=>setImageFilter(e.target.value)} className="ml-2 rounded-lg border bg-white p-2 text-sm"><option value="all">All products</option><option value="old">Old Cloudinary images ({oldCount})</option><option value="missing">No images</option></select></label>
+        <span className="text-xs text-gray-500">{filtered.length} products shown</span>
+      </div>
       {/* TABLE */}
 
       <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm">
@@ -525,7 +531,8 @@ const CreateListing = () => {
                 </td>
 
                 <td className="px-4 py-3">
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 items-center">
+                    <button type="button" onClick={()=>setReplaceProduct(item)} className="whitespace-nowrap rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800">Replace images</button>
                     <button
                       onClick={() =>
                         handleEdit(item)
@@ -551,6 +558,7 @@ const CreateListing = () => {
         </table>
       </div>
 
+      {replaceProduct&&<ReplaceProductImages key={replaceProduct._id} product={replaceProduct} onClose={()=>setReplaceProduct(null)} onSaved={updated=>{setListings(prev=>prev.map(item=>String(item._id)===String(updated._id)?{...item,...updated}:item));setReplaceProduct(null);}}/>}
       {/* MODAL */}
 
       {showModal && (

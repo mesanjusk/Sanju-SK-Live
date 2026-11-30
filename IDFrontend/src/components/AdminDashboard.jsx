@@ -165,7 +165,7 @@ export default function AdminDashboard() {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [activeTab, setActiveTab] = useState(() => localStorage.getItem('adminTab') || 'overview');
+  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).get('tab')==='listings'?'listings':localStorage.getItem('adminTab') || 'overview');
 
   const userName = localStorage.getItem('User_name') || 'Admin';
   const userRole = localStorage.getItem('userRole') || 'admin';
