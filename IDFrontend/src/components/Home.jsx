@@ -498,7 +498,7 @@ export default function Home() {
               deferredSearch.trim().toLowerCase() + '|' + catalogRetry}
             products={nativeCategory || !catalogLoaded ? [] : orderedProducts}
             nativeCards={supplementalCards}
-            videos={nativeCategory || !catalogLoaded ? [] : videos} categoryById={categoryById}
+            videos={videos} categoryById={categoryById}
             whatsappNumber={whatsappNumber}
             hasMore={!nativeCategory && catalogLoaded && feedMeta.hasMore} loadingMore={loadingMore}
             loadError={moreFailed} onLoadMore={loadMore} />
