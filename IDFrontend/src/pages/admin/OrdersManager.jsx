@@ -4,6 +4,7 @@ import {
   TableHead,TableRow,Typography,TextField,MenuItem,Stack
 } from '@mui/material';
 import api from '../../api';
+import {printJobSheet} from './productionJobSheet.mjs';
 const stages=[
   ['new_order','New order'],['design_in_progress','Designing'],
   ['awaiting_approval','Awaiting approval'],['ready_for_print','Approved for print'],
@@ -173,6 +174,7 @@ export default function OrdersManager(){
               {stageMap[stage]}</MenuItem>)}
         </TextField>
         <Chip label={'Artwork: '+(selected.artworkStatus||'not_submitted').replaceAll('_',' ')}/>
+        <Button variant="outlined" disabled={selected.artworkStatus!=='approved'} onClick={()=>{if(!printJobSheet(selected))setError('Allow popups to open the production job sheet.');}}>Print production job sheet</Button>
         {contact&&<Button href={contact} rel="noopener noreferrer" target="_blank" variant="outlined">
           WhatsApp customer update
         </Button>}

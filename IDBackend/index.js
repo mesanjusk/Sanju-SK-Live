@@ -23,6 +23,7 @@ import leadRoutes from './routes/leadRoutes.js';
 import inboxRoutes from './routes/inboxRoutes.js';
 import videoRoutes from './routes/videoRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
+import calendarAuthRoutes from './routes/calendarAuth.js';
 import {verifyToken} from './utils/authMiddleware.js';
 import seoRoutes from './routes/seoRoutes.js';
 import googleMerchantFeedRoutes from './routes/googleMerchantFeed.js';
@@ -106,6 +107,7 @@ app.use('/api/leads', leadRoutes);
 app.use('/api/inbox', inboxRoutes);
 app.use('/api/videos', videoRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/calendar-auth',calendarAuthRoutes);
 
 app.get('/api/ping', (req, res) => res.status(200).send('✅ Backend is alive!'));
 

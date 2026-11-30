@@ -26,7 +26,7 @@ export default function OrderInformation(){
         <h1>Custom orders at SANJU SK Digital</h1>
         <p>We create wedding invitations, signage, awards and other made-to-order print designs. Every order is reviewed for its specifications before production.</p>
         <h2>Quotation and payment</h2>
-        <p>Custom sizes, materials, quantity, GST and delivery charges are confirmed in the final written quotation. An estimate shown on a product card may differ from the final total. Online payment is offered only when verified merchant checkout and pricing are active.</p>
+        <p>Custom sizes, materials, quantity, GST and delivery charges are confirmed in the final written quotation. An estimate shown on a product card may differ from the final total. New orders are confirmed through WhatsApp; payment arrangements are agreed with the studio. Existing online payment records remain available for tracking.</p>
         <h2>Artwork approval</h2>
         <p>Our team prepares a design proof where needed. Please check names, dates, spelling, colors and dimensions. Production begins after the artwork is approved and the studio confirms the job.</p>
         <h2>Delivery and collection</h2>
