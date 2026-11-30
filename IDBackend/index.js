@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
+import {runCopy} from './utils/migration-copy.mjs';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -126,7 +127,10 @@ mongoose
     }catch(error){console.error('SEO slug backfill failed; ID links remain available',error);}
 
     console.log('✅ Routes registered: leads, inbox, confi/effective-wa-number, webhook');
-    app.listen(PORT, '0.0.0.0', () => console.log(`🚀 Server running on 0.0.0.0:${PORT}`));
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`🚀 Server running on 0.0.0.0:${PORT}`);
+      void runCopy({source:mongoose.connection.db,clientClass:mongoose.mongo.MongoClient,EJSON:mongoose.mongo.BSON.EJSON,owner:'website'}).catch(()=>console.error('SK_MIGRATION_BLOCKED website initialization'));
+    });
   })
   .catch((err) => {
     console.error('❌ MongoDB connection error:', err);
