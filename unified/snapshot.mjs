@@ -35,5 +35,8 @@ export async function readiness(db){
 }
 export async function verifyStoreAdmin(token){
  if(typeof token!=='string'||token.length>4096||!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))return false;
- try{const r=await fetch('https://sanju-sk-live.onrender.com/api/calendar-auth/issue',{method:'POST',headers:{Authorization:token,'Content-Type':'application/json'},body:'{}',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});if(!r.ok)return false;const d=await r.json();return typeof d.token==='string'&&Number.isFinite(d.expiresAt)&&d.expiresAt>Date.now()}catch{return false}
+ const origin=process.env.SK_STORE_RUNTIME==='embedded'
+  ? 'http://127.0.0.1:'+process.env.SK_EMBEDDED_PORT+'/_sk-store'
+  : 'https://sanju-sk-live.onrender.com';
+ try{const r=await fetch(origin+'/api/calendar-auth/issue',{method:'POST',headers:{Authorization:token,'Content-Type':'application/json'},body:'{}',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});if(!r.ok)return false;const d=await r.json();return typeof d.token==='string'&&Number.isFinite(d.expiresAt)&&d.expiresAt>Date.now()}catch{return false}
 }

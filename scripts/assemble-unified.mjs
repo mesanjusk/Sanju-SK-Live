@@ -25,10 +25,13 @@ write(invLayout,fontImports+'\n'+layout);
 const css=join(zone,'globals.css');write(css,read(css)+'\n.sk-invite-local-fonts { --font-inter: "Inter"; --font-playfair: "Playfair Display"; --font-great-vibes: "Great Vibes"; --font-cormorant: "Cormorant Garamond"; --font-eb-garamond: "EB Garamond"; }\n');
 
 renameSync(join(zone,'admin'),join(zone,'invitation-admin'));
+renameSync(join(zone,'contact'),join(zone,'invitation-contact'));
 mkdirSync(join(zone,'invitations'));renameSync(join(zone,'page.tsx'),join(zone,'invitations/page.tsx'));
 for(const p of ['robots.ts','sitemap.ts'])rmSync(join(zone,p),{force:true});
 // Rewrite invitation-specific admin paths, not the existing store API.
 modify(join(out,'src'),(s,p)=>s.replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/invitation-admin')
+ .replace(/(["'`])\/contact(?=[/?#"'`$])/g,'$1/invitation-contact')
+ .replace(/"\/admin\/:path\*"/g,'"/invitation-admin/:path*"')
  .replace(/callbackUrl=\/admin\b/g,'callbackUrl=/invitation-admin')
  .replace(/@\/app\/admin(?=\/|["'])/g,'@/app/(invitations)/invitation-admin')
  .replace(/@\/app\/(?!\(invitations\)\/)/g,'@/app/(invitations)/'));
@@ -38,6 +41,9 @@ cpSync(join(cal,'public'),join(out,'public/calendar-assets'),{recursive:true});
 const oldLayout=join(calendarZone,'calendar/layout.js');
 write(join(calendarZone,'layout.js'),read(oldLayout).replace("'./style.css'","'./calendar/style.css'"));rmSync(oldLayout);
 modify(calendarZone,(s)=>s.replace(/(["'`])\/api\//g,'$1/calendar/api/').replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/calendar/admin').replace(/(["'`])\/c\//g,'$1/calendar/c/').replace(/(["'`])\/(mkcl\.svg|calendar-art\.svg|sample-centers\.csv)/g,'$1/calendar-assets/$2'));
+const calendarSession = join(calendarZone,'lib/shared-admin.mjs');
+write(calendarSession,read(calendarSession).replace("const accountOrigin='https://sanju-sk-live.onrender.com';",
+ "const accountOrigin=process.env.SK_STORE_RUNTIME==='embedded' ? 'http://127.0.0.1:'+process.env.SK_EMBEDDED_PORT+'/_sk-store' : 'https://sanju-sk-live.onrender.com';"));
 // Use the existing React storefront, not an iframe. CSS is compiled using its existing Tailwind pipeline; Next compiles the component tree.
 const shopDir=join(out,'src/shop');cpSync(join(shop,'src'),shopDir,{recursive:true});
 modify(shopDir,(s,p)=>s.replace(/^\s*import\s+['"][^'"]*(?:\.css|swiper\/css(?:\/[^'"]*)?)['"];?\s*$/gm,'')
@@ -47,7 +53,7 @@ modify(shopDir,(s,p)=>s.replace(/^\s*import\s+['"][^'"]*(?:\.css|swiper\/css(?:\
  .replace(/import\.meta\.env\[key\]/g,'process.env[key]'));
 write(join(shopDir,'config/env.js'),'export const validateEnv=()=>{};\n');
 const apiPath=join(shopDir,'api.js');
-write(apiPath,read(apiPath).replace('axios.interceptors.request.use((config) => {', "axios.interceptors.request.use((config) => {\n  if(process.env.NEXT_PUBLIC_SK_PREVIEW==='1'&&!['get','head'].includes(String(config.method||'get').toLowerCase())&&!(String(config.method).toLowerCase()==='post'&&config.url==='/api/users/login')) return Promise.reject(new Error('Staging is read-only. Use the live site to place orders.'));\n"));
+write(apiPath,read(apiPath).replace("axios.defaults.baseURL =\n  ", "axios.defaults.baseURL = process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED === '1' ? '/_sk-store' :\n  ").replace('axios.interceptors.request.use((config) => {', "axios.interceptors.request.use((config) => {\n  if(process.env.NEXT_PUBLIC_SK_PREVIEW==='1'&&!['get','head'].includes(String(config.method||'get').toLowerCase())&&!(String(config.method).toLowerCase()==='post'&&config.url==='/api/users/login')) return Promise.reject(new Error('Staging is read-only. Use the live site to place orders.'));\n"));
 const homePath=join(shopDir,'components/Home.jsx');
 const home="import UnifiedCatalogue from './UnifiedCatalogue';\n"+read(homePath);
 if(!home.includes('<main id="sk-pin-feed" className="sk-pin-feed-wrap">'))throw Error('Storefront entry changed');
@@ -66,9 +72,11 @@ for(const p of files(join(shop,'public'))){const dst=join(out,'public',relative(
 const source=join(root,'unified');
 for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['catalogue-panel.jsx','src/shop/components/UnifiedCatalogue.jsx'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/preview-editor.jsx'],['calendar-page.jsx','(calendar)/calendar/page.js'],['invitation-design.jsx','(invitations)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
+write(join(out,'start.mjs'),read(join(source,'start.mjs')));
+write(join(out,'store-routing.mjs'),read(join(source,'store-routing.mjs')));
 const ip=json(join(inv,'package.json')),sp=json(join(shop,'package.json')),cp=json(join(cal,'package.json'));
 const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies,...Object.fromEntries(['inter','playfair-display','great-vibes','cormorant-garamond','eb-garamond'].map(n=>['@fontsource/'+n,'^5.0.0']))};
-const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts:{build:'prisma generate && next build',start:'next start -H 0.0.0.0'},dependencies:deps,devDependencies:ip.devDependencies};
+const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts:{build:'prisma generate && next build',start:'node start.mjs'},dependencies:deps,devDependencies:ip.devDependencies};
 write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 cpSync(join(inv,'package-lock.json'),join(out,'package-lock.json'));
 // Pin the shared framework to the already tested Einvite versions. Calendar and storefront are separately tested in CI.
