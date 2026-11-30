@@ -1,5 +1,5 @@
 import 'server-only';
-import {MongoClient} from 'mongodb';
+import {MongoClient,ObjectId} from 'mongodb';
 const uri=()=>process.env.SK_SNAPSHOT_URI;
 export async function snapshotDb(){
  if(!uri())throw Error('Snapshot connection not configured');
@@ -9,9 +9,17 @@ export async function snapshotDb(){
 const text=(v,n=100)=>typeof v==='string'?v.slice(0,n):'';
 export function cloudImage(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='res.cloudinary.com'&&/^\/[\w-]+\/image\/upload\//.test(u.pathname)&&!u.username&&!u.password?u.href:null}catch{return null}}
 export function mapTheme(x){return {id:String(x._id),name:text(x.name),slug:text(x.slug),category:text(x.eventCategory,60),image:cloudImage(x.previewImage),premium:x.isPremium===true}}
+export async function publicTheme(db, id) {
+ if (typeof id !== 'string' || !/^[a-f0-9]{24}$/i.test(id)) return null;
+ const theme = await db.collection('einvite_themes').findOne(
+  {_id: new ObjectId(id), isPublished:true, type:'WEBSITE'},
+  {projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1,description:1}},
+ );
+ return theme ? {...mapTheme(theme),description:text(theme.description,1500)} : null;
+}
 export async function publicCatalogue(db){
  const [themes,settings]=await Promise.all([
- db.collection('einvite_themes').find({isPublished:true,type:'WEBSITE'},{projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1}}).sort({_id:1}).limit(100).toArray(),
+ db.collection('einvite_themes').find({isPublished:true,type:'WEBSITE'},{projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1}}).sort({sortOrder:1,_id:1}).limit(100).toArray(),
  db.collection('calendar_settings').find({_id:{$in:['prices','formats']}},{projection:{items:1,published:1}}).toArray()
  ]);
  const published=settings.find(x=>x._id==='formats')?.published||{};

@@ -1,6 +1,69 @@
 'use client';
-import {useState} from 'react';
-import {Preview} from './editor';
-import {emptyDetails} from '../lib/calendar.mjs';
-export default function CalendarEntry(){const [name,setName]=useState('Your business name'),[address,setAddress]=useState(''),[phone,setPhone]=useState(''),[type,setType]=useState('table'),[month,setMonth]=useState(0);
-return <main className="shell"><div className="apphead"><a href="/">← SK Digital catalogue</a><a href="/calendar/admin">Calendar administration</a></div><h1>Personalised calendars</h1><p className="hint">Preview the calendar editor. Production artwork and ordering are not enabled in this test application. Existing private centre links remain on the original calendar service.</p><div className="editor-layout"><section className="panel controls"><label>Calendar type<select value={type} onChange={e=>setType(e.target.value)}><option value="table">Table calendar</option><option value="wall">Wall calendar</option></select></label><label>Business / centre name<input value={name} maxLength={100} onChange={e=>setName(e.target.value)}/></label><label>Address<input value={address} maxLength={180} onChange={e=>setAddress(e.target.value)}/></label><label>Phone<input value={phone} maxLength={60} onChange={e=>setPhone(e.target.value)}/></label><label>Month<select value={month} onChange={e=>setMonth(Number(e.target.value))}>{Array.from({length:12},(_,i)=><option key={i} value={i}>{new Date(2027,i,1).toLocaleString('en',{month:'long'})}</option>)}</select></label></section><section className="preview"><Preview d={{...emptyDetails,centerName:name,address,phone}} year={2027} month={month} type={type}/></section></div></main>}
+
+import { useState } from 'react';
+import { Preview } from './editor';
+import { emptyDetails } from '../lib/calendar.mjs';
+import { sideLabels, formatLabel } from '../lib/formats.mjs';
+
+const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+const nameOf = type => type === 'wall' ? 'Wall calendar' : 'Table calendar';
+const previewFormats = ['table', 'wall'].flatMap(type => ['3', '6'].map(format => ({ type, format })));
+
+export default function CalendarPreviewEditor({ product, formats = previewFormats }) {
+  const [name, setName] = useState('Your business name');
+  const [address, setAddress] = useState('');
+  const [phone, setPhone] = useState('');
+  const [month, setMonth] = useState(0);
+  const [quantity, setQuantity] = useState(product.packages[0]?.qty ?? '');
+  const price = product.packages.find(item => item.qty === quantity)?.price;
+
+  return (
+    <main className="shell">
+      <div className="apphead"><a href="/">← SK Digital catalogue</a></div>
+      <h1>Personalised calendars</h1>
+      <p className="hint">Preview your layout. Use your existing private centre link to save a design or place an order.</p>
+      <nav aria-label="Calendar formats" className="apphead">
+        {formats.map(({ type, format }) => (
+          <a
+            key={type + format}
+            href={'/calendar?type=' + type + '&format=' + format}
+            aria-current={product.type === type && product.format === format ? 'page' : undefined}
+          >
+            {nameOf(type)} · {formatLabel(format)}
+          </a>
+        ))}
+      </nav>
+      <div className="editor-layout">
+        <section className="panel controls" aria-label="Calendar details">
+          <label>Business / centre name<input value={name} maxLength={100} onChange={event => setName(event.target.value)} /></label>
+          <label>Address<input value={address} maxLength={180} onChange={event => setAddress(event.target.value)} /></label>
+          <label>Phone<input value={phone} maxLength={60} onChange={event => setPhone(event.target.value)} /></label>
+          <label>Preview side
+            <select value={month} onChange={event => setMonth(Number(event.target.value))}>
+              {sideLabels(product.format).map((label, index) => <option key={label} value={index}>{label}</option>)}
+            </select>
+          </label>
+          {price !== undefined && (
+            <>
+              <label>Quantity
+                <select value={quantity} onChange={event => setQuantity(Number(event.target.value))}>
+                  {product.packages.map(item => <option key={item.qty} value={item.qty}>{item.qty} calendars</option>)}
+                </select>
+              </label>
+              <p aria-live="polite">Package price {currency.format(price)}</p>
+            </>
+          )}
+        </section>
+        <section className="preview" aria-label="Live calendar preview">
+          <Preview
+            d={{ ...emptyDetails, centerName: name, address, phone }}
+            year={2027}
+            month={month}
+            type={product.type}
+            format={product.format}
+          />
+        </section>
+      </div>
+    </main>
+  );
+}
