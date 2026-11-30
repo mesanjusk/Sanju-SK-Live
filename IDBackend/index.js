@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import {runCopy} from './utils/migration-copy.mjs';
+import cloudinary from './utils/cloudinary.js';
+import {runCalendarAssetCopy} from './utils/calendarAssetCopy.mjs';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -132,6 +134,7 @@ mongoose
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`🚀 Server running on 0.0.0.0:${PORT}`);
       void runCopy({source:mongoose.connection.db,clientClass:mongoose.mongo.MongoClient,EJSON:mongoose.mongo.BSON.EJSON,owner:'website'}).catch(()=>console.error('SK_MIGRATION_BLOCKED website initialization'));
+      void runCalendarAssetCopy({clientClass:mongoose.mongo.MongoClient,cloud:cloudinary}).catch(()=>console.error('SK_CLOUDINARY_BLOCKED initialization'));
     });
   })
   .catch((err) => {
