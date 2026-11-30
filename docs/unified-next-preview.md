@@ -1,0 +1,7 @@
+# Single Next.js preview
+The assembly script integrates the real React storefront, calendar editor and Einvite Next.js app in separate route groups within one Next.js build. It retains the original product UI, namespaces invitation administration and calendar API routes, and prefixes Einvite Prisma collections. This is a read-only integration candidate, not production. No production database credentials are loaded; no Prisma db push runs. Storefront writes are blocked. Existing services and custom domains remain intact.
+Build: npm ci --prefix IDFrontend && npm run build --prefix IDFrontend && node scripts/assemble-unified.mjs && npx --yes npm@10.9.4 install --prefix .unified-build --include=dev --legacy-peer-deps && npm run build --prefix .unified-build
+Start: npm run start --prefix .unified-build -- -p 10000
+Use NEXT_PUBLIC_SK_PREVIEW=1 for any preview. Only switch domain after route parity, credential/identity migration, final data reconciliation, public/private artwork validation and load tests. The imported Einvite raw collection commands and auth still require audit before live database use. The calendar preview intentionally does not publish private centre assets or accept new orders.
+
+The combined dependency installation starts from the tested Einvite lockfile using a pinned npm resolver; successful compilation and smoke testing remain mandatory. The staging build does not use production credentials.

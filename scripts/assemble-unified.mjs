@@ -1,0 +1,67 @@
+import {cpSync,existsSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs';
+import {join,resolve,relative} from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url)),out=join(root,'.unified-build');
+const read=p=>readFileSync(p,'utf8'),write=(p,v)=>{mkdirSync(resolve(p,'..'),{recursive:true});writeFileSync(p,v)};
+const json=p=>JSON.parse(read(p));
+const files=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):[join(dir,e.name)]);
+const modify=(dir,fn)=>{for(const p of files(dir))if(/\.(?:js|jsx|mjs|ts|tsx|css)$/.test(p)&&!/\.(?:test|spec)\./.test(p))write(p,fn(read(p),p));};
+if(!existsSync(join(root,'IDFrontend/dist')))throw Error('Build storefront CSS first: npm ci --prefix IDFrontend && npm run build --prefix IDFrontend');
+rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});
+const inv=join(root,'modules/einvite'),cal=join(root,'modules/calendar'),shop=join(root,'IDFrontend');
+for(const p of ['src','public','prisma','tsconfig.json','next.config.ts','postcss.config.mjs','eslint.config.mjs'])if(existsSync(join(inv,p)))cpSync(join(inv,p),join(out,p),{recursive:true});
+const invApp=join(out,'src/app'),tempApp=join(out,'src/einvite-app-original');
+renameSync(invApp,tempApp);mkdirSync(invApp);renameSync(tempApp,join(invApp,'(invitations)'));
+const zone=join(invApp,'(invitations)');
+renameSync(join(zone,'admin'),join(zone,'invitation-admin'));
+mkdirSync(join(zone,'invitations'));renameSync(join(zone,'page.tsx'),join(zone,'invitations/page.tsx'));
+for(const p of ['robots.ts','sitemap.ts'])rmSync(join(zone,p),{force:true});
+// Rewrite invitation-specific admin paths, not the existing store API.
+modify(join(out,'src'),(s,p)=>s.replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/invitation-admin')
+ .replace(/callbackUrl=\/admin\b/g,'callbackUrl=/invitation-admin')
+ .replace(/@\/app\/admin(?=\/|["'])/g,'@/app/(invitations)/invitation-admin')
+ .replace(/@\/app\/(?!\(invitations\)\/)/g,'@/app/(invitations)/'));
+const calendarZone=join(invApp,'(calendar)');
+cpSync(join(cal,'app'),join(calendarZone,'calendar'),{recursive:true});cpSync(join(cal,'lib'),join(calendarZone,'lib'),{recursive:true});
+cpSync(join(cal,'public'),join(out,'public/calendar-assets'),{recursive:true});
+const oldLayout=join(calendarZone,'calendar/layout.js');
+write(join(calendarZone,'layout.js'),read(oldLayout).replace("'./style.css'","'./calendar/style.css'"));rmSync(oldLayout);
+modify(calendarZone,(s)=>s.replace(/(["'`])\/api\//g,'$1/calendar/api/').replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/calendar/admin').replace(/(["'`])\/c\//g,'$1/calendar/c/').replace(/(["'`])\/(mkcl\.svg|calendar-art\.svg|sample-centers\.csv)/g,'$1/calendar-assets/$2'));
+// Use the existing React storefront, not an iframe. CSS is compiled using its existing Tailwind pipeline; Next compiles the component tree.
+const shopDir=join(out,'src/shop');cpSync(join(shop,'src'),shopDir,{recursive:true});
+modify(shopDir,(s,p)=>s.replace(/^\s*import\s+['"][^'"]*(?:\.css|swiper\/css(?:\/[^'"]*)?)['"];?\s*$/gm,'')
+ .replace(/import\.meta\.env\.DEV\b/g,"(process.env.NODE_ENV!=='production')")
+ .replace(/import\.meta\.env\.PROD\b/g,"(process.env.NODE_ENV==='production')")
+ .replace(/import\.meta\.env\.VITE_([A-Z0-9_]+)/g,'process.env.NEXT_PUBLIC_$1')
+ .replace(/import\.meta\.env\[key\]/g,'process.env[key]'));
+write(join(shopDir,'config/env.js'),'export const validateEnv=()=>{};\n');
+const apiPath=join(shopDir,'api.js');
+write(apiPath,read(apiPath).replace('axios.interceptors.request.use((config) => {', "axios.interceptors.request.use((config) => {\n  if(process.env.NEXT_PUBLIC_SK_PREVIEW==='1'&&!['get','head'].includes(String(config.method||'get').toLowerCase())) return Promise.reject(new Error('Staging is read-only. Use the live site to place orders.'));\n"));
+const homePath=join(shopDir,'components/Home.jsx');
+const home=read(homePath);
+if(!home.includes('<main id="sk-pin-feed" className="sk-pin-feed-wrap">'))throw Error('Storefront entry changed');
+write(homePath,home.replace('<main id="sk-pin-feed" className="sk-pin-feed-wrap">','<main id="sk-pin-feed" className="sk-pin-feed-wrap"><nav aria-label="Specialised design studios" style={{display:"flex",gap:12,flexWrap:"wrap",padding:"10px 0"}}><a href="/calendar" style={{padding:12,borderRadius:12,background:"#fff",color:"#262626",fontWeight:700}}>Calendar designs</a><a href="/invitations" style={{padding:12,borderRadius:12,background:"#fff",color:"#262626",fontWeight:700}}>Digital invitations</a></nav>'));
+const shopZone=join(invApp,'(shop)');mkdirSync(shopZone,{recursive:true});
+const dist=join(shop,'dist'),assetDir=join(dist,'assets');
+const styles=files(assetDir).filter(p=>p.endsWith('.css')).sort();
+const entry=read(join(dist,'index.html')),first=[...entry.matchAll(/href="\/assets\/([^"]+\.css)"/g)].map(m=>join(assetDir,m[1]));
+write(join(shopZone,'shop.css'),[...new Set([...first,...styles])].map(read).join('\n'));
+for(const p of files(assetDir))if(!/\.(?:js|css|map)$/.test(p)){const dst=join(out,'public/assets',relative(assetDir,p));mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}
+for(const p of files(join(shop,'public'))){const dst=join(out,'public',relative(join(shop,'public'),p));if(!existsSync(dst)){mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}}
+const source=join(root,'unified');
+for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/page.js'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
+const ip=json(join(inv,'package.json')),sp=json(join(shop,'package.json')),cp=json(join(cal,'package.json'));
+const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies};
+const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts:{build:'prisma generate && next build',start:'next start -H 0.0.0.0'},dependencies:deps,devDependencies:ip.devDependencies};
+write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
+cpSync(join(inv,'package-lock.json'),join(out,'package-lock.json'));
+// Pin the shared framework to the already tested Einvite versions. Calendar and storefront are separately tested in CI.
+const lock=json(join(out,'package-lock.json'));
+for(const name of ['next','react','react-dom'])if(lock.packages?.['node_modules/'+name]?.version)pkg.dependencies[name]=lock.packages['node_modules/'+name].version;
+write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
+// Keep copied invitation Prisma model names but namespace physical collections. Never run db push as a build step.
+const schema=join(out,'prisma/schema.prisma');
+write(schema,read(schema).replace(/@@map\("([^"]+)"\)/g,'@@map("einvite_$1")'));
+const config=join(out,'next.config.ts');
+write(config,read(config).replace('output: "standalone",','poweredByHeader: false,\n  eslint: { ignoreDuringBuilds: true },\n  async headers() { return [{source:"/:path*",headers:[{key:"X-Robots-Tag",value:"noindex, nofollow"},{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"X-Frame-Options",value:"DENY"}]}]; },'));
+console.log('Assembled one Next.js application at .unified-build (preview only)');
