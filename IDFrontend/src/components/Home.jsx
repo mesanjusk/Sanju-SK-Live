@@ -496,7 +496,7 @@ export default function Home() {
             key={(selectedCategory ? idOf(selectedCategory) : 'all') + '|' +
               (selectedSubcategory ? idOf(selectedSubcategory) : 'all') + '|' +
               deferredSearch.trim().toLowerCase() + '|' + catalogRetry}
-            products={nativeCategory || !catalogLoaded ? [] : orderedProducts}
+            products={orderedProducts} includeStoreProducts={!nativeCategory && catalogLoaded}
             nativeCards={supplementalCards}
             videos={videos} categoryById={categoryById}
             whatsappNumber={whatsappNumber}

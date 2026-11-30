@@ -10,10 +10,10 @@ import {uniqueDesigns} from './uniqueDesigns.mjs';
  * at a time; this component never fetches the complete catalog or repeats pins.
  */
 export default function EndlessPinterestFeed({
-  products=[],videos=[],nativeCards=[],categoryById,whatsappNumber,hasMore=false,
+  products=[],videos=[],nativeCards=[],includeStoreProducts=true,categoryById,whatsappNumber,hasMore=false,
   loadingMore=false,loadError=false,onLoadMore
 }){
-  const uniqueProducts=useMemo(()=>uniqueDesigns(products),[products]);
+  const uniqueProducts=useMemo(()=>includeStoreProducts ? uniqueDesigns(products) : [],[products,includeStoreProducts]);
   const feedItems=useMemo(()=>interleaveNativeDesigns(interleavePinterestVideos(uniqueProducts,videos),nativeCards),[uniqueProducts,videos,nativeCards]);
   const sentinelRef=useRef(null);
   useEffect(()=>{
