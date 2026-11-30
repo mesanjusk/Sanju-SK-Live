@@ -1,0 +1,26 @@
+{
+  "name": "sk-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "node scripts/start-server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "mongodb": "^6.20.0",
+    "exceljs": "^4.4.0",
+    "@fontsource/noto-sans-devanagari": "^5.0.0",
+    "sharp": "^0.34.0",
+    "jszip": "^3.10.1",
+    "fast-xml-parser": "^5.3.0",
+    "csv-parse": "^6.1.0"
+  }
+}

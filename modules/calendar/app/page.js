@@ -1,0 +1,1 @@
+export default function Home(){return <main className="shell"><h1>SK Calendar</h1><p>Open the private calendar link sent to your WhatsApp number to personalise your calendar.</p><a href="/admin">Administrator login</a></main>}
