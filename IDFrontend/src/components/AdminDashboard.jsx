@@ -40,6 +40,7 @@ import VideoManager from '../pages/admin/VideoManager';
 import OrdersManager from '../pages/admin/OrdersManager';
 import CreateListing from './CreateListing';
 import CalendarWorkspace from './CalendarWorkspace';
+import TemplateStudio from '../pages/admin/TemplateStudio';
 import api from '../api';
 import { StatCard, SurfaceCard, PageContainer } from './admin/AdminUiKit';
 
@@ -68,10 +69,11 @@ const theme = createTheme({
 const ALL_NAV = [
   { key: 'overview',      label: 'Dashboard',     Icon: DashboardIcon,       permission: 'canViewDashboard' },
   { key: 'analytics',     label: 'Analytics',     Icon: BarChartIcon,        permission: 'canViewAnalytics' },
-  { key: 'orders',        label: 'Orders & payments', Icon: AttachMoneyIcon, permission: 'canManageProducts' },
+  { key: 'orders',        label: 'Orders & production', Icon: AttachMoneyIcon, permission: 'canManageProducts' },
   { key: 'leads',         label: 'Leads',         Icon: LeaderboardIcon,     permission: 'canManageLeads' },
   { key: 'inbox',         label: 'WA Inbox',      Icon: InboxIcon,           permission: 'canManageWhatsApp' },
   { key: 'calendar', label: 'SK Calendar', Icon: Inventory2Icon, permission: 'canManageUsers' },
+  { key: 'templates', label: 'Design Templates', Icon: ImageIcon, permission: 'canManageProducts' },
   { key: 'listings',      label: 'Products',      Icon: Inventory2Icon,      permission: 'canManageProducts' },
   { key: 'videos',        label: 'Videos',        Icon: VideoLibraryIcon,    permission: 'canManageProducts' },
   { key: 'categories',    label: 'Categories',    Icon: CategoryIcon,        permission: 'canManageCategories' },
@@ -167,7 +169,7 @@ export default function AdminDashboard() {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).get('tab')==='listings'?'listings':localStorage.getItem('adminTab') || 'overview');
+  const [activeTab, setActiveTab] = useState(() => (['listings','templates','orders','calendar'].includes(new URLSearchParams(window.location.search).get('tab'))?new URLSearchParams(window.location.search).get('tab'):localStorage.getItem('adminTab') || 'overview'));
 
   const userName = localStorage.getItem('User_name') || 'Admin';
   const userRole = localStorage.getItem('userRole') || 'admin';
@@ -223,6 +225,7 @@ export default function AdminDashboard() {
       case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager /></PageContainer>;
       case 'leads':         return <PageContainer title="Leads" breadcrumb={['Admin', 'Leads']}><LeadsManager /></PageContainer>;
       case 'calendar':      return <CalendarWorkspace />;
+      case 'templates':     return <TemplateStudio />;
       case 'listings':      return <CreateListing />;
       case 'videos':        return <VideoManager />;
       case 'categories':    return <CategoryManager />;

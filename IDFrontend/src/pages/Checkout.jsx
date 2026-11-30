@@ -4,6 +4,7 @@ import {FaArrowLeft,FaWhatsapp,FaCheckCircle,FaChevronDown} from 'react-icons/fa
 import api from '../api';
 import {trackAnalyticsEvent} from '../hooks/useAnalytics';
 import SEO from '../components/SEO';
+import DesignPreview from '../components/print/DesignPreview';
 import '../styles/pinterest-responsive-2026.css';
 
 export function sortedQuantityTiers(product){
@@ -41,6 +42,8 @@ export default function Checkout(){
   const [estimate,setEstimate]=useState(null);
   const [estimateLoading,setEstimateLoading]=useState(false);
   const [form,setForm]=useState({name:'',phone:'',address:'',instructions:''});
+  const [template,setTemplate]=useState(null),[values,setValues]=useState({}),[templateState,setTemplateState]=useState('loading');
+  useEffect(()=>{let active=true;setTemplate(null);setValues({});setTemplateState('loading');api.get('/api/print-templates/'+encodeURIComponent(productId),{timeout:18000}).then(r=>{if(!active)return;const t=r.data.template;setTemplate(t);setValues(Object.fromEntries((t?.pages||[]).flatMap(p=>p.fields.map(f=>[f.id,f.defaultValue]))));setTemplateState('ready')}).catch(()=>{if(active)setTemplateState('error')});return()=>{active=false}},[productId]);
   const [custom,setCustom]=useState({size:'',material:'',deadline:'',artworkNotes:''});
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[completion,setCompletion]=useState(null);
   useEffect(()=>{
@@ -106,7 +109,7 @@ export default function Checkout(){
   async function saveEnquiry(){
     if(!product||!validQuantity)throw Error('Select a valid design and quantity.');
     const r=await api.post('/api/orders/enquiries',
-      {productId,quantity,customer:buyer,customization},{timeout:25000});
+      {productId,quantity,customer:buyer,customization,...(template?{personalisation:{version:template.version,values}}:{})},{timeout:25000});
     if(!r.data?.orderRef||!r.data?.trackingToken)throw Error('Order reference missing.');
     trackAnalyticsEvent('quote_request',{productId});
     setCompletion({ref:r.data.orderRef,token:r.data.trackingToken});
@@ -179,6 +182,8 @@ export default function Checkout(){
         <h2>Your details</h2>
         {error&&<p className="sk-checkout-error" role="alert">{error}</p>}
         <form onSubmit={submit}>
+          {templateState==='error'&&<p role="alert">Could not load personalisation settings. Reload before ordering.</p>}
+          {template&&<section style={{marginBottom:16}}><h2>Personalise your design</h2><DesignPreview template={template} values={values}/>{template.pages.flatMap(p=>p.fields).map(f=><label key={f.id}>{f.label}<input required={f.required} maxLength={f.maxLength} value={values[f.id]||''} onChange={e=>setValues(v=>({...v,[f.id]:e.target.value}))}/></label>)}</section>}
           <label>Full name<input required maxLength="80" minLength="2" autoComplete="name"
             placeholder="Your name" value={form.name}
             onChange={e=>setForm({...form,name:e.target.value})}/></label>
@@ -201,7 +206,7 @@ export default function Checkout(){
             <p>Share artwork files with our team on WhatsApp after submitting the request.</p>
           </details>
           <button className="sk-checkout-pay" type="submit"
-            disabled={busy||loading||!product||!validQuantity||estimateLoading}>
+            disabled={busy||loading||!product||!validQuantity||estimateLoading||templateState!=='ready'}>
             {busy?'Saving…':'Save order & continue to WhatsApp'}
           </button>
         </form>

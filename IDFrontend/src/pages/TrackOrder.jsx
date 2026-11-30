@@ -3,6 +3,7 @@ import {Link,useLocation} from 'react-router-dom';
 import {FaArrowLeft,FaCheckCircle,FaWhatsapp} from 'react-icons/fa';
 import api from '../api';
 import SEO from '../components/SEO';
+import DesignPreview from '../components/print/DesignPreview';
 import '../styles/pinterest-responsive-2026.css';
 
 const headings={
@@ -86,11 +87,9 @@ export default function TrackOrder(){
         <p><strong>Artwork:</strong> {(order.artworkStatus||'').replaceAll('_',' ')}</p>
         <p><strong>Delivery:</strong> {(order.deliveryStatus||'').replaceAll('_',' ')}</p>
         {order.trackingNumber&&<p>Courier tracking: {order.trackingNumber}</p>}
-        {order.artworkPreviewUrl&&<div className="sk-tracking-proof">
+        {(order.artworkPreviewUrl||order.printDesign)&&<div className="sk-tracking-proof">
           <h3>Artwork preview</h3>
-          <a href={order.artworkPreviewUrl} target="_blank" rel="noopener noreferrer">
-            <img src={order.artworkPreviewUrl} alt="Your order artwork preview" loading="lazy"/>
-          </a>
+          {order.printDesign?<DesignPreview template={order.printDesign.template} values={order.printDesign.values}/>:<a href={order.artworkPreviewUrl} target="_blank" rel="noopener noreferrer"><img src={order.artworkPreviewUrl} alt="Your order artwork preview" loading="lazy"/></a>}
           {order.artworkStatus==='awaiting_approval'&&<>
             <p>Please review the artwork carefully before approving it for production.</p>
             <label>Changes required (optional)<textarea rows="2" maxLength="300"

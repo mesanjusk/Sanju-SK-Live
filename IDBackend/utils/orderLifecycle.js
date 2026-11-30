@@ -51,6 +51,7 @@ export function publicOrderStatus(order){
     paymentStatus:order.status,updatedAt:order.updatedAt,
     estimatedTotalPaise:order.amountPaise,deliveryStatus:order.deliveryStatus||'not_dispatched',
     trackingNumber:order.trackingNumber||'',artworkPreviewUrl:order.artworkPreviewUrl||'',
+    ...(order.approvalSource==='template'&&order.printDesign?{printDesign:order.printDesign}:{}),
     history:(order.history||[]).filter(x=>x.public).map(x=>({
       event:x.event,note:x.note,createdAt:x.createdAt
     }))

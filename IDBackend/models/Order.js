@@ -20,6 +20,8 @@ const OrderSchema=new mongoose.Schema({
     name:{type:String,required:true},phone:{type:String,required:true},
     address:{type:String,default:''},instructions:{type:String,default:''}
   },
+  printDesign:{type:mongoose.Schema.Types.Mixed,default:undefined},
+  approvalSource:{type:String,enum:['template','image'],default:'image'},
   customization:{
     size:{type:String,default:''},material:{type:String,default:''},
     deadline:{type:String,default:''},artworkNotes:{type:String,default:''}
