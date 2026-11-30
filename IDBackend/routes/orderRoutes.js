@@ -4,6 +4,7 @@ import {createHmac} from 'node:crypto';
 import mongoose from 'mongoose';
 import Listing from '../models/Listing.js';
 import Order from '../models/Order.js';
+import {snapshotTemplate} from '../utils/printTemplate.js';
 import {isPaymentSignatureValid,secureEqualHex} from '../utils/commerce.js';
 import {verifyToken} from '../utils/authMiddleware.js';
 import {getPricingPolicy,calculateFinalPricing} from '../utils/orderPricing.js';
@@ -74,14 +75,16 @@ router.get('/estimate',throttle,async(req,res)=>{
 
 // Save a quote enquiry as an order even while the merchant payment gateway is disabled.
 router.post('/enquiries',throttle,async(req,res)=>{
-  const {productId,quantity,customer,customization}=req.body||{};
+  const {productId,quantity,customer,customization,personalisation}=req.body||{};
   if(!reqOrder(productId,quantity))return res.status(400).json({message:'Invalid design or quantity.'});
   let client,custom;
   try{client=cleanCustomer(customer);custom=cleanCustomization(customization);}
   catch(e){return res.status(400).json({message:e.message});}
   try{
-    const product=await Listing.findById(productId).lean();
+    const product=await Listing.findOne({_id:productId,active:{$ne:false},published:{$ne:false}}).lean();
     if(!product)return res.status(404).json({message:'Design unavailable.'});
+    const doc=await mongoose.connection.db.collection('print_templates').findOne({_id:product._id});
+    let printDesign;try{printDesign=snapshotTemplate(doc?.template,personalisation)}catch(e){return res.status(409).json({message:e.message})}
     let price={unitPrice:0,basePaise:0,finalAmountPaise:null,taxPaise:0,deliveryPaise:0};
     try{price=calculateFinalPricing(product,Number(quantity));}catch{}
     const access=makeTrackingToken();
@@ -90,7 +93,7 @@ router.post('/enquiries',throttle,async(req,res)=>{
       quantity:Number(quantity),unitPrice:price.unitPrice||0,
       basePaise:price.basePaise||0,taxPaise:price.taxPaise||0,
       deliveryPaise:price.deliveryPaise||0,amountPaise:price.finalAmountPaise||0,
-      customer:client,customization:custom,trackingTokenHash:access.hash,status:'pending_quote',
+      customer:client,customization:custom,...(printDesign?{printDesign}:{}),trackingTokenHash:access.hash,status:'pending_quote',
       workflowStatus:'new_order'
     });
     history(order,'enquiry_created','Quotation requested through the website');
@@ -128,7 +131,7 @@ router.post('/artwork-decision',throttle,async(req,res)=>{
   try{
     const order=await Order.findOne({_id:orderRef,trackingTokenHash:hashTrackingToken(token)});
     if(!order)return res.sendStatus(404);
-    if(order.artworkStatus!=='awaiting_approval'||!order.artworkPreviewUrl)
+    if(order.artworkStatus!=='awaiting_approval'||!(order.approvalSource==='template'?order.printDesign:order.artworkPreviewUrl))
       return res.status(409).json({message:'Artwork proof is not currently awaiting your approval.'});
     order.artworkStatus=decision==='approve'?'approved':'revision_requested';
     if(decision==='request_changes')order.workflowStatus='design_in_progress';
@@ -249,13 +252,16 @@ router.patch('/:id',staff,async(req,res)=>{
         return res.status(409).json({message:'Invalid next step or customer artwork approval is still required.'});
       order.workflowStatus=value;
       history(order,'workflow_'+value,'Moved by studio',by);
+    }else if(action==='submit_template'){
+      if(!order.printDesign||['delivered','cancelled','ready_for_print','in_print','post_print','ready'].includes(order.workflowStatus))return res.status(409).json({message:'No editable artwork or order already in production.'});
+      order.approvalSource='template';order.artworkPreviewUrl='';order.artworkStatus='awaiting_approval';order.workflowStatus='awaiting_approval';history(order,'template_proof_sent','Personalised design ready for review',by);
     }else if(action==='submit_artwork'){
       const url=cleanInput(value,500);
       if(!/^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\//.test(url))
         return res.status(422).json({message:'Upload a Cloudinary image proof before requesting approval.'});
       if(['delivered','cancelled'].includes(order.workflowStatus))
         return res.status(409).json({message:'Finished order cannot request new artwork approval.'});
-      order.artworkPreviewUrl=url;order.artworkStatus='awaiting_approval';
+      order.approvalSource='image';order.artworkPreviewUrl=url;order.artworkStatus='awaiting_approval';
       order.workflowStatus='awaiting_approval';
       history(order,'artwork_proof_sent','Proof ready for customer review',by);
     }else if(action==='quotation'){

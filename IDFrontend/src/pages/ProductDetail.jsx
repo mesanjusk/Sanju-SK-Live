@@ -266,7 +266,7 @@ export default function ProductDetail() {
                 </div>
               </details>
               <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>
-                Buy now
+                Personalise / order
               </button>
             </div>
             <div className="sk-pin-creator">
