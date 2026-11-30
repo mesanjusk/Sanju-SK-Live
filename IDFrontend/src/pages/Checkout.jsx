@@ -1,24 +1,11 @@
 import {useEffect,useMemo,useState} from 'react';
 import {Link,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
-import {FaArrowLeft,FaWhatsapp,FaLock,FaCheckCircle,FaChevronDown} from 'react-icons/fa';
+import {FaArrowLeft,FaWhatsapp,FaCheckCircle,FaChevronDown} from 'react-icons/fa';
 import api from '../api';
 import {trackAnalyticsEvent} from '../hooks/useAnalytics';
 import SEO from '../components/SEO';
 import '../styles/pinterest-responsive-2026.css';
 
-let razorpayLoader;
-function loadRazorpay(){
-  if(window.Razorpay)return Promise.resolve(true);
-  if(!razorpayLoader)razorpayLoader=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    script.src='https://checkout.razorpay.com/v1/checkout.js';
-    script.async=true;
-    script.onload=()=>resolve(Boolean(window.Razorpay));
-    script.onerror=()=>{razorpayLoader=null;reject(new Error('Secure payment window could not load'));};
-    document.body.appendChild(script);
-  });
-  return razorpayLoader;
-}
 export function sortedQuantityTiers(product){
   return (Array.isArray(product?.quantityPricing)?product.quantityPricing:[])
     .filter(t=>Number(t.minQty)>0&&Number(t.price)>0)
@@ -49,7 +36,6 @@ export default function Checkout(){
   const hasQueryQty=Number.isSafeInteger(q)&&q>=1&&q<=100000;
   const [product,setProduct]=useState(initial);
   const [loading,setLoading]=useState(!initial);
-  const [config,setConfig]=useState({upiEnabled:false,pricingConfigured:false});
   const [qty,setQty]=useState(()=>String(hasQueryQty?q:initialOrderQuantity(initial)));
   const [quantityTouched,setQuantityTouched]=useState(hasQueryQty);
   const [estimate,setEstimate]=useState(null);
@@ -64,15 +50,11 @@ export default function Checkout(){
   useEffect(()=>{
     let active=true;
     setLoading(!initial);setError('');
-    Promise.allSettled([
-      api.get('/api/listings/'+encodeURIComponent(productId),{timeout:18000}),
-      api.get('/api/orders/config',{timeout:12000})
-    ]).then(([listing,settings])=>{
+    Promise.allSettled([api.get('/api/listings/'+encodeURIComponent(productId),{timeout:18000})]).then(([listing])=>{
       if(!active)return;
       if(listing.status==='fulfilled'&&String(listing.value.data?._id||'')===productId)
         setProduct(listing.value.data);
       else if(!initial){setProduct(null);setError('This design is temporarily unavailable.');}
-      if(settings.status==='fulfilled')setConfig(settings.value.data);
     }).finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
   },[productId]);
@@ -106,7 +88,6 @@ export default function Checkout(){
 
   const accurateTotal=estimate&&!estimate.needsQuote&&estimate.quantity===quantity&&
     Number.isSafeInteger(estimate.totalPaise)?estimate.totalPaise:null;
-  const upiAvailable=Boolean(config.upiEnabled&&accurateTotal!==null);
   const waLink='https://wa.me/919372333633?text='+encodeURIComponent(
     'Hi SANJU SK Digital, please quote for '+(product?.title||'this design')+
     '\nDesign: https://www.sanjusk.in/products/'+productId+
@@ -128,67 +109,25 @@ export default function Checkout(){
       {productId,quantity,customer:buyer,customization},{timeout:25000});
     if(!r.data?.orderRef||!r.data?.trackingToken)throw Error('Order reference missing.');
     trackAnalyticsEvent('quote_request',{productId});
-    setCompletion({kind:'quote',ref:r.data.orderRef,token:r.data.trackingToken});
+    setCompletion({ref:r.data.orderRef,token:r.data.trackingToken});
   }
   async function submit(event){
     event.preventDefault();
     if(busy)return;
     setBusy(true);setError('');
-    try{
-      if(!upiAvailable){
-        await saveEnquiry();
-        return;
-      }
-      if(!buyer.address||buyer.address.length<10){
-        throw Error('Enter your delivery address for online payment.');
-      }
-      if(!(await loadRazorpay()))throw Error('Secure checkout could not load.');
-      const {data}=await api.post('/api/orders/checkout',
-        {productId,quantity,customer:buyer,customization},{timeout:30000});
-      const {gatewayOrderId,amountPaise,publicKey,orderRef,trackingToken}=data;
-      if(!gatewayOrderId||!publicKey||!Number.isSafeInteger(amountPaise)||
-        amountPaise!==accurateTotal)throw Error('Price changed. Reload checkout before paying.');
-      const razorpay=new window.Razorpay({
-        key:publicKey,order_id:gatewayOrderId,amount:amountPaise,currency:'INR',
-        name:'SANJU SK Digital',description:product.title+' · '+quantity+' pcs',
-        prefill:{name:buyer.name,contact:buyer.phone},theme:{color:'#e60023'},
-        method:{upi:true},notes:{order_reference:orderRef},
-        handler:async details=>{
-          try{
-            const confirm=await api.post('/api/orders/verify',{
-              razorpay_order_id:details.razorpay_order_id,
-              razorpay_payment_id:details.razorpay_payment_id,
-              razorpay_signature:details.razorpay_signature
-            },{timeout:25000});
-            if(confirm.data?.verified&&confirm.data?.status==='paid'){
-              trackAnalyticsEvent('payment_client_confirmed',{productId});
-              setCompletion({kind:'paid',ref:orderRef,token:trackingToken});setError('');
-            }else setError('Payment is pending verification. Do not pay twice. Contact us with your payment reference.');
-          }catch{
-            setError('Payment is pending confirmation. Do not pay again; contact the studio.');
-          }finally{setBusy(false);}
-        },
-        modal:{ondismiss:()=>setBusy(false)}
-      });
-      razorpay.on('payment.failed',e=>{
-        setBusy(false);setError(e?.error?.description||'Payment failed; no order marked paid.');
-      });
-      razorpay.open();
-    }catch(e){
-      setError(e.response?.data?.message||e.message||
-        'Could not submit your order. Use WhatsApp as a fallback.');
-      setBusy(false);
-    }
+    try{await saveEnquiry();}
+    catch(e){setError(e.response?.data?.message||e.message||'Could not save your order. Please retry.');}
+    finally{setBusy(false);}
   }
   if(completion)return <main className="sk-commerce-checkout sk-commerce-checkout-compact">
     <SEO title="Order request received" pathname="/checkout" noIndex/>
     <section className="sk-checkout-panel sk-checkout-success">
       <FaCheckCircle aria-hidden="true"/>
-      <h1>{completion.kind==='paid'?'Payment verified':'Quotation request received'}</h1>
-      <p>{completion.kind==='paid'?'Your payment is verified. Artwork approval is next.':
-        'Your request is saved. We will confirm pricing and artwork before production.'}</p>
+      <h1>Order request saved</h1>
+      <p>Continue to WhatsApp and send your order reference to the studio. Pricing, artwork and payment will be confirmed there.</p>
       <p>Order reference: <strong>{completion.ref}</strong></p>
       <p>Keep this private tracking link — anyone who has it can check your order and approve artwork.</p>
+      <a className="sk-checkout-whatsapp" href={waLink+encodeURIComponent('\nOrder reference: '+completion.ref)} target="_blank" rel="noopener noreferrer"><FaWhatsapp/> Send order on WhatsApp</a>
       <Link to={trackUrl(completion.ref,completion.token)}>Track order & artwork</Link>
       <Link to="/">More designs</Link>
     </section>
@@ -197,7 +136,7 @@ export default function Checkout(){
     <SEO title="Buy custom design" pathname="/checkout" noIndex/>
     <header className="sk-checkout-header">
       <button type="button" aria-label="Back to design" onClick={()=>navigate(-1)}><FaArrowLeft/></button>
-      <strong>Buy now</strong><span><FaLock/> Verified checkout</span>
+      <strong>Order on WhatsApp</strong><span><FaWhatsapp/> Custom order</span>
     </header>
     <div className="sk-checkout-layout">
       <section className="sk-checkout-panel sk-checkout-order">
@@ -227,7 +166,7 @@ export default function Checkout(){
           {accurateTotal!==null&&<div className="sk-checkout-pricing-breakdown">
             <span>GST {estimate.taxIncluded?'included':'additional'}: {rupees(estimate.taxPaise)}</span>
             <span>Delivery: {rupees(estimate.deliveryPaise)}</span>
-            <strong>Payable total: {rupees(accurateTotal)}</strong>
+            <strong>Estimated total: {rupees(accurateTotal)}</strong>
           </div>}
           <details className="sk-checkout-extra">
             <summary>Design details <FaChevronDown aria-hidden="true"/></summary>
@@ -247,9 +186,7 @@ export default function Checkout(){
             pattern="[6-9][0-9]{9}" maxLength="10" autoComplete="tel-national"
             placeholder="10-digit mobile number" value={form.phone}
             onChange={e=>setForm({...form,phone:e.target.value.replace(/[^0-9]/g,'')})}/></label>
-          {upiAvailable&&<label>Delivery address<textarea required rows="2" minLength="10"
-            maxLength="500" value={form.address}
-            onChange={e=>setForm({...form,address:e.target.value})}/></label>}
+          <label>Delivery address (optional)<textarea rows="2" maxLength="500" value={form.address} onChange={e=>setForm({...form,address:e.target.value})}/></label>
           <details className="sk-checkout-extra">
             <summary>Customise design (optional) <FaChevronDown aria-hidden="true"/></summary>
             <label>Size<input maxLength="80" value={custom.size}
@@ -265,16 +202,14 @@ export default function Checkout(){
           </details>
           <button className="sk-checkout-pay" type="submit"
             disabled={busy||loading||!product||!validQuantity||estimateLoading}>
-            {busy?'Submitting…':upiAvailable?'Pay '+rupees(accurateTotal)+' securely':
-              'Request confirmed quotation'}
+            {busy?'Saving…':'Save order & continue to WhatsApp'}
           </button>
         </form>
         <a className="sk-checkout-whatsapp" href={waLink} target="_blank" rel="noopener noreferrer">
           <FaWhatsapp/> Chat about this design
         </a>
         <p className="sk-checkout-note">
-          {upiAvailable?'Payable amount includes configured GST and delivery.':
-          'No payment collected until price, GST and delivery are confirmed.'}
+          Payment is arranged with the studio on WhatsApp after the final quotation.
           {' '}Custom print production starts after artwork approval.
         </p>
         <Link className="sk-order-policy-link" to="/order-information">

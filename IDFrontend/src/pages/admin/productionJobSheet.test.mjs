@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {jobSheet} from './productionJobSheet.mjs';
+test('job sheet escapes untrusted notes and includes approved product specifications',()=>{const s=jobSheet({_id:'abc',title:'Test <script>',quantity:25,customization:{size:'4 x 6',artworkNotes:'<img onerror=alert(1)>'},workflowStatus:'ready_for_print',artworkStatus:'approved'});assert.ok(s.includes('25 pcs'));assert.ok(s.includes('4 x 6'));assert.ok(s.includes('&lt;script&gt;'));assert.ok(!s.includes('<img onerror'));});

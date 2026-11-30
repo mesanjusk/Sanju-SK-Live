@@ -39,6 +39,7 @@ import InboxManager from '../pages/admin/InboxManager';
 import VideoManager from '../pages/admin/VideoManager';
 import OrdersManager from '../pages/admin/OrdersManager';
 import CreateListing from './CreateListing';
+import CalendarWorkspace from './CalendarWorkspace';
 import api from '../api';
 import { StatCard, SurfaceCard, PageContainer } from './admin/AdminUiKit';
 
@@ -70,6 +71,7 @@ const ALL_NAV = [
   { key: 'orders',        label: 'Orders & payments', Icon: AttachMoneyIcon, permission: 'canManageProducts' },
   { key: 'leads',         label: 'Leads',         Icon: LeaderboardIcon,     permission: 'canManageLeads' },
   { key: 'inbox',         label: 'WA Inbox',      Icon: InboxIcon,           permission: 'canManageWhatsApp' },
+  { key: 'calendar', label: 'SK Calendar', Icon: Inventory2Icon, permission: 'canManageUsers' },
   { key: 'listings',      label: 'Products',      Icon: Inventory2Icon,      permission: 'canManageProducts' },
   { key: 'videos',        label: 'Videos',        Icon: VideoLibraryIcon,    permission: 'canManageProducts' },
   { key: 'categories',    label: 'Categories',    Icon: CategoryIcon,        permission: 'canManageCategories' },
@@ -172,7 +174,7 @@ export default function AdminDashboard() {
   const permissions = getPermissions();
 
   // Filter nav items based on user permissions
-  const NAV = ALL_NAV.filter((item) => permissions[item.permission] !== false);
+  const NAV = ALL_NAV.filter((item) => permissions[item.permission] !== false && (item.key!=='calendar'||userRole==='admin'));
 
   // Auth guard
   useEffect(() => {
@@ -220,6 +222,7 @@ export default function AdminDashboard() {
       case 'analytics':     return <PageContainer title="Analytics" breadcrumb={['Admin', 'Analytics']}><AnalyticsPage /></PageContainer>;
       case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager /></PageContainer>;
       case 'leads':         return <PageContainer title="Leads" breadcrumb={['Admin', 'Leads']}><LeadsManager /></PageContainer>;
+      case 'calendar':      return <CalendarWorkspace />;
       case 'listings':      return <CreateListing />;
       case 'videos':        return <VideoManager />;
       case 'categories':    return <CategoryManager />;

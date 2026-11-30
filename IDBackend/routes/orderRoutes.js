@@ -51,7 +51,7 @@ const reqOrder=(productId,quantity)=>validId(productId)&&validQuantity(quantity)
 router.get('/config',(_req,res)=>{
   const policy=getPricingPolicy();
   res.set('Cache-Control','no-store');
-  res.json({upiEnabled:enabled(),pricingConfigured:policy.configured,
+  res.json({upiEnabled:false,orderingChannel:'whatsapp',pricingConfigured:policy.configured,
     gateway:'razorpay',quoteAvailable:true});
 });
 
@@ -141,46 +141,8 @@ router.post('/artwork-decision',throttle,async(req,res)=>{
 
 // Do not accept online payments without exact tax/delivery rules and merchant configuration.
 router.post('/checkout',throttle,async(req,res)=>{
-  if(!enabled())return res.status(503).json({message:'UPI checkout requires verified merchant and pricing setup. Request a quotation.'});
-  const {productId,quantity,customer,customization}=req.body||{};
-  if(!reqOrder(productId,quantity))return res.status(400).json({message:'Invalid product or quantity.'});
-  let client,custom;
-  try{client=cleanCustomer(customer,true);custom=cleanCustomization(customization);}
-  catch(e){return res.status(400).json({message:e.message});}
-  try{
-    const listing=await Listing.findById(productId).lean();
-    if(!listing)return res.status(404).json({message:'Design no longer available.'});
-    let pricing;
-    try{pricing=calculateFinalPricing(listing,Number(quantity));}
-    catch(e){return res.status(422).json({message:e.message});}
-    if(pricing.needsQuote)return res.status(422).json({message:'Price needs manual quotation.'});
-    const access=makeTrackingToken();
-    const local=new Order({
-      listing:listing._id,title:cleanInput(listing.title,200),
-      quantity:pricing.quantity,unitPrice:pricing.unitPrice,
-      basePaise:pricing.basePaise,taxPaise:pricing.taxPaise,
-      deliveryPaise:pricing.deliveryPaise,amountPaise:pricing.finalAmountPaise,
-      taxIncluded:pricing.taxIncluded,customer:client,customization:custom,
-      trackingTokenHash:access.hash,status:'pending_payment'
-    });
-    const response=await axios.post('https://api.razorpay.com/v1/orders',{
-      amount:local.amountPaise,currency:'INR',receipt:'SK-'+local._id,
-      partial_payment:false,notes:{designId:String(listing._id),orderReference:String(local._id)}
-    },{auth:auth(),timeout:12000});
-    const remote=response.data;
-    if(!remote?.id||remote.amount!==local.amountPaise||remote.currency!=='INR')
-      throw new Error('Gateway amount mismatch');
-    local.gatewayOrderId=remote.id;
-    history(local,'payment_pending','Waiting for secure online payment');
-    await local.save();
-    await notifyMIS(local,'order.payment.started');
-    res.status(201).json({gatewayOrderId:remote.id,amountPaise:local.amountPaise,
-      publicKey:process.env.RAZORPAY_KEY_ID,orderRef:String(local._id),
-      trackingToken:access.token,currency:'INR'});
-  }catch(e){
-    console.error('Payment initialization failed',e.response?.status||cleanInput(e.message,100));
-    res.status(502).json({message:'Payment service temporarily unavailable. Please request a quote.'});
-  }
+  return res.status(409).json({message:'New orders are placed via WhatsApp. Save a quotation request first.'});
+
 });
 
 router.post('/verify',throttle,async(req,res)=>{

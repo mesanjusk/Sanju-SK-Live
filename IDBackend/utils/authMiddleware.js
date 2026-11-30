@@ -18,7 +18,8 @@ export function verifyToken(req, res, next) {
   }
 
   try {
-    req.user = jwt.verify(token, JWT_SECRET);
+    req.user = jwt.verify(token, JWT_SECRET, {algorithms:['HS256']});
+    if(req.user?.aud || req.user?.purpose) return res.status(401).json({message:'Invalid admin session'});
     next();
   } catch {
     return res.status(401).json({ success: false, status: 'fail', message: 'Invalid or expired token' });
