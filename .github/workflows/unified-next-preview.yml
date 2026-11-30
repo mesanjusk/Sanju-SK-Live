@@ -34,3 +34,5 @@ jobs:
           curl --fail --silent http://127.0.0.1:3100/calendar | grep -q 'Personalised calendars'
           curl --fail --silent http://127.0.0.1:3100/invitations | grep -qi 'invitation'
           curl --fail --silent http://127.0.0.1:3100/robots.txt | grep -q 'Disallow: /'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/api/sk-unified/catalogue)" = 503
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/api/sk-unified/admin-status)" = 401

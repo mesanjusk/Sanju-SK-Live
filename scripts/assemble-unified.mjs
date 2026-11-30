@@ -13,6 +13,17 @@ for(const p of ['src','public','prisma','tsconfig.json','next.config.ts','postcs
 const invApp=join(out,'src/app'),tempApp=join(out,'src/einvite-app-original');
 renameSync(invApp,tempApp);mkdirSync(invApp);renameSync(tempApp,join(invApp,'(invitations)'));
 const zone=join(invApp,'(invitations)');
+const invLayout=join(zone,'layout.tsx');
+let layout=read(invLayout);
+layout=layout.replace(/import\s*\{[\s\S]*?\}\s*from "next\/font\/google";/,'');
+// Restore the type-only metadata import if the broad multiline expression removed it.
+if(!layout.includes('import type { Metadata, Viewport } from "next";'))layout='import type { Metadata, Viewport } from "next";\n'+layout;
+layout=layout.replace(/const inter = Inter\([\s\S]*?export const metadata:/,'export const metadata:');
+layout=layout.replace(/className=\{\x60\$\{inter.variable\}[\s\S]*?font-sans antialiased\x60\}/,'className="sk-invite-local-fonts font-sans antialiased"');
+const fontImports=['@fontsource/inter/400.css','@fontsource/inter/600.css','@fontsource/playfair-display/500.css','@fontsource/playfair-display/600.css','@fontsource/playfair-display/700.css','@fontsource/great-vibes/400.css','@fontsource/cormorant-garamond/400.css','@fontsource/cormorant-garamond/600.css','@fontsource/cormorant-garamond/400-italic.css','@fontsource/eb-garamond/400.css','@fontsource/eb-garamond/500.css'].map(p=>'import "'+p+'";').join('\n');
+write(invLayout,fontImports+'\n'+layout);
+const css=join(zone,'globals.css');write(css,read(css)+'\n.sk-invite-local-fonts { --font-inter: "Inter"; --font-playfair: "Playfair Display"; --font-great-vibes: "Great Vibes"; --font-cormorant: "Cormorant Garamond"; --font-eb-garamond: "EB Garamond"; }\n');
+
 renameSync(join(zone,'admin'),join(zone,'invitation-admin'));
 mkdirSync(join(zone,'invitations'));renameSync(join(zone,'page.tsx'),join(zone,'invitations/page.tsx'));
 for(const p of ['robots.ts','sitemap.ts'])rmSync(join(zone,p),{force:true});
@@ -56,7 +67,7 @@ const source=join(root,'unified');
 for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['catalogue-panel.jsx','src/shop/components/UnifiedCatalogue.jsx'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/page.js'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
 const ip=json(join(inv,'package.json')),sp=json(join(shop,'package.json')),cp=json(join(cal,'package.json'));
-const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies};
+const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies,...Object.fromEntries(['inter','playfair-display','great-vibes','cormorant-garamond','eb-garamond'].map(n=>['@fontsource/'+n,'^5.0.0']))};
 const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts:{build:'prisma generate && next build',start:'next start -H 0.0.0.0'},dependencies:deps,devDependencies:ip.devDependencies};
 write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 cpSync(join(inv,'package-lock.json'),join(out,'package-lock.json'));
