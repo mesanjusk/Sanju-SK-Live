@@ -1,7 +1,7 @@
 import express from 'express';
 import axios from 'axios';
 import multer from 'multer';
-import { CloudinaryStorage } from 'multer-storage-cloudinary';
+import { CloudinaryStorage } from '../utils/cloudinaryStorage.js';
 import cloudinary from '../utils/cloudinary.js';
 import Confi from '../models/Confi.js';
 

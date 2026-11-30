@@ -1,7 +1,7 @@
 // server/routes/imageRoutes.js
 import express from 'express';
 import multer from 'multer';
-import { CloudinaryStorage } from 'multer-storage-cloudinary';
+import { CloudinaryStorage } from '../utils/cloudinaryStorage.js';
 import cloudinary from '../utils/cloudinary.js';
 import Image from '../models/Image.js';
 

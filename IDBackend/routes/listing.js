@@ -10,7 +10,7 @@ import {bumpCatalogCacheRevision,readCatalogCacheRevision} from '../utils/catalo
 import {invalidateGoogleMerchantFeed} from '../utils/googleMerchantCache.js';
 import {withSeoSlug} from '../utils/productSeo.js';
 import {parseListingPage} from '../utils/listingPagination.js';
-import {CloudinaryStorage} from 'multer-storage-cloudinary';
+import {CloudinaryStorage} from '../utils/cloudinaryStorage.js';
 import {planImageReplacement,isSupportedImage} from '../utils/imageReplacement.js';
 
 const router=express.Router();
