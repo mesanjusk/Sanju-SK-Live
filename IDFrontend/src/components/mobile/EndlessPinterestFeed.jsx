@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef} from 'react';
 import PinterestPinCard from './PinterestPinCard';
 import PinterestVideoPin from './PinterestVideoPin';
-import {interleavePinterestVideos} from './pinterestVideoFeed.mjs';
+import {interleavePinterestVideos, interleaveNativeDesigns} from './pinterestVideoFeed.mjs';
 import {itemKey} from './endlessOrder.mjs';
 import {uniqueDesigns} from './uniqueDesigns.mjs';
 
@@ -10,11 +10,11 @@ import {uniqueDesigns} from './uniqueDesigns.mjs';
  * at a time; this component never fetches the complete catalog or repeats pins.
  */
 export default function EndlessPinterestFeed({
-  products=[],videos=[],categoryById,whatsappNumber,hasMore=false,
+  products=[],videos=[],nativeCards=[],categoryById,whatsappNumber,hasMore=false,
   loadingMore=false,loadError=false,onLoadMore
 }){
   const uniqueProducts=useMemo(()=>uniqueDesigns(products),[products]);
-  const feedItems=useMemo(()=>interleavePinterestVideos(uniqueProducts,videos),[uniqueProducts,videos]);
+  const feedItems=useMemo(()=>interleaveNativeDesigns(interleavePinterestVideos(uniqueProducts,videos),nativeCards),[uniqueProducts,videos,nativeCards]);
   const sentinelRef=useRef(null);
   useEffect(()=>{
     if(!hasMore||loadingMore||loadError||!onLoadMore||!sentinelRef.current||
@@ -32,6 +32,7 @@ export default function EndlessPinterestFeed({
       <div className="sk-pin-masonry" aria-label="Browse custom printing and design ideas">
         {feedItems.map((item,index)=>item.kind==='video'?
           <PinterestVideoPin key={item.key} video={item.video}/>:
+          item.kind==='native' ? <NativeDesignPin key={item.key} card={item.card} index={index}/> :
           <PinterestPinCard key={item.key} product={item.product} index={index}
             categoryName={categoryById.get(itemKey(item.product.category))?.name||item.product.category?.name||''}
             whatsappNumber={whatsappNumber}/>
@@ -56,5 +57,29 @@ export default function EndlessPinterestFeed({
         </div>
       )}
     </>
+  );
+}
+
+// The native editor routes are owned by Next rather than the React Router
+// catch-all. A normal anchor keeps the existing public URLs and loads them.
+function NativeDesignPin({card,index}){
+  return (
+    <article className={'sk-pin-card sk-pin-shape-' + (index % 5)}>
+      <div className="sk-pin-cover-wrap">
+        <a href={card.href} className="sk-pin-cover" aria-label={'Open '+card.title}>
+          {card.image ? <span className="sk-pin-image-frame is-loaded"><img src={card.image} alt={card.title} loading={index<3?'eager':'lazy'} decoding="async" width="480" height="600"/></span> :
+            <span className="sk-pin-image-unavailable" role="img" aria-label={card.title}>{card.source==='calendar'?'Calendar':'Digital invitation'}</span>}
+        </a>
+      </div>
+      <div className="sk-pin-under">
+        <div className="sk-pin-card-text">
+          <a href={card.href} className="sk-pin-card-title">{card.title}</a>
+          <small>{card.subtitle}</small>
+        </div>
+        <a href={card.href} className="sk-pin-card-unit-price" aria-label={'View design '+card.title}>
+          <strong className="sk-pin-ask-price">View</strong>
+        </a>
+      </div>
+    </article>
   );
 }

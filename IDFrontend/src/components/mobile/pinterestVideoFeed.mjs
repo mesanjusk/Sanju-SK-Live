@@ -33,3 +33,29 @@ export function interleavePinterestVideos(products=[],videos=[],interval=8){
  });
  return result;
 }
+
+ // Mix published native products into the same masonry stream. Keep physical
+ // product IDs and native keys in separate namespaces; artwork reuse is not
+ // proof that two records represent the same product.
+export function interleaveNativeDesigns(items=[],cards=[],interval=4){
+ const seen=new Set();
+ const native=[];
+ for(const card of cards){
+  if(!card?.key||!['calendar','invitation'].includes(card.source))continue;
+  const valid=card.source==='calendar'
+   ? /^\/calendar\?type=(table|wall)&format=(3|6)$/.test(card.href)
+   : /^\/invitations\/design\/[a-f0-9]{24}$/i.test(card.href);
+  if(!valid)continue;
+  const key='native:'+card.source+':'+card.key;
+  if(seen.has(key))continue;
+  seen.add(key);
+  native.push({kind:'native',key,card});
+ }
+ const result=[];
+ let n=0,products=0;
+ for(const item of items){
+  result.push(item);
+  if(item.kind==='product'&&++products%interval===0&&n<native.length)result.push(native[n++]);
+ }
+ return result.concat(native.slice(n));
+}
