@@ -188,7 +188,7 @@ function uploadReplacement(file){
  });
 }
 router.put('/:id/images',(req,res,next)=>replacementUpload(req,res,error=>error?res.status(400).json({error:'Choose up to four JPG, PNG or WebP files, each under 5 MB.'}):next()),async(req,res)=>{
- const uploaded=[];let saved=false;
+ const uploaded=[];let saved=false,writeAttempted=false;
  try{
   if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({error:'Invalid product ID.'});
   const current=await Listing.findById(req.params.id).select('images').lean();
@@ -200,11 +200,12 @@ router.put('/:id/images',(req,res,next)=>replacementUpload(req,res,error=>error?
   for(const file of files){const result=await uploadReplacement(file);uploaded.push(result);if(!result?.secure_url||!result.public_id)throw Error('Incomplete Cloudinary upload response.');}
   const images=plan(uploaded.map(r=>r.secure_url));
   const filter={_id:current._id,...(Array.isArray(current.images)?{images:current.images}:{$or:[{images:{$exists:false}},{images:[]},{images:null}]})};
+  writeAttempted=true;
   const product=await Listing.findOneAndUpdate(filter,{$set:{images,updatedAt:new Date()}},{new:true,runValidators:true});
-  if(!product)return res.status(409).json({error:'Product images changed. Refresh and try again.'});
+  if(!product){writeAttempted=false;return res.status(409).json({error:'Product images changed. Refresh and try again.'});}
   saved=true;await afterCatalogWrite();res.json(product);
  }catch(error){console.error('Product image replacement failed:',error?.message);res.status(502).json({error:'Image replacement failed. Existing images were not changed unless the save completed. Check Cloudinary credentials or usage and retry.'});}
- finally{if(!saved)await Promise.allSettled(uploaded.filter(r=>r?.public_id).map(r=>cloudinary.uploader.destroy(r.public_id,{resource_type:'image'})));}
+ finally{if(!saved&&!writeAttempted)await Promise.allSettled(uploaded.filter(r=>r?.public_id).map(r=>cloudinary.uploader.destroy(r.public_id,{resource_type:'image'})));}
 });
 router.put('/:id',upload.array('images',4),async(req,res)=>{
  try{
