@@ -18,6 +18,8 @@ jobs:
           node --version
           node --check IDBackend/index.js
           node --check IDBackend/routes/calendarAuth.js
+          node --check IDBackend/routes/printTemplates.js
+          node --check IDBackend/utils/printTemplate.js
           node --check IDBackend/utils/authMiddleware.js
           node --check IDBackend/routes/googleMerchantFeed.js
           node --check IDBackend/routes/videoRoutes.js
@@ -42,6 +44,7 @@ jobs:
       - name: Test Wedding-first order, intent ranking and return caching
         run: |
           node --test IDFrontend/src/pages/admin/productionJobSheet.test.mjs
+          node --test IDFrontend/src/components/print/templateRender.test.mjs
           node --test IDFrontend/src/components/mobile/categoryOrder.test.mjs
           node --test IDFrontend/src/components/mobile/catalogSessionCache.test.mjs
           node --test IDFrontend/src/components/mobile/pinterestVideoFeed.test.mjs
