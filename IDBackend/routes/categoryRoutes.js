@@ -1,7 +1,7 @@
 // routes/categoryRoutes.js
 import express from 'express';
 import multer from 'multer';
-import { CloudinaryStorage } from 'multer-storage-cloudinary';
+import { CloudinaryStorage } from '../utils/cloudinaryStorage.js';
 import cloudinary from '../utils/cloudinary.js';
 import Category from '../models/Category.js';
 import {invalidateGoogleMerchantFeed} from '../utils/googleMerchantCache.js';

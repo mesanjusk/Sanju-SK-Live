@@ -1,6 +1,6 @@
 import express from 'express';
 import multer from 'multer';
-import { CloudinaryStorage } from 'multer-storage-cloudinary';
+import { CloudinaryStorage } from '../utils/cloudinaryStorage.js';
 import cloudinary from '../utils/cloudinary.js';
 import Banner from '../models/Banner.js';
 
