@@ -36,11 +36,15 @@ modify(shopDir,(s,p)=>s.replace(/^\s*import\s+['"][^'"]*(?:\.css|swiper\/css(?:\
  .replace(/import\.meta\.env\[key\]/g,'process.env[key]'));
 write(join(shopDir,'config/env.js'),'export const validateEnv=()=>{};\n');
 const apiPath=join(shopDir,'api.js');
-write(apiPath,read(apiPath).replace('axios.interceptors.request.use((config) => {', "axios.interceptors.request.use((config) => {\n  if(process.env.NEXT_PUBLIC_SK_PREVIEW==='1'&&!['get','head'].includes(String(config.method||'get').toLowerCase())) return Promise.reject(new Error('Staging is read-only. Use the live site to place orders.'));\n"));
+write(apiPath,read(apiPath).replace('axios.interceptors.request.use((config) => {', "axios.interceptors.request.use((config) => {\n  if(process.env.NEXT_PUBLIC_SK_PREVIEW==='1'&&!['get','head'].includes(String(config.method||'get').toLowerCase())&&!(String(config.method).toLowerCase()==='post'&&config.url==='/api/users/login')) return Promise.reject(new Error('Staging is read-only. Use the live site to place orders.'));\n"));
 const homePath=join(shopDir,'components/Home.jsx');
-const home=read(homePath);
+const home="import UnifiedCatalogue from './UnifiedCatalogue';\n"+read(homePath);
 if(!home.includes('<main id="sk-pin-feed" className="sk-pin-feed-wrap">'))throw Error('Storefront entry changed');
-write(homePath,home.replace('<main id="sk-pin-feed" className="sk-pin-feed-wrap">','<main id="sk-pin-feed" className="sk-pin-feed-wrap"><nav aria-label="Specialised design studios" style={{display:"flex",gap:12,flexWrap:"wrap",padding:"10px 0"}}><a href="/calendar" style={{padding:12,borderRadius:12,background:"#fff",color:"#262626",fontWeight:700}}>Calendar designs</a><a href="/invitations" style={{padding:12,borderRadius:12,background:"#fff",color:"#262626",fontWeight:700}}>Digital invitations</a></nav>'));
+write(homePath,home.replace('<main id="sk-pin-feed" className="sk-pin-feed-wrap">','<main id="sk-pin-feed" className="sk-pin-feed-wrap"><nav aria-label="Specialised design studios" style={{display:"flex",gap:12,flexWrap:"wrap",padding:"10px 0"}}><a href="/calendar" style={{padding:12,borderRadius:12,background:"#fff",color:"#262626",fontWeight:700}}>Calendar designs</a><a href="/invitations" style={{padding:12,borderRadius:12,background:"#fff",color:"#262626",fontWeight:700}}>Digital invitations</a></nav><UnifiedCatalogue/>'));
+const adminPath=join(shopDir,'components/AdminDashboard.jsx');
+let admin=read(adminPath);admin="import UnifiedStatus from './UnifiedStatus';\n"+admin;
+admin=admin.replace("{ key: 'calendar',", "{ key: 'unified', label: 'Unified workspace', Icon: Inventory2Icon, permission: 'canManageUsers' },\n  { key: 'calendar',").replace("case 'calendar':", "case 'unified': return <UnifiedStatus/>;\n      case 'calendar':").replace("'orders','calendar'].includes", "'orders','calendar','unified'].includes").replace("item.key!=='calendar'||userRole==='admin'", "!['calendar','unified'].includes(item.key)||userRole==='admin'");
+write(adminPath,admin);
 const shopZone=join(invApp,'(shop)');mkdirSync(shopZone,{recursive:true});
 const dist=join(shop,'dist'),assetDir=join(dist,'assets');
 const styles=files(assetDir).filter(p=>p.endsWith('.css')).sort();
@@ -49,6 +53,7 @@ write(join(shopZone,'shop.css'),[...new Set([...first,...styles])].map(read).joi
 for(const p of files(assetDir))if(!/\.(?:js|css|map)$/.test(p)){const dst=join(out,'public/assets',relative(assetDir,p));mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}
 for(const p of files(join(shop,'public'))){const dst=join(out,'public',relative(join(shop,'public'),p));if(!existsSync(dst)){mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}}
 const source=join(root,'unified');
+for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['catalogue-panel.jsx','src/shop/components/UnifiedCatalogue.jsx'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/page.js'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
 const ip=json(join(inv,'package.json')),sp=json(join(shop,'package.json')),cp=json(join(cal,'package.json'));
 const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies};
