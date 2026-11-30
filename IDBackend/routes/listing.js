@@ -11,6 +11,7 @@ import {invalidateGoogleMerchantFeed} from '../utils/googleMerchantCache.js';
 import {withSeoSlug} from '../utils/productSeo.js';
 import {parseListingPage} from '../utils/listingPagination.js';
 import {CloudinaryStorage} from 'multer-storage-cloudinary';
+import {planImageReplacement,isSupportedImage} from '../utils/imageReplacement.js';
 
 const router=express.Router();
 const upload=multer({storage:new CloudinaryStorage({cloudinary,params:{
@@ -177,6 +178,34 @@ router.get('/:key',async(req,res)=>{
   if(item && Date.now()-item.at<STALE)return res.json(item.data);
   res.set('Retry-After','30').status(503).json({error:'Listing temporarily unavailable'});
  }
+});
+// The existing server-wide canManageProducts guard protects this PUT endpoint.
+const replacementUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024,files:4,fields:3,fieldSize:32768,parts:7}}).array('images',4);
+function uploadReplacement(file){
+ return new Promise((resolve,reject)=>{
+  const stream=cloudinary.uploader.upload_stream({folder:'sk-listings',resource_type:'image',allowed_formats:['jpg','jpeg','png','webp'],transformation:[{width:1200,height:1200,crop:'limit',quality:'auto'}]},(err,result)=>err?reject(err):resolve(result));
+  stream.end(file.buffer);
+ });
+}
+router.put('/:id/images',(req,res,next)=>replacementUpload(req,res,error=>error?res.status(400).json({error:'Choose up to four JPG, PNG or WebP files, each under 5 MB.'}):next()),async(req,res)=>{
+ const uploaded=[];let saved=false,writeAttempted=false;
+ try{
+  if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({error:'Invalid product ID.'});
+  const current=await Listing.findById(req.params.id).select('images').lean();
+  if(!current)return res.status(404).json({error:'Product not found.'});
+  const files=req.files||[];let plan;
+  try{plan=planImageReplacement({current:current.images||[],expected:JSON.parse(req.body.expectedImages||'null'),mode:req.body.mode,slot:Number(req.body.slot),count:files.length});
+   if(files.some(f=>!isSupportedImage(f.buffer)))throw Error('Only JPG, PNG and WebP images are accepted.');
+  }catch(error){return res.status(error.status||400).json({error:error.message});}
+  for(const file of files){const result=await uploadReplacement(file);uploaded.push(result);if(!result?.secure_url||!result.public_id)throw Error('Incomplete Cloudinary upload response.');}
+  const images=plan(uploaded.map(r=>r.secure_url));
+  const filter={_id:current._id,...(Array.isArray(current.images)?{images:current.images}:{$or:[{images:{$exists:false}},{images:[]},{images:null}]})};
+  writeAttempted=true;
+  const product=await Listing.findOneAndUpdate(filter,{$set:{images,updatedAt:new Date()}},{new:true,runValidators:true});
+  if(!product){writeAttempted=false;return res.status(409).json({error:'Product images changed. Refresh and try again.'});}
+  saved=true;await afterCatalogWrite();res.json(product);
+ }catch(error){console.error('Product image replacement failed:',error?.message);res.status(502).json({error:'Image replacement failed. Existing images were not changed unless the save completed. Check Cloudinary credentials or usage and retry.'});}
+ finally{if(!saved&&!writeAttempted)await Promise.allSettled(uploaded.filter(r=>r?.public_id).map(r=>cloudinary.uploader.destroy(r.public_id,{resource_type:'image'})));}
 });
 router.put('/:id',upload.array('images',4),async(req,res)=>{
  try{
