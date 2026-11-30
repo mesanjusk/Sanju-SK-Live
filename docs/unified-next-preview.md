@@ -5,3 +5,23 @@ Start: npm run start --prefix .unified-build -- -p 10000
 Use NEXT_PUBLIC_SK_PREVIEW=1 for any preview. Only switch domain after route parity, credential/identity migration, final data reconciliation, public/private artwork validation and load tests. The imported Einvite raw collection commands and auth still require audit before live database use. The calendar preview intentionally does not publish private centre assets or accept new orders.
 
 The combined dependency installation starts from the tested Einvite lockfile using a pinned npm resolver; successful compilation and smoke testing remain mandatory. The staging build does not use production credentials.
+
+## Embedded storefront API candidate
+
+The default preview startup continues to run Next.js. For an isolated rollout
+of the embedded API, install the legacy API dependencies with
+`npm ci --prefix IDBackend` alongside the existing build.
+Set `NEXT_PUBLIC_SK_STORE_EMBEDDED=1` at build and run time, and
+`SK_STORE_RUNTIME=embedded` at run time. Supply `MONGO_URI` and the existing
+storefront `JWT_SECRET` through the service environment and leave
+`NEXT_PUBLIC_SK_PREVIEW` unset for this explicit mode. The embedded backend
+uses `sanjusk` and disables Mongoose automatic collection and index changes.
+Verify the indexes before enabling this mode.
+
+The browser storefront uses a dedicated same-origin API prefix. The Node
+process dispatches requests to the existing Express routers and the Next.js
+application on a single port. Calendar and invitation API paths remain in Next.
+The storefront owns the existing sitemap and Merchant feed paths. New payment
+checkout endpoints return 410, while historical provider reconciliation
+endpoints retain their existing handlers. Keep the default preview configuration
+on the public preview until the isolated runtime and data checks pass.

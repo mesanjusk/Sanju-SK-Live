@@ -6,7 +6,11 @@ import { generateToken } from '../utils/authMiddleware.js';
 const router = express.Router();
 
 router.post('/login', async (req, res) => {
-  const { User_name, Password } = req.body;
+  const { User_name, Password } = req.body ?? {};
+  if (typeof User_name !== 'string' || !User_name.trim() || User_name.length > 150 ||
+      typeof Password !== 'string' || !Password || Password.length > 512) {
+    return res.status(400).json({ status: 'invalid', message: 'Enter a valid username and password.' });
+  }
   try {
     const user = await Users.findOne({ User_name });
     if (!user) return res.json({ status: 'notexist' });
