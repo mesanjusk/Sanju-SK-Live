@@ -42,8 +42,8 @@ cpSync(join(cal,'app'),join(calendarZone,'calendar'),{recursive:true});cpSync(jo
 cpSync(join(cal,'public'),join(out,'public/calendar-assets'),{recursive:true});
 const oldLayout=join(calendarZone,'calendar/layout.js');
 write(join(calendarZone,'layout.js'),read(oldLayout).replace("'./style.css'","'./calendar/style.css'"));rmSync(oldLayout);
-modify(calendarZone,(s)=>s.replace(/(["'`])\/api\//g,'$1/calendar/api/').replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/calendar/admin').replace(/(["'`])\/c\//g,'$1/calendar/c/').replace(/(["'`])\/(mkcl\.svg|calendar-art\.svg|sample-centers\.csv)/g,'$1/calendar-assets/$2'));
 const calendarSession = join(calendarZone,'lib/shared-admin.mjs');
+modify(calendarZone,(s,p)=>p===calendarSession?s:s.replace(/(["'`])\/api\//g,'$1/calendar/api/').replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/calendar/admin').replace(/(["'`])\/c\//g,'$1/calendar/c/').replace(/(["'`])\/(mkcl\.svg|calendar-art\.svg|sample-centers\.csv)/g,'$1/calendar-assets/$2'));
 write(calendarSession,read(calendarSession).replace("const accountOrigin='https://sanju-sk-live.onrender.com';",
  "const accountOrigin=process.env.SK_STORE_RUNTIME==='embedded' ? 'http://127.0.0.1:'+process.env.SK_EMBEDDED_PORT+'/_sk-store' : 'https://sanju-sk-live.onrender.com';"));
 // Use the existing React storefront, not an iframe. CSS is compiled using its existing Tailwind pipeline; Next compiles the component tree.

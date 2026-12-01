@@ -22,6 +22,17 @@ jobs:
       - run: npm ci --prefix IDFrontend
       - run: npm run build --prefix IDFrontend
       - run: node scripts/assemble-unified.mjs
+      - name: Check the assembled Calendar sign-in target
+        run: |
+          SK_STORE_RUNTIME=embedded SK_EMBEDDED_PORT=3100 node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { verifyCalendarSession } from './.unified-build/src/app/(calendar)/lib/shared-admin.mjs';
+          const session = await verifyCalendarSession('test.payload.signature', async url => {
+            assert.equal(url, 'http://127.0.0.1:3100/_sk-store/api/calendar-auth/verify');
+            return Response.json({ ok: true, expiresAt: Date.now() + 60000 });
+          });
+          assert.equal(session?.ok, true);
+          JS
       - run: npx --yes npm@10.9.4 install --prefix .unified-build --include=dev --no-audit --no-fund --legacy-peer-deps
       - run: npm ls next react react-dom --prefix .unified-build --depth=0
       - run: npm run build --prefix .unified-build
