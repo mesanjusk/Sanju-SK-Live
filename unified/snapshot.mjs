@@ -15,7 +15,11 @@ export async function publicTheme(db, id) {
   {_id: new ObjectId(id), isPublished:true, type:'WEBSITE'},
   {projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1,description:1}},
  );
- return theme ? {...mapTheme(theme),description:text(theme.description,1500)} : null;
+ return theme ? {
+  ...mapTheme(theme),
+  slug: typeof theme.slug === 'string' ? theme.slug : '',
+  description: text(theme.description,1500),
+ } : null;
 }
 export async function publicCatalogue(db){
  const [themes,settings]=await Promise.all([
