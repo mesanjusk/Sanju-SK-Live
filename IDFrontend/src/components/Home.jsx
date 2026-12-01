@@ -19,7 +19,7 @@ import PinterestFeedLoading from './mobile/PinterestFeedLoading';
 import FAQSection from './FAQSection';
 import LocalContactFooter from './LocalContactFooter';
 import ServiceGallery from './ServiceGallery';
-import SupplementalCatalogue, {useSupplementalCatalogue} from './mobile/supplementalCatalogue';
+import {useSupplementalCatalogue} from './mobile/supplementalCatalogue';
 import {filterSupplementalCards} from './mobile/catalogueFilter.mjs';
 
 const idOf = (value) => String(value?._id || value?.category_uuid || value || '');
@@ -469,11 +469,6 @@ export default function Home() {
         phoneNumber={phoneNumber}
       />
       <main id="sk-pin-feed" className="sk-pin-feed-wrap">
-        <SupplementalCatalogue
-          cards={supplementalCards}
-          category={nativeCategory ? selectedCategory : null}
-          showAll={nativeCategory || Boolean(deferredSearch.trim())}
-        />
         {!nativeCategory && <>
         {selectedCategory && visibleSubcategories.length > 0 && (
           <nav className="sk-pin-subcategories" aria-label="Filter by design style">
@@ -489,29 +484,32 @@ export default function Home() {
             ))}
           </nav>
         )}
-        {catalogReady && (
+        </>}
+        {(nativeCategory || catalogReady || supplementalCards.length > 0) && (
           <div className="sk-pin-feed-heading">
             <h2>{selectedCategory ? selectedCategory.name : deferredSearch.trim() ? 'Search results' : interests.length ? 'Inspired by your selections' : 'Discover designs'}</h2>
-            <span>{feedMeta.total} designs</span>
+            <span>{(nativeCategory ? 0 : Number(feedMeta.total || 0)) + supplementalCards.length} designs</span>
           </div>
         )}
-        {!catalogLoaded ? (
-          <PinterestFeedLoading error={catalogFailed && !catalogPending} onRetry={retryCatalog} />
-        ) : distinctProducts.length ? (
+        {(supplementalCards.length > 0 || (!nativeCategory && catalogLoaded && distinctProducts.length > 0)) && (
           <EndlessPinterestFeed
             key={(selectedCategory ? idOf(selectedCategory) : 'all') + '|' +
               (selectedSubcategory ? idOf(selectedSubcategory) : 'all') + '|' +
               deferredSearch.trim().toLowerCase() + '|' + catalogRetry}
-            products={orderedProducts} videos={videos} categoryById={categoryById}
+            products={orderedProducts} includeStoreProducts={!nativeCategory && catalogLoaded}
+            nativeCards={supplementalCards}
+            videos={videos} categoryById={categoryById}
             whatsappNumber={whatsappNumber}
-            hasMore={feedMeta.hasMore} loadingMore={loadingMore}
+            hasMore={!nativeCategory && catalogLoaded && feedMeta.hasMore} loadingMore={loadingMore}
             loadError={moreFailed} onLoadMore={loadMore} />
-        ) : supplementalCards.length ? null : (
+        )}
+        {!nativeCategory && !catalogLoaded ? (
+          <PinterestFeedLoading error={catalogFailed && !catalogPending} onRetry={retryCatalog} />
+        ) : !supplementalCards.length && (nativeCategory || !distinctProducts.length) ? (
           <div className="sk-pin-end-note">
             No designs matched. Try another category or a different search.
           </div>
-        )}
-        </>}
+        ) : null}
       </main>
       <footer id="sk-store-footer" className="sk-store-footer" aria-label="SANJU SK Digital business information">
         <details id="sk-business-information" className="sk-store-footer-details group">

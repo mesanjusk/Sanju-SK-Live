@@ -33,7 +33,7 @@ async function main() {
     for (const [owner, uri, name] of sources) {
       try {
         reports.push(await withDatabase(process.env[uri], process.env[name], source =>
-          auditMigration({ source, target, owner, EJSON: BSON.EJSON })));
+          auditMigration({ source, target, owner, EJSON: BSON.EJSON, includeDuplicates: true })));
       } catch {
         reports.push({ owner, matches: false, issue: 'Source or target audit failed' });
       }

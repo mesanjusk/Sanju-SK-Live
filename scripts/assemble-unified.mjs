@@ -35,6 +35,8 @@ modify(join(out,'src'),(s,p)=>s.replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/invit
  .replace(/callbackUrl=\/admin\b/g,'callbackUrl=/invitation-admin')
  .replace(/@\/app\/admin(?=\/|["'])/g,'@/app/(invitations)/invitation-admin')
  .replace(/@\/app\/(?!\(invitations\)\/)/g,'@/app/(invitations)/'));
+const unifiedHealth=join(zone,'api/health/route.ts');
+write(unifiedHealth,read(unifiedHealth).replace('"sk-digital-invites"', '"sanjusk-unified"'));
 const calendarZone=join(invApp,'(calendar)');
 cpSync(join(cal,'app'),join(calendarZone,'calendar'),{recursive:true});cpSync(join(cal,'lib'),join(calendarZone,'lib'),{recursive:true});
 cpSync(join(cal,'public'),join(out,'public/calendar-assets'),{recursive:true});

@@ -40,3 +40,26 @@ test('namespaces Einvite destinations and declines unowned collisions', async ()
   assert.equal(audit.collections[1].sourceCount, 1);
   assert.equal(audit.collections[1].changed, 0);
 });
+
+test('reports duplicate candidates without exposing values or grouping distinct records by name', async () => {
+  const documents = [
+    { _id: 1, name: 'Same name', email: 'person@example.test' },
+    { _id: 2, email: 'person@example.test', name: 'Same name' },
+    { _id: 3, name: 'Same name', email: 'other@example.test' },
+    { _id: 4, name: 'Renamed', email: ' Person@example.test ' },
+    { _id: 5 },
+    { _id: 6 },
+  ];
+  const audit = await auditCollection(collection(documents), null, EJSON, { identityField: 'email' });
+  assert.deepEqual(audit.duplicateCandidates, {
+    source: {
+      identicalPayload: { groups: 1, additionalRecords: 1 },
+      businessKey: { field: 'email', groups: 1, additionalRecords: 2 },
+    },
+    target: {
+      identicalPayload: { groups: 0, additionalRecords: 0 },
+      businessKey: { field: 'email', groups: 0, additionalRecords: 0 },
+    },
+  });
+  assert.doesNotMatch(JSON.stringify(audit.duplicateCandidates), /@example\.test|Same name/);
+});
