@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { storeRequestTarget, opensOnlineCheckout } from './store-routing.mjs';
+import { configureSharedDatabase } from './shared-database.mjs';
 
 const enabled = process.env.SK_STORE_RUNTIME === 'embedded';
 if (!enabled) {
@@ -22,13 +23,15 @@ if (!enabled) {
 async function startEmbedded() {
   if (process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED !== '1' ||
       process.env.NEXT_PUBLIC_SK_PREVIEW === '1' ||
-      !process.env.MONGO_URI || !process.env.JWT_SECRET) {
+      !process.env.JWT_SECRET) {
     throw new Error('Embedded storefront configuration is incomplete.');
   }
 
   const { values } = parseArgs({ options: { port: { type: 'string', short: 'p' } } });
   const port = Number(values.port ?? process.env.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid HTTP port.');
+  const { MongoClient } = await import('mongodb');
+  const { uri, databaseName } = configureSharedDatabase(process.env, MongoClient);
   const [{ default: next }, { createStoreApp }, { default: mongoose }] = await Promise.all([
     import('next'),
     import('../IDBackend/app.js'),
@@ -38,8 +41,8 @@ async function startEmbedded() {
   process.env.SK_EMBEDDED_PORT = String(port);
   const frontend = next({ dev: false, hostname: '0.0.0.0', port });
   await frontend.prepare();
-  await mongoose.connect(process.env.MONGO_URI, {
-    dbName: 'sanjusk',
+  await mongoose.connect(uri, {
+    dbName: databaseName,
     autoIndex: false,
     autoCreate: false,
     serverSelectionTimeoutMS: 10000,

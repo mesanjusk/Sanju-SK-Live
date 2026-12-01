@@ -72,6 +72,7 @@ for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-r
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/preview-editor.jsx'],['calendar-page.jsx','(calendar)/calendar/page.js'],['invitation-design.jsx','(invitations)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
 write(join(out,'store-routing.mjs'),read(join(source,'store-routing.mjs')));
+write(join(out,'shared-database.mjs'),read(join(source,'shared-database.mjs')));
 const ip=json(join(inv,'package.json')),sp=json(join(shop,'package.json')),cp=json(join(cal,'package.json'));
 const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies,...Object.fromEntries(['inter','playfair-display','great-vibes','cormorant-garamond','eb-garamond'].map(n=>['@fontsource/'+n,'^5.0.0']))};
 const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts:{build:'prisma generate && next build',start:'node start.mjs'},dependencies:deps,devDependencies:ip.devDependencies};
