@@ -19,6 +19,12 @@ checks collection options. Run it again with source and target writers paused
 during the final migration window. Keep independent backups of all four
 databases before reconciling data.
 
+The dry run also reports counts of identical payloads under different IDs
+and records sharing an existing business key, such as an invitation slug or
+a Calendar import key. It does not print document IDs or business-key values.
+Review record ownership, customer history, and inbound references before
+merging any candidate. Display names are never used as business keys.
+
 The legacy SK Digital Render service can also run the website comparison
 against its own active connection once at startup. Set `SK_MIGRATION_AUDIT=1`
 on that service where the migration target connection is already configured.

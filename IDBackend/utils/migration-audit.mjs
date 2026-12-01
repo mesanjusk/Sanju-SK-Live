@@ -5,13 +5,60 @@ const bsonOptions = { promoteValues: false, promoteLongs: false, batchSize: 5 };
 const supported = collection => collection.type === 'collection' &&
   !collection.options?.timeseries && !collection.options?.capped && !collection.options?.encryptedFields;
 
-async function scan(collection, EJSON) {
-  const documents = new Map();
-  for await (const document of collection.find({}, bsonOptions)) {
-    if (document._id === undefined) throw new Error('Missing document ID');
-    documents.set(EJSON.stringify(document._id, { relaxed: false }), fingerprint(document, EJSON));
+const identityFields = {
+  listings: 'slug',
+  users: 'Mobile_number',
+  orders: 'gatewayOrderId',
+  centers: 'importKey',
+  einvite_users: 'email',
+  einvite_themes: 'slug',
+  einvite_templates: 'slug',
+  einvite_video_templates: 'slug',
+  einvite_invitations: 'slug',
+};
+
+function duplicateCounts(groups) {
+  let groupsWithDuplicates = 0;
+  let additionalRecords = 0;
+  for (const count of groups.values()) {
+    if (count < 2) continue;
+    groupsWithDuplicates++;
+    additionalRecords += count - 1;
   }
-  return documents;
+  return { groups: groupsWithDuplicates, additionalRecords };
+}
+
+function addCandidate(groups, key) {
+  groups.set(key, (groups.get(key) ?? 0) + 1);
+}
+
+async function scan(collection, EJSON, identityField, includeDuplicates) {
+  const documents = new Map();
+  const payloads = new Map();
+  const identities = new Map();
+  if (collection) {
+    for await (const document of collection.find({}, bsonOptions)) {
+      const { _id, ...payload } = document;
+      if (_id === undefined) throw new Error('Missing document ID');
+      documents.set(EJSON.stringify(_id, { relaxed: false }), fingerprint(document, EJSON));
+      if (!includeDuplicates) continue;
+      if (Object.keys(payload).length) addCandidate(payloads, fingerprint(payload, EJSON));
+      const value = identityField ? payload[identityField] : undefined;
+      if (value != null && (typeof value !== 'string' || value.trim())) {
+        const normalized = identityField === 'email' && typeof value === 'string'
+          ? value.toLowerCase().trim()
+          : value;
+        addCandidate(identities, fingerprint({ value: normalized }, EJSON));
+      }
+    }
+  }
+  return {
+    documents,
+    duplicates: includeDuplicates ? {
+      identicalPayload: duplicateCounts(payloads),
+      ...(identityField && { businessKey: { field: identityField, ...duplicateCounts(identities) } }),
+    } : undefined,
+  };
 }
 
 function indexFingerprint(index, EJSON) {
@@ -20,9 +67,11 @@ function indexFingerprint(index, EJSON) {
   return fingerprint({ keys: Object.entries(key), options }, EJSON);
 }
 
-export async function auditCollection(source, target, EJSON) {
-  const before = target ? await scan(target, EJSON) : new Map();
-  const current = source ? await scan(source, EJSON) : new Map();
+export async function auditCollection(source, target, EJSON, duplicateAudit) {
+  const { documents: before, duplicates: targetDuplicates } =
+    await scan(target, EJSON, duplicateAudit?.identityField, Boolean(duplicateAudit));
+  const { documents: current, duplicates: sourceDuplicates } =
+    await scan(source, EJSON, duplicateAudit?.identityField, Boolean(duplicateAudit));
   let sourceOnly = 0;
   let changed = 0;
   let targetOnly = 0;
@@ -46,10 +95,13 @@ export async function auditCollection(source, target, EJSON) {
   }
   indexDifferences.push(...signatures.keys());
 
-  return { sourceCount: current.size, targetCount: before.size, sourceOnly, changed, targetOnly, indexDifferences };
+  return {
+    sourceCount: current.size, targetCount: before.size, sourceOnly, changed, targetOnly, indexDifferences,
+    ...(duplicateAudit && { duplicateCandidates: { source: sourceDuplicates, target: targetDuplicates } }),
+  };
 }
 
-export async function auditMigration({ source, target, owner, EJSON }) {
+export async function auditMigration({ source, target, owner, EJSON, includeDuplicates = false }) {
   if (target.databaseName !== 'sanjusk' || !['website', 'calendar', 'einvite'].includes(owner)) {
     throw new Error('Invalid migration audit destination');
   }
@@ -93,7 +145,10 @@ export async function auditMigration({ source, target, owner, EJSON }) {
       rows.push({ collection: name, issue: 'missing on both sides' });
       continue;
     }
-    const results = await auditCollection(src && source.collection(src.name), dest && target.collection(name), EJSON);
+    const results = await auditCollection(
+      src && source.collection(src.name), dest && target.collection(name), EJSON,
+      includeDuplicates ? { identityField: Object.hasOwn(identityFields, name) ? identityFields[name] : undefined } : undefined,
+    );
     rows.push({
       collection: name,
       ...results,
