@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import mongoose from 'mongoose';
-import { configureSharedDatabase } from '../../unified/shared-database.mjs';
-
-const { MongoClient } = mongoose.mongo;
+import { MongoClient } from 'mongodb';
+import { configureSharedDatabase } from '../../../unified/shared-database.mjs';
 
 test('all mounted modules receive the same explicitly selected database', () => {
   const uri = 'mongodb://mongo1:27017,mongo2:27017/sanjusk?replicaSet=rs0&authSource=admin';
