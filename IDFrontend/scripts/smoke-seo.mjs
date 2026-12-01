@@ -600,6 +600,9 @@ for (const guide of categoryGuideData) {
     'Category guide '+guide.slug+' should use the finalized SK logo');
 }
 const prevFetch=globalThis.fetch;
+// Vite places the production entry script in the head, before the root element.
+const builtShell=index.replace(/\s*<script type="module"[^>]*><\/script>/, '')
+  .replace('</head>', '<script type="module" crossorigin src="/assets/index-12345678.js"></script></head>');
 function mockResponse(){
   return {
     headers:{},code:200,body:undefined,
@@ -615,7 +618,7 @@ globalThis.fetch=async url=>{
   if(str.includes('/api/listings/'+id))return new Response(JSON.stringify(product),{status:200});
   if(str.endsWith('/api/listings/seo-index'))return new Response(JSON.stringify([product]),{status:200});
   if(str.endsWith('/api/listings'))return new Response(JSON.stringify([product]),{status:200});
-  if(str.endsWith('/'))return new Response(index,{status:200,headers:{'Content-Type':'text/html'}});
+  if(str.endsWith('/'))return new Response(builtShell,{status:200,headers:{'Content-Type':'text/html'}});
   throw Error('Unexpected mocked URL '+str);
 };
 try {
@@ -629,6 +632,7 @@ try {
   assert(doc.body.includes('"eligibleQuantity"'),'Quantity tier not represented');
   assert(doc.body.includes('rel="canonical" href="https://www.sanjusk.in/products/'+id+'"'),'Canonical wrong');
   assert(!doc.body.includes('id="sk-seo-initial"'),'Homepage text leaked to product HTML');
+  assert(doc.body.includes('src="/assets/index-12345678.js"'),'Product HTML lost the compiled storefront entry');
   const s=mockResponse();
   await sitemapHandler({method:'GET'},s);
   assert.equal(s.code,200);
