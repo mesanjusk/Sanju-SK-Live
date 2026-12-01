@@ -4,7 +4,3 @@ const emptyCatalogue = { categories: [], cards: [] };
 export function useSupplementalCatalogue() {
   return emptyCatalogue;
 }
-
-export default function SupplementalCatalogue() {
-  return null;
-}

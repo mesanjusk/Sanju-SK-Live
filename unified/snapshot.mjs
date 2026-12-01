@@ -19,7 +19,7 @@ export async function publicTheme(db, id) {
 }
 export async function publicCatalogue(db){
  const [themes,settings]=await Promise.all([
- db.collection('einvite_themes').find({isPublished:true,type:'WEBSITE'},{projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1}}).sort({sortOrder:1,_id:1}).limit(100).toArray(),
+ db.collection('einvite_themes').find({isPublished:true,type:'WEBSITE'},{projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1}}).sort({sortOrder:1,_id:1}).toArray(),
  db.collection('calendar_settings').find({_id:{$in:['prices','formats']}},{projection:{items:1,published:1}}).toArray()
  ]);
  const published=settings.find(x=>x._id==='formats')?.published||{};
