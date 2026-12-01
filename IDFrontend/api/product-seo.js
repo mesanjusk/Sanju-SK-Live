@@ -2,6 +2,7 @@ import shared from '../lib/seo-server.cjs';
 const {SITE_URL,BACKEND,esc,clean,isId,safeJson,photoList,unitPrice,productSchema,breadcrumbSchema,productUrl,approvedHost,fetchWithDeadline}=shared;
 const htmlCache=new Map();
 let shellCache={html:'',time:0};
+const staticBody=/<!-- SEO STATIC BODY START -->[\s\S]*?<!-- SEO STATIC BODY END -->/;
 const removeTags=[
  /<title[^>]*>[\s\S]*?<\/title>/ig,
  /<meta\s+name="description"[^>]*>/ig,
@@ -61,11 +62,9 @@ export function renderProductHtml(shell,p){
  +'<p>SANJU SK Digital – Mahi Creation, Gondia, Maharashtra, India</p></article></main>';
  let doc=shell;
  for(const re of removeTags)doc=doc.replace(re,'');
- doc=doc.replace('</head>',head+'</head>');
- doc=doc.replace(/<div id="root">[\s\S]*?<\/div>\s*(?=<script type="module")/i,
-  '<div id="root">'+content+'</div>\n    ');
- if(!doc.includes('id="sk-product-initial"'))throw Error('Could not inject product initial body');
- return doc;
+ if(!staticBody.test(doc))throw Error('Could not inject product initial body');
+ doc=doc.replace('</head>',()=>head+'</head>');
+ return doc.replace(staticBody,()=>content);
 }
 export default async function handler(req,res){
  if(req.method!=='GET'&&req.method!=='HEAD')return res.status(405).end();
