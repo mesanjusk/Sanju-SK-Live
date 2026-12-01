@@ -12,11 +12,15 @@ The default preview startup continues to run Next.js. For an isolated rollout
 of the embedded API, install the legacy API dependencies with
 `npm ci --prefix IDBackend` alongside the existing build.
 Set `NEXT_PUBLIC_SK_STORE_EMBEDDED=1` at build and run time, and
-`SK_STORE_RUNTIME=embedded` at run time. Supply `MONGO_URI` and the existing
-storefront `JWT_SECRET` through the service environment and leave
+`SK_STORE_RUNTIME=embedded` at run time. Supply `SK_SHARED_DATABASE_URI` with
+`/sanjusk` as its database path and the existing storefront `JWT_SECRET`
+through the service environment. Keep the existing Calendar `APP_SECRET` for
+private links and configure the invitation `AUTH_SECRET` for its sessions. Leave
 `NEXT_PUBLIC_SK_PREVIEW` unset for this explicit mode. The embedded backend
-uses `sanjusk` and disables Mongoose automatic collection and index changes.
-Verify the indexes before enabling this mode.
+passes the same database connection to the storefront, Calendar, the invitation
+ORM and catalogue reads. It disables Mongoose automatic collection and index
+changes. Verify database reconciliation, indexes and access before enabling
+this mode.
 
 The browser storefront uses a dedicated same-origin API prefix. The Node
 process dispatches requests to the existing Express routers and the Next.js

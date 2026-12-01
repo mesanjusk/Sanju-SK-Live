@@ -42,8 +42,8 @@ cpSync(join(cal,'app'),join(calendarZone,'calendar'),{recursive:true});cpSync(jo
 cpSync(join(cal,'public'),join(out,'public/calendar-assets'),{recursive:true});
 const oldLayout=join(calendarZone,'calendar/layout.js');
 write(join(calendarZone,'layout.js'),read(oldLayout).replace("'./style.css'","'./calendar/style.css'"));rmSync(oldLayout);
-modify(calendarZone,(s)=>s.replace(/(["'`])\/api\//g,'$1/calendar/api/').replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/calendar/admin').replace(/(["'`])\/c\//g,'$1/calendar/c/').replace(/(["'`])\/(mkcl\.svg|calendar-art\.svg|sample-centers\.csv)/g,'$1/calendar-assets/$2'));
 const calendarSession = join(calendarZone,'lib/shared-admin.mjs');
+modify(calendarZone,(s,p)=>p===calendarSession?s:s.replace(/(["'`])\/api\//g,'$1/calendar/api/').replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/calendar/admin').replace(/(["'`])\/c\//g,'$1/calendar/c/').replace(/(["'`])\/(mkcl\.svg|calendar-art\.svg|sample-centers\.csv)/g,'$1/calendar-assets/$2'));
 write(calendarSession,read(calendarSession).replace("const accountOrigin='https://sanju-sk-live.onrender.com';",
  "const accountOrigin=process.env.SK_STORE_RUNTIME==='embedded' ? 'http://127.0.0.1:'+process.env.SK_EMBEDDED_PORT+'/_sk-store' : 'https://sanju-sk-live.onrender.com';"));
 // Use the existing React storefront, not an iframe. CSS is compiled using its existing Tailwind pipeline; Next compiles the component tree.
@@ -72,6 +72,7 @@ for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-r
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/preview-editor.jsx'],['calendar-page.jsx','(calendar)/calendar/page.js'],['invitation-design.jsx','(invitations)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
 write(join(out,'store-routing.mjs'),read(join(source,'store-routing.mjs')));
+write(join(out,'shared-database.mjs'),read(join(source,'shared-database.mjs')));
 const ip=json(join(inv,'package.json')),sp=json(join(shop,'package.json')),cp=json(join(cal,'package.json'));
 const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies,...Object.fromEntries(['inter','playfair-display','great-vibes','cormorant-garamond','eb-garamond'].map(n=>['@fontsource/'+n,'^5.0.0']))};
 const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts:{build:'prisma generate && next build',start:'node start.mjs'},dependencies:deps,devDependencies:ip.devDependencies};
