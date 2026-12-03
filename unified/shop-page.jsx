@@ -1,3 +1,43 @@
+import { cache } from 'react';
+import { notFound } from 'next/navigation';
+import { publicListing, snapshotDb } from '@/lib/sk-snapshot.mjs';
+import { privatePaths, storefrontOrigin } from '../../sk-runtime-mode.mjs';
 import StorefrontClient from '../storefront-client';
-export const dynamic='force-dynamic';
-export default function Page(){return <StorefrontClient/>}
+
+export const dynamic = 'force-dynamic';
+const storeName = 'SANJU SK Digital – Mahi Creation';
+const preview = process.env.NEXT_PUBLIC_SK_PREVIEW === '1';
+const listingFor = cache(async id => snapshotDb().then(db => publicListing(db, id)).catch(() => undefined));
+
+export async function generateMetadata({ params }) {
+  const segments = (await params).path ?? [];
+  const pathname = '/' + segments.map(encodeURIComponent).join('/');
+  const privateRoute = privatePaths.some(path => pathname.toLowerCase().startsWith(path.toLowerCase()));
+  if (preview || privateRoute) return { robots: { index: false, follow: false } };
+  if (segments[0] === 'products' && segments.length === 2) {
+    const product = await listingFor(segments[1]);
+    if (!product) return { robots: { index: false, follow: false } };
+    const title = product.seoTitle || product.title;
+    const description = (product.seoDescription || product.description || '').slice(0, 160);
+    const canonical = storefrontOrigin + '/products/' + encodeURIComponent(product.slug || segments[1]);
+    return {
+      title: title + ' | ' + storeName,
+      description,
+      alternates: { canonical },
+      openGraph: { title, description, url: canonical, images: product.image ? [product.image] : [] },
+    };
+  }
+  return { alternates: { canonical: storefrontOrigin + pathname } };
+}
+
+export default async function Page({ params }) {
+  const [section, id, ...rest] = (await params).path ?? [];
+  const product = !preview && section === 'products' && id && !rest.length ? await listingFor(id) : undefined;
+  if (product === null) notFound();
+  return (
+    <>
+      {product && <noscript><main><h1>{product.title}</h1><p>{product.description}</p></main></noscript>}
+      <StorefrontClient />
+    </>
+  );
+}

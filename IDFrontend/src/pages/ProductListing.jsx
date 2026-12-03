@@ -23,6 +23,9 @@ import MobileHeader from '../components/mobile/MobileHeader';
 import MobileBottomNav from '../components/mobile/MobileBottomNav';
 import MobileSearchBar from '../components/mobile/MobileSearchBar';
 import ExploreGrid from '../components/mobile/ExploreGrid';
+import { NativeDesignPin } from '../components/mobile/EndlessPinterestFeed';
+import { filterSupplementalCards } from '../components/mobile/catalogueFilter.mjs';
+import { useSupplementalCatalogue } from '../components/mobile/supplementalCatalogue';
 
 const SORT_OPTIONS = [
   { value: '', label: 'Newest First' },
@@ -64,6 +67,13 @@ export default function ProductListing() {
   );
 
   const [currentPage, setCurrentPage] = useState(1);
+  const supplemental = useSupplementalCatalogue();
+  const nativeCategory = supplemental.categories.find(category => category._id === filters.category);
+  const nativeCards = filters.subcategory || filters.religion ? [] : filterSupplementalCards(
+    supplemental.cards, nativeCategory || (filters.category ? {} : null), filters.search,
+  );
+  const visibleNativeCards = currentPage === 1 ? nativeCards : [];
+  const visibleStoreProducts = nativeCategory ? [] : products;
 
   /* ---------------------------------- */
   /* Debounced Search */
@@ -174,7 +184,13 @@ export default function ProductListing() {
   }, []);
 
   useEffect(() => {
-    loadProducts(filters,currentPage);
+    if (nativeCategory) {
+      activeProductRequest.current++;
+      setLoading(false);
+      setError('');
+    } else {
+      loadProducts(filters,currentPage);
+    }
 
     const newParams = {};
 
@@ -185,7 +201,7 @@ export default function ProductListing() {
     setSearchParams(newParams, {
       replace: true,
     });
-  }, [filters, currentPage, loadProducts, setSearchParams, retryTick]);
+  }, [filters, currentPage, loadProducts, setSearchParams, retryTick, nativeCategory]);
 
   useEffect(() => {
     if (!error) return;
@@ -245,9 +261,7 @@ export default function ProductListing() {
   /* Pagination */
   /* ---------------------------------- */
 
-  const totalPages=Math.max(1,Math.ceil(totalProducts/PRODUCTS_PER_PAGE));
-  // The API already returns only the requested page.
-  const paginatedProducts=products;
+  const totalPages = nativeCategory ? 1 : Math.max(1, Math.ceil(totalProducts / PRODUCTS_PER_PAGE));
 
   /* ---------------------------------- */
   /* Filter Panel */
@@ -273,7 +287,7 @@ export default function ProductListing() {
             All Categories
           </button>
 
-          {categories.map((cat) => (
+          {[...categories, ...supplemental.categories].map((cat) => (
             <button
               key={cat._id}
               onClick={() => {
@@ -282,6 +296,7 @@ export default function ProductListing() {
                   category:
                     cat.category_uuid || cat._id,
                   subcategory: '',
+                  religion: cat.catalogueSource ? '' : prev.religion,
                 }));
 
                 setCurrentPage(1);
@@ -344,7 +359,7 @@ export default function ProductListing() {
       )}
 
       {/* Religion */}
-      {religions.length > 0 && (
+      {!nativeCategory && religions.length > 0 && (
         <div>
           <h3 className="mb-3 text-sm font-bold text-gray-800">
             Religion / Occasion
@@ -406,7 +421,7 @@ export default function ProductListing() {
           <span>THE SANJU SK COLLECTION</span>
           <h1>Made to be remembered.</h1>
           <p>Discover print, signage, invitations and corporate gifts with immersive photo previews. Tap any product to see every available angle.</p>
-          <p aria-live="polite">{loading ? 'Exploring our collection…' : `${totalProducts} products to explore`}</p>
+          <p aria-live="polite">{loading ? 'Exploring our collection…' : `${(nativeCategory ? 0 : totalProducts) + nativeCards.length} products to explore`}</p>
         </section>
       </div>
 
@@ -552,7 +567,7 @@ export default function ProductListing() {
               </div>
             ) : error ? (
               <p className="rounded-xl bg-white p-8 text-center text-sm text-[#536656]">Products will be displayed here when the catalog server is back online.</p>
-            ) : products.length === 0 ? (
+            ) : visibleStoreProducts.length === 0 && !visibleNativeCards.length ? (
               <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-gray-300 bg-white py-20 text-center">
                 <img
                   src="/empty-products.svg"
@@ -580,7 +595,8 @@ export default function ProductListing() {
               <>
                 {/* Product Grid */}
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                  {paginatedProducts.map(
+                  {visibleNativeCards.map((card, index) => <NativeDesignPin key={card.key} card={card} index={index} />)}
+                  {visibleStoreProducts.map(
                     (product, index) => (
                       <div
                         key={product._id}
@@ -648,7 +664,7 @@ export default function ProductListing() {
           </main>
         </div>
       </div>
-      {!loading && !error && products.length > 0 && (
+      {!loading && !error && visibleStoreProducts.length > 0 && (
         <section className="mt-6">
           <h3 className="px-4 pb-2 text-xs font-semibold uppercase tracking-[0.2em] text-gray-500">Explore</h3>
           <ExploreGrid products={products.slice(0, 15)} />

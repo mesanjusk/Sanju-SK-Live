@@ -11,8 +11,9 @@ The combined dependency installation starts from the tested Einvite lockfile usi
 The default preview startup continues to run Next.js. For an isolated rollout
 of the embedded API, install the legacy API dependencies with
 `npm ci --prefix IDBackend` alongside the existing build.
-Set `NEXT_PUBLIC_SK_STORE_EMBEDDED=1` at build and run time, and
-`SK_STORE_RUNTIME=embedded` at run time. Supply `SK_SHARED_DATABASE_URI` with
+Set `NEXT_PUBLIC_SK_STORE_EMBEDDED=1` when assembling the build, and
+`SK_STORE_RUNTIME=embedded` at run time. Rebuild when switching modes. Startup
+rejects a build and runtime mismatch before the app connects to the database. Supply `SK_SHARED_DATABASE_URI` with
 `/sanjusk` as its database path and the existing storefront `JWT_SECRET`
 through the service environment. Keep the existing Calendar `APP_SECRET` for
 private links and configure the invitation `AUTH_SECRET` for its sessions. Leave

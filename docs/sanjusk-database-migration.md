@@ -29,3 +29,23 @@ The legacy SK Digital Render service can also run the website comparison
 against its own active connection once at startup. Set `SK_MIGRATION_AUDIT=1`
 on that service where the migration target connection is already configured.
 The `SK_MIGRATION_AUDIT` log entry contains aggregate results by collection.
+
+## Exercise all three copies against a restore
+
+For a migration rehearsal, restore the verified source backups to isolated
+databases with the same records, BSON identifiers and indexes. Use read-only
+credentials for the restores and a separate, writable `sanjusk` destination
+with its own verified backup. Run the audit first to record baseline differences.
+Then run `node IDBackend/scripts/auditSharedDatabase.mjs --copy-snapshot` with
+the same environment variables. The command checks ownership and destination
+names across the three sources before copying and runs the read-only audit
+afterward. Einvite collections receive the `einvite_` prefix used by the
+assembled Prisma schema. Existing IDs, document references and password hashes
+are preserved. The operation stops on changed or unrelated destination data.
+Re-run against the same restored snapshots after addressing any reported blocker.
+
+Keep source writers paused for a final production reconciliation. Review
+duplicate candidates and changes separately before any production connection
+switch. A deployment rollback reverts code only. If a cutover later needs
+data recovery, preserve writes from the new deployment and reconcile those
+with the verified pre-cutover backups before restoring connections.

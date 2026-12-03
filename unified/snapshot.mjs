@@ -1,5 +1,7 @@
 import 'server-only';
 import {MongoClient,ObjectId} from 'mongodb';
+import {withSeoSlug} from './sk-product-seo.mjs';
+import {defaultPrices} from '../app/(calendar)/lib/orders.mjs';
 const uri=()=>process.env.SK_SNAPSHOT_URI;
 export async function snapshotDb(){
  if(!uri())throw Error('Snapshot connection not configured');
@@ -9,6 +11,18 @@ export async function snapshotDb(){
 const text=(v,n=100)=>typeof v==='string'?v.slice(0,n):'';
 export function cloudImage(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='res.cloudinary.com'&&/^\/[\w-]+\/image\/upload\//.test(u.pathname)&&!u.username&&!u.password?u.href:null}catch{return null}}
 export function mapTheme(x){return {id:String(x._id),name:text(x.name),slug:text(x.slug),category:text(x.eventCategory,60),image:cloudImage(x.previewImage),premium:x.isPremium===true}}
+export async function publicListing(db, key) {
+ if (typeof key !== 'string' || key.length > 150 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(key)) return null;
+ const id = /^[a-f0-9]{24}$/i.test(key);
+ const doc = await db.collection('listings').findOne(
+  {active:{$ne:false},published:{$ne:false},...(id ? {_id:new ObjectId(key)} : {slug:key})},
+  {projection:{title:1,slug:1,seoTitle:1,seoDescription:1,description:1,images:1}},
+ );
+ if (!doc) return null;
+ const listing = withSeoSlug(doc);
+ return {...listing,image: cloudImage(listing.images?.[0])};
+}
+
 export async function publicTheme(db, id) {
  if (typeof id !== 'string' || !/^[a-f0-9]{24}$/i.test(id)) return null;
  const theme = await db.collection('einvite_themes').findOne(
@@ -21,15 +35,27 @@ export async function publicTheme(db, id) {
   description: text(theme.description,1500),
  } : null;
 }
-export async function publicCatalogue(db){
- const [themes,settings]=await Promise.all([
- db.collection('einvite_themes').find({isPublished:true,type:'WEBSITE'},{projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1}}).sort({sortOrder:1,_id:1}).toArray(),
- db.collection('calendar_settings').find({_id:{$in:['prices','formats']}},{projection:{items:1,published:1}}).toArray()
+export async function publicCalendars(db) {
+ const settings = await db.collection('calendar_settings')
+  .find({_id:{$in:['prices','formats']}},{projection:{items:1,published:1}}).toArray();
+ const published = settings.find(x=>x._id==='formats')?.published || {};
+ const prices = (settings.find(x=>x._id==='prices')?.items ?? defaultPrices)
+  .filter(x=>['table','wall'].includes(x.type)&&Number.isInteger(x.qty)&&x.qty>0&&Number.isFinite(x.price)&&x.price>0)
+  .map(x=>({type:x.type,qty:x.qty,price:x.price}))
+  .sort((a,b)=>a.qty-b.qty);
+ return ['table','wall'].flatMap(type => ['3','6']
+  .filter(format => published[type+'-'+format] !== false)
+  .map(format => ({ type, format, packages: prices.filter(row => row.type === type) })));
+}
+
+export async function publicCatalogue(db) {
+ const [themes, calendars] = await Promise.all([
+  db.collection('einvite_themes').find({isPublished:true,type:'WEBSITE'},
+   {projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1}})
+   .sort({sortOrder:1,_id:1}).toArray(),
+  publicCalendars(db),
  ]);
- const published=settings.find(x=>x._id==='formats')?.published||{};
- const prices=(settings.find(x=>x._id==='prices')?.items||[]).filter(x=>['table','wall'].includes(x.type)&&Number.isInteger(x.qty)&&x.qty>0&&Number.isFinite(x.price)&&x.price>0).map(x=>({type:x.type,qty:x.qty,price:x.price})).sort((a,b)=>a.qty-b.qty);
- const calendars=['table','wall'].flatMap(type=>['3','6'].filter(f=>published[type+'-'+f]!==false).map(format=>({type,format,packages:prices.filter(x=>x.type===type)})));
- return {themes:themes.map(mapTheme),calendars};
+ return { themes: themes.map(mapTheme), calendars };
 }
 export async function readiness(db){
  const manifest=await db.collection('__sk_migration_manifest').find({_id:{$in:['snapshot:website','snapshot:calendar','snapshot:einvite']}},{projection:{state:1,verifiedAt:1}}).toArray();

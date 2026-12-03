@@ -1,14 +1,19 @@
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { storeRequestTarget, opensOnlineCheckout } from './store-routing.mjs';
 import { configureSharedDatabase } from './shared-database.mjs';
+import { validateRuntime } from './runtime-mode.mjs';
 
-const enabled = process.env.SK_STORE_RUNTIME === 'embedded';
-if (!enabled) {
-  if (process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED === '1') {
-    throw new Error('The embedded storefront build requires SK_STORE_RUNTIME=embedded.');
-  }
+const { mode } = JSON.parse(readFileSync(new URL('./sk-build.json', import.meta.url), 'utf8'));
+validateRuntime(mode, process.env);
+
+if (mode === 'preview') {
+  // Preview data is explicitly read through SK_SNAPSHOT_URI. Do not connect app write clients.
+  delete process.env.MONGODB_URI;
+  delete process.env.DATABASE_URL;
+  process.env.NEXT_PUBLIC_SK_PREVIEW = '1';
   process.argv.splice(2, 0, 'start', '-H', '0.0.0.0');
   await import('next/dist/bin/next');
 } else {
@@ -21,12 +26,6 @@ if (!enabled) {
 }
 
 async function startEmbedded() {
-  if (process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED !== '1' ||
-      process.env.NEXT_PUBLIC_SK_PREVIEW === '1' ||
-      !process.env.JWT_SECRET) {
-    throw new Error('Embedded storefront configuration is incomplete.');
-  }
-
   const { values } = parseArgs({ options: { port: { type: 'string', short: 'p' } } });
   const port = Number(values.port ?? process.env.PORT ?? 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid HTTP port.');
@@ -39,6 +38,7 @@ async function startEmbedded() {
   ]);
 
   process.env.SK_EMBEDDED_PORT = String(port);
+  process.env.PUBLIC_ORIGIN ||= 'https://www.sanjusk.in';
   const frontend = next({ dev: false, hostname: '0.0.0.0', port });
   await frontend.prepare();
   await mongoose.connect(uri, {

@@ -4,7 +4,8 @@ import {FaArrowLeft,FaWhatsapp,FaCheckCircle,FaChevronDown} from 'react-icons/fa
 import api from '../api';
 import {trackAnalyticsEvent} from '../hooks/useAnalytics';
 import SEO from '../components/SEO';
-import DesignPreview from '../components/print/DesignPreview';
+import DesignEditor from '../components/print/DesignEditor';
+import { clearDesignDraft, loadDesignDraft } from '../components/print/designDraft.mjs';
 import '../styles/pinterest-responsive-2026.css';
 
 export function sortedQuantityTiers(product){
@@ -30,10 +31,15 @@ const rupees=paise=>'₹'+(Number(paise||0)/100).toLocaleString('en-IN',{maximum
 const trackUrl=(ref,token)=>'/track-order#'+ref+'.'+token;
 
 export default function Checkout(){
-  const location=useLocation(),navigate=useNavigate(),[params]=useSearchParams();
-  const productId=String(params.get('product')||'');
+  const [params] = useSearchParams();
+  const productId = params.get('product') || '';
+  return <ProductCheckout key={productId} productId={productId} queryQuantity={params.get('qty')} />;
+}
+
+function ProductCheckout({ productId, queryQuantity }) {
+  const location=useLocation(),navigate=useNavigate();
   const initial=String(location.state?.product?._id||'')===productId?location.state.product:null;
-  const q=Number(params.get('qty')||location.state?.quantity);
+  const q=Number(queryQuantity||location.state?.quantity);
   const hasQueryQty=Number.isSafeInteger(q)&&q>=1&&q<=100000;
   const [product,setProduct]=useState(initial);
   const [loading,setLoading]=useState(!initial);
@@ -43,7 +49,20 @@ export default function Checkout(){
   const [estimateLoading,setEstimateLoading]=useState(false);
   const [form,setForm]=useState({name:'',phone:'',address:'',instructions:''});
   const [template,setTemplate]=useState(null),[values,setValues]=useState({}),[templateState,setTemplateState]=useState('loading');
-  useEffect(()=>{let active=true;setTemplate(null);setValues({});setTemplateState('loading');api.get('/api/print-templates/'+encodeURIComponent(productId),{timeout:18000}).then(r=>{if(!active)return;const t=r.data.template;setTemplate(t);setValues(Object.fromEntries((t?.pages||[]).flatMap(p=>p.fields.map(f=>[f.id,f.defaultValue]))));setTemplateState('ready')}).catch(()=>{if(active)setTemplateState('error')});return()=>{active=false}},[productId]);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get('/api/print-templates/' + encodeURIComponent(productId), {
+      signal: controller.signal, timeout: 18000,
+    }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      setTemplate(data.template);
+      if (data.template) setValues(loadDesignDraft(productId, data.template, location.state?.designDraft));
+      setTemplateState('ready');
+    }).catch(() => {
+      if (!controller.signal.aborted) setTemplateState('error');
+    });
+    return () => controller.abort();
+  }, [productId, location.state?.designDraft]);
   const [custom,setCustom]=useState({size:'',material:'',deadline:'',artworkNotes:''});
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[completion,setCompletion]=useState(null);
   useEffect(()=>{
@@ -111,6 +130,7 @@ export default function Checkout(){
     const r=await api.post('/api/orders/enquiries',
       {productId,quantity,customer:buyer,customization,...(template?{personalisation:{version:template.version,values}}:{})},{timeout:25000});
     if(!r.data?.orderRef||!r.data?.trackingToken)throw Error('Order reference missing.');
+    if (template) clearDesignDraft(productId, template, values);
     trackAnalyticsEvent('quote_request',{productId});
     setCompletion({ref:r.data.orderRef,token:r.data.trackingToken});
   }
@@ -183,7 +203,8 @@ export default function Checkout(){
         {error&&<p className="sk-checkout-error" role="alert">{error}</p>}
         <form onSubmit={submit}>
           {templateState==='error'&&<p role="alert">Could not load personalisation settings. Reload before ordering.</p>}
-          {template&&<section style={{marginBottom:16}}><h2>Personalise your design</h2><DesignPreview template={template} values={values}/>{template.pages.flatMap(p=>p.fields).map(f=><label key={f.id}>{f.label}<input required={f.required} maxLength={f.maxLength} value={values[f.id]||''} onChange={e=>setValues(v=>({...v,[f.id]:e.target.value}))}/></label>)}</section>}
+          {template && <DesignEditor key={template.version} productId={productId} template={template}
+            values={values} onChange={setValues} inCheckout disabled={busy} />}
           <label>Full name<input required maxLength="80" minLength="2" autoComplete="name"
             placeholder="Your name" value={form.name}
             onChange={e=>setForm({...form,name:e.target.value})}/></label>

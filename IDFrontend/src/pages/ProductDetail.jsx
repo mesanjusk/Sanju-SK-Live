@@ -3,6 +3,8 @@ import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { FaArrowLeft, FaChevronLeft, FaChevronRight, FaHeart, FaRegHeart, FaRegThumbsUp, FaThumbsUp, FaShare, FaWhatsapp, FaYoutube, FaEllipsisH, FaMagic } from 'react-icons/fa';
 import api from '../api';
 import SEO from '../components/SEO';
+import DesignEditor from '../components/print/DesignEditor';
+import { loadDesignDraft } from '../components/print/designDraft.mjs';
 import {productPath,productAbsoluteUrl} from '../utils/productUrl';
 import ProductStructuredData from '../components/ProductStructuredData';
 import PinterestPinCard from '../components/mobile/PinterestPinCard';
@@ -45,6 +47,22 @@ export default function ProductDetail() {
   const [relatedSeed] = useState(freshFeedSeed);
   const [zoomOpen,setZoomOpen] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
+  const [design, setDesign] = useState(null);
+  const listingId = product?._id;
+  const currentDesign = design?.listingId === listingId ? design : null;
+
+  useEffect(() => {
+    if (!listingId) return;
+    const controller = new AbortController();
+    api.get('/api/print-templates/' + encodeURIComponent(listingId), {
+      signal: controller.signal, timeout: 18000,
+    }).then(({ data }) => {
+      if (!controller.signal.aborted && data.template?.pages?.length) {
+        setDesign({ listingId, template: data.template, values: loadDesignDraft(listingId, data.template) });
+      }
+    }).catch(() => { /* Checkout can retry template retrieval before submitting. */ });
+    return () => controller.abort();
+  }, [listingId]);
   const images=useMemo(()=>Array.isArray(product?.images)
     ? product.images.filter(src=>typeof src==='string'&&src.trim())
     : [product?.images||product?.imageUrl].filter(src=>typeof src==='string'&&src.trim()),
@@ -173,7 +191,10 @@ export default function ProductDetail() {
   const buyNow = () => {
     recordDesignInterest(product, 'enquire');
     navigate('/checkout?product=' + encodeURIComponent(product._id),
-      {state:{product}});
+      { state: {
+        product,
+        designDraft: currentDesign && { version: currentDesign.template.version, values: currentDesign.values },
+      } });
   };
   const share = () => {
     const url = productAbsoluteUrl(product);
@@ -285,6 +306,18 @@ export default function ProductDetail() {
             )}
           </section>
         </div>
+        {currentDesign && (
+          <section className="sk-pin-detail-related">
+            <DesignEditor
+              key={currentDesign.template.version}
+              productId={listingId}
+              template={currentDesign.template}
+              values={currentDesign.values}
+              onChange={values => setDesign(previous => ({ ...previous, values }))}
+            />
+            <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>Continue to order</button>
+          </section>
+        )}
         {related.length>0 && <section className="sk-pin-detail-related" aria-labelledby="sk-pin-related-heading">
           <h2 id="sk-pin-related-heading">More ideas like this</h2>
           <div className="sk-pin-masonry">

@@ -5,7 +5,13 @@ const secret=()=>{const s=process.env.APP_SECRET;if(!s||s.length<32)throw new Er
 export const sign=(value)=>createHmac('sha256',secret()).update(value).digest('base64url');
 export function equal(a,b){const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length===y.length&&timingSafeEqual(x,y)}
 export async function database(){if(!process.env.MONGODB_URI)throw new Error('Configure MONGODB_URI');if(!globalThis.skMongo)globalThis.skMongo=new MongoClient(process.env.MONGODB_URI).connect().catch(e=>{delete globalThis.skMongo;throw e});return (await globalThis.skMongo).db(process.env.MONGODB_DB||'sk_calendar')}
-export async function centers(){if(!process.env.MONGODB_URI)throw new Error('Configure MONGODB_URI');if(!globalThis.skMongo)globalThis.skMongo=new MongoClient(process.env.MONGODB_URI).connect().catch(e=>{delete globalThis.skMongo;throw e});const c=(await globalThis.skMongo).db(process.env.MONGODB_DB||'sk_calendar').collection('centers');if(!globalThis.skIndex)globalThis.skIndex=c.createIndex({importKey:1},{unique:true}).catch(e=>{delete globalThis.skIndex;throw e});await globalThis.skIndex;return c}
+export async function centers(){
+ const collection=(await database()).collection('centers');
+ if(process.env.SK_STORE_RUNTIME==='embedded')return collection;
+ if(!globalThis.skIndex)globalThis.skIndex=collection.createIndex({importKey:1},{unique:true}).catch(e=>{delete globalThis.skIndex;throw e});
+ await globalThis.skIndex;
+ return collection;
+}
 export function linkToken(doc){const payload=String(doc._id)+'.'+(doc.linkVersion||0);return payload+'.'+sign('customer:'+payload)}
 export async function customer(token){const [id,ver,sig,...rest]=String(token||'').split('.');if(rest.length||!ObjectId.isValid(id||'')||!/^\d+$/.test(ver||'')||!equal(sig,sign('customer:'+id+'.'+ver)))return null;const doc=await (await centers()).findOne({_id:new ObjectId(id)});return doc&&(doc.linkVersion||0)===Number(ver)?doc:null}
 export function adminCookie(){const exp=Date.now()+8*60*60*1000;return exp+'.'+sign('admin:'+exp)}

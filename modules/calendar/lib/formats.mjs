@@ -11,3 +11,14 @@ export function artworkReady(docs,id,type,format){return sideLabels(format).ever
 export function availableFormats(published={},hidden={}){return ['table','wall'].flatMap(type=>['3','6'].filter(f=>published[designKey(type,f)]!==false&&!hidden[designKey(type,f)]).map(format=>({type,format})))}
 export const sampleMonths=(format,slot)=>formatOf(format)==='3'?[[0,1],[10,11],[2,3],[8,9],[4,5],[6,7]][slot]||[0,1]:[slot];
 
+
+export function parseCentreLink(value) {
+ const origins = new Set(['https://www.sanjusk.in', 'https://sanjusk.in', 'https://sk-calendar.onrender.com']);
+ try {
+  const url = new URL(value);
+  if (!origins.has(url.origin) || url.username || url.password) return null;
+  return url.pathname.match(/^\/(?:calendar\/)?c\/([a-f0-9]{24}\.\d{1,16}\.[\w-]{43})\/?$/)?.[1] ?? null;
+ } catch {
+  return null;
+ }
+}

@@ -1,0 +1,73 @@
+.sk-design-editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-block: 16px;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid #ded5ee;
+  border-radius: 16px;
+  background: #fbf8ff;
+  color: #252035;
+}
+
+.sk-design-editor-toolbar,
+.sk-design-editor-toolbar > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sk-design-editor-toolbar {
+  justify-content: space-between;
+}
+
+.sk-design-editor-toolbar h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.sk-design-editor-toolbar button,
+.sk-design-editor select,
+.sk-design-editor input {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #cbbdda;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.sk-design-editor-toolbar button:disabled {
+  opacity: .5;
+}
+
+.sk-design-editor-fields {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+
+.sk-design-editor-fields legend {
+  font-weight: 600;
+}
+
+.sk-design-editor-fields label,
+.sk-design-editor-page {
+  display: grid;
+  gap: 4px;
+}
+
+.sk-design-editor-fields input {
+  width: 100%;
+}
+
+.sk-design-editor-status {
+  margin: 0;
+  color: #5b5068;
+  font-size: .875rem;
+}

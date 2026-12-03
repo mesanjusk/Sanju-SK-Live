@@ -1,6 +1,8 @@
 import {cpSync,existsSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs';
 import {join,resolve,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {buildMode} from '../unified/runtime-mode.mjs';
+const mode=buildMode(process.env);
 const root=fileURLToPath(new URL('../',import.meta.url)),out=join(root,'.unified-build');
 const read=p=>readFileSync(p,'utf8'),write=(p,v)=>{mkdirSync(resolve(p,'..'),{recursive:true});writeFileSync(p,v)};
 const json=p=>JSON.parse(read(p));
@@ -27,6 +29,11 @@ const css=join(zone,'globals.css');write(css,read(css)+'\n.sk-invite-local-fonts
 renameSync(join(zone,'admin'),join(zone,'invitation-admin'));
 renameSync(join(zone,'contact'),join(zone,'invitation-contact'));
 mkdirSync(join(zone,'invitations'));renameSync(join(zone,'page.tsx'),join(zone,'invitations/page.tsx'));
+const invitationLanding=join(zone,'invitations/page.tsx');
+write(invitationLanding,read(invitationLanding)
+ .replace('const TITLE =','export const dynamic = "force-dynamic";\n\nconst TITLE =')
+ .replace('canonical: "/"','canonical: "https://www.sanjusk.in/invitations"')
+ .replace('url: "/",','url: "https://www.sanjusk.in/invitations",'));
 for(const p of ['robots.ts','sitemap.ts'])rmSync(join(zone,p),{force:true});
 // Rewrite invitation-specific admin paths, not the existing store API.
 modify(join(out,'src'),(s,p)=>s.replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/invitation-admin')
@@ -66,13 +73,17 @@ const styles=files(assetDir).filter(p=>p.endsWith('.css')).sort();
 const entry=read(join(dist,'index.html')),first=[...entry.matchAll(/href="\/assets\/([^"]+\.css)"/g)].map(m=>join(assetDir,m[1]));
 write(join(shopZone,'shop.css'),[...new Set([...first,...styles])].map(read).join('\n'));
 for(const p of files(assetDir))if(!/\.(?:js|css|map)$/.test(p)){const dst=join(out,'public/assets',relative(assetDir,p));mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}
-for(const p of files(join(shop,'public'))){const dst=join(out,'public',relative(join(shop,'public'),p));if(!existsSync(dst)){mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}}
+for(const p of files(join(shop,'public'))){if(relative(join(shop,'public'),p)==='robots.txt')continue;const dst=join(out,'public',relative(join(shop,'public'),p));if(!existsSync(dst)){mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}}
 const source=join(root,'unified');
 for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['catalogue-panel.jsx','src/shop/components/mobile/supplementalCatalogue.jsx'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/preview-editor.jsx'],['calendar-page.jsx','(calendar)/calendar/page.js'],['invitation-design.jsx','(invitations)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
+write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/productSeo.js')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
 write(join(out,'store-routing.mjs'),read(join(source,'store-routing.mjs')));
 write(join(out,'shared-database.mjs'),read(join(source,'shared-database.mjs')));
+write(join(out,'runtime-mode.mjs'),read(join(source,'runtime-mode.mjs')));
+write(join(invApp,'sk-runtime-mode.mjs'),read(join(source,'runtime-mode.mjs')));
+write(join(out,'sk-build.json'),JSON.stringify({mode})+'\n');
 const ip=json(join(inv,'package.json')),sp=json(join(shop,'package.json')),cp=json(join(cal,'package.json'));
 const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies,...Object.fromEntries(['inter','playfair-display','great-vibes','cormorant-garamond','eb-garamond'].map(n=>['@fontsource/'+n,'^5.0.0']))};
 const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts:{build:'prisma generate && next build',start:'node start.mjs'},dependencies:deps,devDependencies:ip.devDependencies};
@@ -86,5 +97,30 @@ write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 const schema=join(out,'prisma/schema.prisma');
 write(schema,read(schema).replace(/@@map\("([^"]+)"\)/g,'@@map("einvite_$1")'));
 const config=join(out,'next.config.ts');
-write(config,read(config).replace('output: "standalone",','poweredByHeader: false,\n  eslint: { ignoreDuringBuilds: true },\n  async headers() { return [{source:"/:path*",headers:[{key:"X-Robots-Tag",value:"noindex, nofollow"},{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"X-Frame-Options",value:"DENY"}]}]; },'));
-console.log('Assembled one Next.js application at .unified-build (preview only)');
+const preview=mode==='preview';
+const options=`poweredByHeader: false,
+  eslint: { ignoreDuringBuilds: true },
+  env: {
+    NEXT_PUBLIC_SK_PREVIEW: "${preview ? '1' : '0'}",
+    NEXT_PUBLIC_SK_STORE_EMBEDDED: "${preview ? '0' : '1'}",
+  },
+  async rewrites() {
+    return [{ source: "/c/:token", destination: "/calendar/c/:token" }];
+  },
+  async headers() {
+    const noIndex = { key: "X-Robots-Tag", value: "noindex, nofollow" };
+    return [
+      { source: "/:path*", headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Frame-Options", value: "DENY" },
+        ${preview ? 'noIndex,' : ''}
+      ] },
+      ...privatePaths.map(path => ({
+        source: path.replace(/\\/$/, "") + "/:path*",
+        headers: [noIndex, { key: "Cache-Control", value: "private, no-store" }],
+      })),
+    ];
+  },`;
+write(config,'import { privatePaths } from "./runtime-mode.mjs";\n'+read(config).replace('output: "standalone",',options));
+console.log('Assembled one Next.js application at .unified-build ('+mode+')');

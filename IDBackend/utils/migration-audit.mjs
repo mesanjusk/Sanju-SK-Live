@@ -1,4 +1,4 @@
-import { fingerprint } from './migration-copy.mjs';
+import { destinationCollection, fingerprint, migrationOwners } from './migration-copy.mjs';
 
 const manifestName = '__sk_migration_manifest';
 const bsonOptions = { promoteValues: false, promoteLongs: false, batchSize: 5 };
@@ -102,7 +102,7 @@ export async function auditCollection(source, target, EJSON, duplicateAudit) {
 }
 
 export async function auditMigration({ source, target, owner, EJSON, includeDuplicates = false }) {
-  if (target.databaseName !== 'sanjusk' || !['website', 'calendar', 'einvite'].includes(owner)) {
+  if (target.databaseName !== 'sanjusk' || !migrationOwners.includes(owner)) {
     throw new Error('Invalid migration audit destination');
   }
 
@@ -115,13 +115,13 @@ export async function auditMigration({ source, target, owner, EJSON, includeDupl
     target.listCollections({}, { nameOnly: false }).toArray(),
   ]);
   const destinationByName = new Map(destinations.map(collection => [collection.name, collection]));
-  const prefix = owner === 'einvite' ? 'einvite_' : '';
+  const prefix = destinationCollection(owner, '');
   const owned = new Set(claims.filter(item => typeof item._id === 'string' && !item._id.startsWith('snapshot:')).map(item => item._id));
   // Historical manifests also record the collection names in the snapshot summary.
   const recorded = new Set((snapshot?.summary ?? []).map(row => row.collection).filter(name => typeof name === 'string'));
   const sourceByDestination = new Map(sources
     .filter(collection => !collection.name.startsWith('system.') && collection.name !== manifestName)
-    .map(collection => [prefix + collection.name, collection]));
+    .map(collection => [destinationCollection(owner, collection.name), collection]));
   const names = new Set([...sourceByDestination.keys(), ...owned]);
   for (const name of recorded) {
     const mapped = prefix && !name.startsWith(prefix) ? prefix + name : name;

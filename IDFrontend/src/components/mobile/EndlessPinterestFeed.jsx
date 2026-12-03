@@ -62,7 +62,7 @@ export default function EndlessPinterestFeed({
 
 // The native editor routes are owned by Next rather than the React Router
 // catch-all. A normal anchor keeps the existing public URLs and loads them.
-function NativeDesignPin({card,index}){
+export function NativeDesignPin({card,index}){
   return (
     <article className={'sk-pin-card sk-pin-shape-' + (index % 5)}>
       <div className="sk-pin-cover-wrap">
