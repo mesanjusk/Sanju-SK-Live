@@ -8,9 +8,10 @@ The combined dependency installation starts from the tested Einvite lockfile usi
 
 ## Embedded storefront API candidate
 
-The default preview startup continues to run Next.js. For an isolated rollout
-of the embedded API, install the legacy API dependencies with
-`npm ci --prefix IDBackend` alongside the existing build.
+The default preview startup continues to run Next.js. In embedded mode,
+the unified package's prebuild step installs the storefront backend from
+`IDBackend/package-lock.json`. The existing Render build command runs this
+step through `npm run build --prefix .unified-build`.
 Set `NEXT_PUBLIC_SK_STORE_EMBEDDED=1` when assembling the build, and
 `SK_STORE_RUNTIME=embedded` at run time. Rebuild when switching modes. Startup
 rejects a build and runtime mismatch before the app connects to the database. Supply `SK_SHARED_DATABASE_URI` with

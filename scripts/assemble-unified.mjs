@@ -86,7 +86,14 @@ write(join(invApp,'sk-runtime-mode.mjs'),read(join(source,'runtime-mode.mjs')));
 write(join(out,'sk-build.json'),JSON.stringify({mode})+'\n');
 const ip=json(join(inv,'package.json')),sp=json(join(shop,'package.json')),cp=json(join(cal,'package.json'));
 const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies,...Object.fromEntries(['inter','playfair-display','great-vibes','cormorant-garamond','eb-garamond'].map(n=>['@fontsource/'+n,'^5.0.0']))};
-const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts:{build:'prisma generate && next build',start:'node start.mjs'},dependencies:deps,devDependencies:ip.devDependencies};
+const scripts = {
+  build: 'prisma generate && next build',
+  start: 'node start.mjs',
+};
+if (mode === 'embedded') {
+  scripts.prebuild = 'npm ci --prefix ../IDBackend --omit=dev --no-audit --no-fund';
+}
+const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts,dependencies:deps,devDependencies:ip.devDependencies};
 write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 cpSync(join(inv,'package-lock.json'),join(out,'package-lock.json'));
 // Pin the shared framework to the already tested Einvite versions. Calendar and storefront are separately tested in CI.

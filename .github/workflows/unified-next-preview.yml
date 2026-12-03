@@ -21,6 +21,14 @@ jobs:
           node-version: '22'
       - run: npm ci --prefix IDFrontend
       - run: npm run build --prefix IDFrontend
+      - name: Verify the embedded build installs its storefront backend
+        env:
+          NEXT_PUBLIC_SK_PREVIEW: '0'
+          NEXT_PUBLIC_SK_STORE_EMBEDDED: '1'
+        run: |
+          node scripts/assemble-unified.mjs
+          npm run prebuild --prefix .unified-build
+          node --input-type=module -e 'await import("./IDBackend/app.js")'
       - run: node scripts/assemble-unified.mjs
       - name: Check the assembled Calendar sign-in target
         run: |
