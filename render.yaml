@@ -12,6 +12,10 @@ services:
       - key: NODE_VERSION
         value: 22.16.0
       - key: NEXT_PUBLIC_SK_PREVIEW
+        value: "0"
+      - key: NEXT_PUBLIC_SK_FRESH_START
         value: "1"
+      - key: SK_STORE_RUNTIME
+        value: fresh
       - key: NEXT_TELEMETRY_DISABLED
         value: "1"

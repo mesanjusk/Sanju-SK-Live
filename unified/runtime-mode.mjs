@@ -1,23 +1,28 @@
 const preview = 'preview';
 const embedded = 'embedded';
+const fresh = 'fresh';
 
 export function buildMode(environment) {
-  if (environment.NEXT_PUBLIC_SK_STORE_EMBEDDED !== '1') return preview;
-  if (environment.NEXT_PUBLIC_SK_PREVIEW === '1') {
-    throw new Error('The embedded storefront build cannot enable preview mode.');
+  const mode = environment.NEXT_PUBLIC_SK_FRESH_START === '1'
+    ? fresh
+    : environment.NEXT_PUBLIC_SK_STORE_EMBEDDED === '1' ? embedded : preview;
+  if (mode !== preview && environment.NEXT_PUBLIC_SK_PREVIEW === '1') {
+    throw new Error('The public storefront cannot enable preview mode.');
   }
-  return embedded;
+  return mode;
 }
 
 export function validateRuntime(mode, environment) {
   const runtime = environment.SK_STORE_RUNTIME || preview;
-  if (![preview, embedded].includes(mode) || runtime !== mode ||
-      (environment.NEXT_PUBLIC_SK_PREVIEW === '1' && mode === embedded) ||
-      (environment.NEXT_PUBLIC_SK_STORE_EMBEDDED === '1' && mode === preview)) {
+  if (![preview, embedded, fresh].includes(mode) || runtime !== mode ||
+      (environment.NEXT_PUBLIC_SK_PREVIEW === '1' && mode !== preview) ||
+      (environment.NEXT_PUBLIC_SK_STORE_EMBEDDED === '1' && mode === preview) ||
+      (environment.NEXT_PUBLIC_SK_FRESH_START === '1' && mode !== fresh)) {
     throw new Error('The built storefront does not match SK_STORE_RUNTIME and the preview flags.');
   }
-  if (mode === embedded) {
-    const required = ['SK_SHARED_DATABASE_URI', 'JWT_SECRET', 'APP_SECRET', 'AUTH_SECRET'];
+  if (mode === embedded || (mode === fresh && environment.SK_FRESH_DATABASE_URI)) {
+    const databaseKey = mode === fresh ? 'SK_FRESH_DATABASE_URI' : 'SK_SHARED_DATABASE_URI';
+    const required = [databaseKey, 'JWT_SECRET', 'APP_SECRET', 'AUTH_SECRET'];
     const missing = required.filter(key => !environment[key]?.trim());
     if (missing.length) throw new Error('Set the required embedded environment variables: ' + missing.join(', '));
     if (environment.APP_SECRET.length < 32) {

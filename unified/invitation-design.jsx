@@ -25,7 +25,7 @@ export default async function InvitationDesignPage({ params }) {
 
   const theme = await themeFor(id);
   if (theme === null) notFound();
-  const editorPath = process.env.SK_STORE_RUNTIME === 'embedded' && /^[a-z0-9-]+$/.test(theme?.slug ?? '')
+  const editorPath = ['embedded', 'fresh'].includes(process.env.SK_STORE_RUNTIME) && /^[a-z0-9-]+$/.test(theme?.slug ?? '')
     ? '/preview/' + theme.slug
     : null;
   return (

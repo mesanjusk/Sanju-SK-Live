@@ -32,6 +32,14 @@ mkdirSync(join(zone,'invitations'));renameSync(join(zone,'page.tsx'),join(zone,'
 const invitationLanding=join(zone,'invitations/page.tsx');
 write(invitationLanding,read(invitationLanding)
  .replace('const TITLE =','export const dynamic = "force-dynamic";\n\nconst TITLE =')
+ .replace('  const [catalog, demos] = await Promise.all(', `  if (process.env.NEXT_PUBLIC_SK_FRESH_START === "1" && !process.env.SK_FRESH_DATABASE_URI) {
+    return <main className="mx-auto max-w-3xl space-y-4 px-6 py-10">
+      <a href="/">← SK Digital catalogue</a>
+      <h1 className="text-3xl font-semibold">Digital invitations</h1>
+      <p>Invitation designs will appear here when published.</p>
+    </main>;
+  }
+  const [catalog, demos] = await Promise.all(`)
  .replace('canonical: "/"','canonical: "https://www.sanjusk.in/invitations"')
  .replace('url: "/",','url: "https://www.sanjusk.in/invitations",'));
 for(const p of ['robots.ts','sitemap.ts'])rmSync(join(zone,p),{force:true});
@@ -43,7 +51,9 @@ modify(join(out,'src'),(s,p)=>s.replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/invit
  .replace(/@\/app\/admin(?=\/|["'])/g,'@/app/(invitations)/invitation-admin')
  .replace(/@\/app\/(?!\(invitations\)\/)/g,'@/app/(invitations)/'));
 const unifiedHealth=join(zone,'api/health/route.ts');
-write(unifiedHealth,read(unifiedHealth).replace('"sk-digital-invites"', '"sanjusk-unified"'));
+write(unifiedHealth,read(unifiedHealth)
+ .replace('"sk-digital-invites"', '"sanjusk-unified"')
+ .replace('      ok: true,', '      ok: true,\n      mode: process.env.SK_STORE_RUNTIME || "preview",\n      ...(process.env.NEXT_PUBLIC_SK_FRESH_START === "1" ? { databaseConfigured: Boolean(process.env.SK_FRESH_DATABASE_URI) } : {}),'));
 const calendarZone=join(invApp,'(calendar)');
 cpSync(join(cal,'app'),join(calendarZone,'calendar'),{recursive:true});cpSync(join(cal,'lib'),join(calendarZone,'lib'),{recursive:true});
 cpSync(join(cal,'public'),join(out,'public/calendar-assets'),{recursive:true});
@@ -52,7 +62,7 @@ write(join(calendarZone,'layout.js'),read(oldLayout).replace("'./style.css'","'.
 const calendarSession = join(calendarZone,'lib/shared-admin.mjs');
 modify(calendarZone,(s,p)=>p===calendarSession?s:s.replace(/(["'`])\/api\//g,'$1/calendar/api/').replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/calendar/admin').replace(/(["'`])\/c\//g,'$1/calendar/c/').replace(/(["'`])\/(mkcl\.svg|calendar-art\.svg|sample-centers\.csv)/g,'$1/calendar-assets/$2'));
 write(calendarSession,read(calendarSession).replace("const accountOrigin='https://sanju-sk-live.onrender.com';",
- "const accountOrigin=process.env.SK_STORE_RUNTIME==='embedded' ? 'http://127.0.0.1:'+process.env.SK_EMBEDDED_PORT+'/_sk-store' : 'https://sanju-sk-live.onrender.com';"));
+ "const accountOrigin=['embedded','fresh'].includes(process.env.SK_STORE_RUNTIME) ? 'http://127.0.0.1:'+process.env.SK_EMBEDDED_PORT+'/_sk-store' : 'https://sanju-sk-live.onrender.com';"));
 // Use the existing React storefront, not an iframe. CSS is compiled using its existing Tailwind pipeline; Next compiles the component tree.
 const shopDir=join(out,'src/shop');cpSync(join(shop,'src'),shopDir,{recursive:true});
 modify(shopDir,(s,p)=>s.replace(/^\s*import\s+['"][^'"]*(?:\.css|swiper\/css(?:\/[^'"]*)?)['"];?\s*$/gm,'')
@@ -79,6 +89,7 @@ for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-r
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/preview-editor.jsx'],['calendar-page.jsx','(calendar)/calendar/page.js'],['invitation-design.jsx','(invitations)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
 write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/productSeo.js')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
+write(join(out,'empty-store.mjs'),read(join(source,'empty-store.mjs')));
 write(join(out,'store-routing.mjs'),read(join(source,'store-routing.mjs')));
 write(join(out,'shared-database.mjs'),read(join(source,'shared-database.mjs')));
 write(join(out,'runtime-mode.mjs'),read(join(source,'runtime-mode.mjs')));
@@ -90,7 +101,7 @@ const scripts = {
   build: 'prisma generate && next build',
   start: 'node start.mjs',
 };
-if (mode === 'embedded') {
+if (mode !== 'preview') {
   scripts.prebuild = 'npm ci --prefix ../IDBackend --omit=dev --no-audit --no-fund';
 }
 const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts,dependencies:deps,devDependencies:ip.devDependencies};
@@ -110,6 +121,7 @@ const options=`poweredByHeader: false,
   env: {
     NEXT_PUBLIC_SK_PREVIEW: "${preview ? '1' : '0'}",
     NEXT_PUBLIC_SK_STORE_EMBEDDED: "${preview ? '0' : '1'}",
+    NEXT_PUBLIC_SK_FRESH_START: "${mode === 'fresh' ? '1' : '0'}",
   },
   async rewrites() {
     return [{ source: "/c/:token", destination: "/calendar/c/:token" }];

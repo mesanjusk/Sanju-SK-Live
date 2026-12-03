@@ -6,7 +6,7 @@ const uri=()=>process.env.SK_SNAPSHOT_URI;
 export async function snapshotDb(){
  if(!uri())throw Error('Snapshot connection not configured');
  if(!globalThis.skSnapshotClient)globalThis.skSnapshotClient=new MongoClient(uri(),{serverSelectionTimeoutMS:8000,connectTimeoutMS:8000,maxPoolSize:3}).connect().catch(e=>{delete globalThis.skSnapshotClient;throw e});
- return (await globalThis.skSnapshotClient).db('sanjusk');
+ return (await globalThis.skSnapshotClient).db(process.env.NEXT_PUBLIC_SK_FRESH_START === '1' ? 'sanjusk_fresh' : 'sanjusk');
 }
 const text=(v,n=100)=>typeof v==='string'?v.slice(0,n):'';
 export function cloudImage(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='res.cloudinary.com'&&/^\/[\w-]+\/image\/upload\//.test(u.pathname)&&!u.username&&!u.password?u.href:null}catch{return null}}
@@ -43,9 +43,13 @@ export async function publicCalendars(db) {
   .filter(x=>['table','wall'].includes(x.type)&&Number.isInteger(x.qty)&&x.qty>0&&Number.isFinite(x.price)&&x.price>0)
   .map(x=>({type:x.type,qty:x.qty,price:x.price}))
   .sort((a,b)=>a.qty-b.qty);
- return ['table','wall'].flatMap(type => ['3','6']
+ const calendars = ['table','wall'].flatMap(type => ['3','6']
   .filter(format => published[type+'-'+format] !== false)
   .map(format => ({ type, format, packages: prices.filter(row => row.type === type) })));
+ if (process.env.NEXT_PUBLIC_SK_FRESH_START !== '1') return calendars;
+ const approved = await Promise.all(calendars.map(({ type, format }) =>
+  db.collection('calendar_artwork').findOne({ approved: true, type, format }, { projection: { _id: 1 } })));
+ return calendars.filter((_calendar, index) => approved[index]);
 }
 
 export async function publicCatalogue(db) {
@@ -65,7 +69,7 @@ export async function readiness(db){
 }
 export async function verifyStoreAdmin(token){
  if(typeof token!=='string'||token.length>4096||!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))return false;
- const origin=process.env.SK_STORE_RUNTIME==='embedded'
+ const origin=['embedded', 'fresh'].includes(process.env.SK_STORE_RUNTIME)
   ? 'http://127.0.0.1:'+process.env.SK_EMBEDDED_PORT+'/_sk-store'
   : 'https://sanju-sk-live.onrender.com';
  try{const r=await fetch(origin+'/api/calendar-auth/issue',{method:'POST',headers:{Authorization:token,'Content-Type':'application/json'},body:'{}',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});if(!r.ok)return false;const d=await r.json();return typeof d.token==='string'&&Number.isFinite(d.expiresAt)&&d.expiresAt>Date.now()}catch{return false}

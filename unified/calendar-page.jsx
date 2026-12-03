@@ -22,7 +22,15 @@ export default async function CalendarPage({ searchParams }) {
   const selectedFormat = format ?? '6';
   if (!['table', 'wall'].includes(selectedType) || !['3', '6'].includes(selectedFormat)) notFound();
 
-  const catalogue = await snapshotDb().then(publicCalendars).catch(() => null);
+  const fresh = process.env.NEXT_PUBLIC_SK_FRESH_START === '1';
+  const catalogue = fresh && !process.env.SK_FRESH_DATABASE_URI
+    ? []
+    : await snapshotDb().then(publicCalendars).catch(() => null);
+  if (fresh && catalogue?.length === 0) {
+    return <main className="shell"><a href="/">← SK Digital catalogue</a>
+      <h1>Personalised calendars</h1><p>Calendar designs will appear here when published.</p>
+    </main>;
+  }
   const selection = catalogue?.find(row => row.type === selectedType && row.format === selectedFormat);
   if (catalogue && (!catalogue.length || (!selection && (type || format)))) notFound();
   const product = selection ?? catalogue?.[0] ?? { type: selectedType, format: selectedFormat, packages: [] };
