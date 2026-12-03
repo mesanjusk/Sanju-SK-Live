@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: sanjuskall
+    runtime: node
+    region: oregon
+    plan: free
+    branch: main
+    buildCommand: npm ci --prefix IDFrontend && npm run build --prefix IDFrontend && node scripts/assemble-unified.mjs && npx --yes npm@10.9.4 install --prefix .unified-build --include=dev --no-audit --no-fund --legacy-peer-deps && npm run build --prefix .unified-build
+    startCommand: npm run start --prefix .unified-build -- -p $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: NEXT_PUBLIC_SK_PREVIEW
+        value: "1"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
