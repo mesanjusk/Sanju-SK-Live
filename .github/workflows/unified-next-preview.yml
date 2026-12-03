@@ -21,6 +21,14 @@ jobs:
           node-version: '22'
       - run: npm ci --prefix IDFrontend
       - run: npm run build --prefix IDFrontend
+      - name: Verify the embedded build installs its storefront backend
+        env:
+          NEXT_PUBLIC_SK_PREVIEW: '0'
+          NEXT_PUBLIC_SK_STORE_EMBEDDED: '1'
+        run: |
+          node scripts/assemble-unified.mjs
+          npm run prebuild --prefix .unified-build
+          node --input-type=module -e 'await import("./IDBackend/app.js")'
       - run: node scripts/assemble-unified.mjs
       - name: Check the assembled Calendar sign-in target
         run: |
@@ -41,10 +49,13 @@ jobs:
           set -euo pipefail
           npm run start --prefix .unified-build -- -p 3100 > /tmp/sk-unified.log 2>&1 &
           for i in $(seq 1 40); do if curl --fail --silent http://127.0.0.1:3100/robots.txt > /dev/null; then break; fi; sleep 1; done
-          curl --fail --silent http://127.0.0.1:3100/api/health | grep -q 'sanjusk-unified'
-          curl --fail --silent http://127.0.0.1:3100/ | grep -q 'SK Digital'
-          curl --fail --silent http://127.0.0.1:3100/calendar | grep -q 'Personalised calendars'
-          curl --fail --silent http://127.0.0.1:3100/invitations | grep -qi 'invitation'
-          curl --fail --silent http://127.0.0.1:3100/robots.txt | grep -q 'Disallow: /'
+          grep -q 'sanjusk-unified' <<< "$(curl --fail --silent http://127.0.0.1:3100/api/health)"
+          grep -q 'SK Digital' <<< "$(curl --fail --silent http://127.0.0.1:3100/)"
+          grep -q 'Personalised calendars' <<< "$(curl --fail --silent http://127.0.0.1:3100/calendar)"
+          grep -qi 'invitation' <<< "$(curl --fail --silent http://127.0.0.1:3100/invitations)"
+          grep -q 'Disallow: /' <<< "$(curl --fail --silent http://127.0.0.1:3100/robots.txt)"
+          curl --fail --silent http://127.0.0.1:3100/c/preview-check -o /dev/null
+          curl --fail --silent http://127.0.0.1:3100/calendar/c/preview-check -o /dev/null
+          grep -qi 'X-Robots-Tag: noindex' <<< "$(curl -fsSI http://127.0.0.1:3100/c/preview-check)"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/api/sk-unified/catalogue)" = 503
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/api/sk-unified/admin-status)" = 401

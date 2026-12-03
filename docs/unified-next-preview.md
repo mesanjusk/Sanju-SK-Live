@@ -8,11 +8,13 @@ The combined dependency installation starts from the tested Einvite lockfile usi
 
 ## Embedded storefront API candidate
 
-The default preview startup continues to run Next.js. For an isolated rollout
-of the embedded API, install the legacy API dependencies with
-`npm ci --prefix IDBackend` alongside the existing build.
-Set `NEXT_PUBLIC_SK_STORE_EMBEDDED=1` at build and run time, and
-`SK_STORE_RUNTIME=embedded` at run time. Supply `SK_SHARED_DATABASE_URI` with
+The default preview startup continues to run Next.js. In embedded mode,
+the unified package's prebuild step installs the storefront backend from
+`IDBackend/package-lock.json`. The existing Render build command runs this
+step through `npm run build --prefix .unified-build`.
+Set `NEXT_PUBLIC_SK_STORE_EMBEDDED=1` when assembling the build, and
+`SK_STORE_RUNTIME=embedded` at run time. Rebuild when switching modes. Startup
+rejects a build and runtime mismatch before the app connects to the database. Supply `SK_SHARED_DATABASE_URI` with
 `/sanjusk` as its database path and the existing storefront `JWT_SECRET`
 through the service environment. Keep the existing Calendar `APP_SECRET` for
 private links and configure the invitation `AUTH_SECRET` for its sessions. Leave
@@ -29,3 +31,19 @@ The storefront owns the existing sitemap and Merchant feed paths. New payment
 checkout endpoints return 410, while historical provider reconciliation
 endpoints retain their existing handlers. Keep the default preview configuration
 on the public preview until the isolated runtime and data checks pass.
+
+## Fresh launch
+
+The public empty catalogue uses `NEXT_PUBLIC_SK_FRESH_START=1`,
+`NEXT_PUBLIC_SK_PREVIEW=0` and `SK_STORE_RUNTIME=fresh`. A fresh build serves
+the catalogue without contacting the legacy databases. Until a new database is
+connected, upload, login and order requests return a setup response.
+
+Set `SK_FRESH_DATABASE_URI` to a writable MongoDB replica set URI that explicitly
+selects `sanjusk_fresh`. The app creates storefront indexes and accepts
+`JWT_SECRET`, `APP_SECRET` and `AUTH_SECRET` for its runtime. To initialize
+the first storefront administrator, also supply `SK_ADMIN_NAME`,
+`SK_ADMIN_PASSWORD` and `SK_ADMIN_MOBILE` through Render secrets. The
+initializer leaves existing administrators in place. Configure the application
+media credentials before uploading images and verify invitation authentication
+and storage before opening those workflows to customers.

@@ -1,16 +1,31 @@
 import Link from 'next/link';
+import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { publicTheme, snapshotDb } from '@/lib/sk-snapshot.mjs';
 
 export const dynamic = 'force-dynamic';
 
+const themeFor = cache(id => snapshotDb().then(db => publicTheme(db, id)).catch(() => undefined));
+
+export async function generateMetadata({ params }) {
+  const { id } = await params;
+  const theme = /^[a-f0-9]{24}$/i.test(id) ? await themeFor(id) : null;
+  if (!theme) return { robots: { index: false, follow: false } };
+  return {
+    title: theme.name,
+    description: theme.description,
+    alternates: { canonical: 'https://www.sanjusk.in/invitations/design/' + id.toLowerCase() },
+    openGraph: { images: theme.image ? [theme.image] : [] },
+  };
+}
+
 export default async function InvitationDesignPage({ params }) {
   const { id } = await params;
   if (!/^[a-f0-9]{24}$/i.test(id)) notFound();
 
-  const theme = await snapshotDb().then(db => publicTheme(db, id)).catch(() => undefined);
+  const theme = await themeFor(id);
   if (theme === null) notFound();
-  const editorPath = process.env.SK_STORE_RUNTIME === 'embedded' && /^[a-z0-9-]+$/.test(theme?.slug ?? '')
+  const editorPath = ['embedded', 'fresh'].includes(process.env.SK_STORE_RUNTIME) && /^[a-z0-9-]+$/.test(theme?.slug ?? '')
     ? '/preview/' + theme.slug
     : null;
   return (

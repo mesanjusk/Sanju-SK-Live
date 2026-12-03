@@ -4,20 +4,29 @@ const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fro
 export const fingerprint=(doc,EJSON)=>createHash('sha256').update(JSON.stringify(stable(JSON.parse(EJSON.stringify(doc,{relaxed:false}))))).digest('hex');
 const opts={promoteValues:false,promoteLongs:false,batchSize:2};
 const safeName=n=>typeof n==='string'&&/^[a-zA-Z0-9_.-]{1,120}$/.test(n)&&!n.startsWith('system.')&&n!==META;
-export async function copyDatabase({source,target,owner,EJSON,log=console.log}){
- if(target.databaseName!==TARGET_DB||!['website','calendar'].includes(owner))throw new Error('Invalid migration destination');
+export const migrationOwners = ['website', 'calendar', 'einvite'];
+export const destinationCollection = (owner, collection) => owner === 'einvite' ? 'einvite_' + collection : collection;
+
+export async function planCopy({source,target,owner}){
+ if(target.databaseName!==TARGET_DB||!migrationOwners.includes(owner))throw new Error('Invalid migration destination');
  const metadata=target.collection(META);
  const collections=(await source.listCollections({}, {nameOnly:false}).toArray()).filter(c=>!c.name.startsWith('system.'));
- if(collections.some(c=>!safeName(c.name)||c.type!=='collection'||c.options?.timeseries||c.options?.capped||c.options?.encryptedFields))throw new Error('Unsupported source collection; manual review required');
+ if(collections.some(c=>!safeName(c.name)||!safeName(destinationCollection(owner,c.name))||c.type!=='collection'||c.options?.timeseries||c.options?.capped||c.options?.encryptedFields))throw new Error('Unsupported source collection; manual review required');
  // Refuse collisions before any collection writes; never take over an unrelated existing collection.
  for(const c of collections){
-  const name=c.name,claim=await metadata.findOne({_id:name}),exists=await target.listCollections({name},{nameOnly:true}).hasNext();
+  const name=destinationCollection(owner,c.name),claim=await metadata.findOne({_id:name}),exists=await target.listCollections({name},{nameOnly:true}).hasNext();
   if(claim&&claim.owner!==owner)throw new Error('Collection ownership conflict');
   if(!claim&&exists)throw new Error('Destination contains an unclaimed collection');
  }
+ return collections;
+}
+
+export async function copyDatabase({source,target,owner,EJSON,log=console.log}){
+ const collections=await planCopy({source,target,owner});
+ const metadata=target.collection(META);
  const summary=[];
  for(const c of collections){
-  const name=c.name,src=source.collection(name),dest=target.collection(name);
+  const name=destinationCollection(owner,c.name),src=source.collection(c.name),dest=target.collection(name);
   await metadata.updateOne({_id:name},{$setOnInsert:{owner,createdAt:new Date()}},{upsert:true});
   if((await metadata.findOne({_id:name})).owner!==owner)throw new Error('Collection ownership conflict');
   if(!await target.listCollections({name},{nameOnly:true}).hasNext()){
@@ -53,6 +62,17 @@ export async function copyDatabase({source,target,owner,EJSON,log=console.log}){
  }
  return summary;
 }
+export async function copySnapshot(options) {
+ const summary=await copyDatabase(options);
+ const {target, owner}=options;
+ await target.collection(META).updateOne(
+  {_id:'snapshot:'+owner},
+  {$set:{state:'snapshot_verified',verifiedAt:new Date(),summary}},
+  {upsert:true},
+ );
+ return summary;
+}
+
 export async function runCopy({source,clientClass,EJSON,owner}){
  if(process.env.SK_MIGRATION_COPY!=='1')return;
  const uri=process.env.SK_MIGRATION_TARGET_URI;
@@ -63,8 +83,7 @@ export async function runCopy({source,clientClass,EJSON,owner}){
   await connection.connect();const target=connection.db(TARGET_DB);await target.command({ping:1});
   const previous=await target.collection(META).findOne({_id:'snapshot:'+owner});
   if(previous?.state==='snapshot_verified'){console.log('SK_MIGRATION_ALREADY_VERIFIED '+owner);return;}
-  const summary=await copyDatabase({source,target,owner,EJSON});
-  await target.collection(META).updateOne({_id:'snapshot:'+owner},{$set:{state:'snapshot_verified',verifiedAt:new Date(),summary}},{upsert:true});
+  const summary=await copySnapshot({source,target,owner,EJSON});
   console.log('SK_MIGRATION_COMPLETE '+JSON.stringify({owner,collections:summary.length,documents:summary.reduce((n,c)=>n+c.verified,0)}));
  }catch(e){console.error('SK_MIGRATION_BLOCKED '+JSON.stringify({owner,name:e.name,code:e.code||null,reason:['Invalid migration destination','Unsupported source collection; manual review required','Collection ownership conflict','Destination contains an unclaimed collection','Missing source ID','Document conflict; no overwrites performed','Collection counts changed; final reconciliation required','Source changed during verification','Counts changed during verification'].includes(e.message)?e.message:'Database operation failed; inspect network access, quota and permissions'}));}
  finally{await connection?.close().catch(()=>{});}

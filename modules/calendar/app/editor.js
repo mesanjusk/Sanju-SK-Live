@@ -65,9 +65,17 @@ function useDecodedImage(key,load){const [state,setState]=useState({key:'',statu
 function useCalendarArtwork(token,type,format,month){const path='customer/artwork?month='+month+'&type='+type+'&format='+format;return useDecodedImage(token+':'+path,()=>getArtwork(path,{token}))}
 function CalendarThumb({token,type,format}){const a=useCalendarArtwork(token,type,format,0);return a.status==='ready'?<img src={a.image.url} alt="Uploaded calendar artwork" draggable={false}/>:a.status==='loading'?<Skeleton/>:<div className="store-art-empty">{a.status==='error'?'Preview unavailable':'Artwork not yet available'}</div>}
 function StoreLoading(){return <><div className="store-welcome"><Skeleton className="sk-line short"/><Skeleton className="sk-line"/></div><div className="store-grid" aria-busy="true">{Array.from({length:4},(_,i)=><div key={i} className="store-product"><div className="store-thumb"><Skeleton/></div><div className="store-product-info"><Skeleton className="sk-line"/><Skeleton className="sk-line short"/><Skeleton className="sk-line"/></div></div>)}</div></>}
-export default function Editor({token}){
+export default function Editor({token,initialFormat}){
  useProtectedPreview();const [catalogue,setCatalogue]=useState(null),[selection,setSelection]=useState(null),[error,setError]=useState('');
- useEffect(()=>{let active=true;request('customer/formats',{token}).then(x=>{if(active)setCatalogue(x)}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[token]);
+ useEffect(()=>{
+  let active=true;
+  request('customer/formats',{token}).then(data=>{
+   if(!active)return;
+   setCatalogue(data);
+   setSelection(data.formats?.find(option=>option.type===initialFormat?.type&&option.format===initialFormat?.format)??null);
+  }).catch(e=>{if(active)setError(e.message)});
+  return()=>{active=false};
+ },[token,initialFormat]);
  if(!catalogue)return <main className="customer-editor store-shell"><div className="store-brand"><span className="store-mark">SK</span><strong>SK DIGITAL</strong></div>{error?<p role="alert">{error}</p>:<StoreLoading/>}</main>;
  if(selection?.id&&!selection.externalUrl)return <ProductEditor key={selection.id} token={token} product={selection} onBack={()=>setSelection(null)}/>;
  if(selection)return <CalendarEditor key={selection.type+selection.format} token={token} type={selection.type} format={selection.format} onBack={()=>setSelection(null)}/>;

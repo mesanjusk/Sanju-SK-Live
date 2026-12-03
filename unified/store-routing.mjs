@@ -1,6 +1,6 @@
 const storePrefix = '/_sk-store';
 const sharedStorePaths = new Set([
-  '/sitemap.xml', '/feeds/google-merchant.xml', '/api/orders/webhook', '/api/webhook',
+  '/sitemap.xml', '/sitemap-products.xml', '/feeds/google-merchant.xml', '/api/orders/webhook', '/api/webhook',
 ]);
 
 export function storeRequestTarget(url) {

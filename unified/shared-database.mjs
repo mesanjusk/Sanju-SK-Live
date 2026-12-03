@@ -1,15 +1,17 @@
-export function configureSharedDatabase(environment, MongoClient) {
-  const uri = environment.SK_SHARED_DATABASE_URI;
-  if (!uri) throw new Error('Set SK_SHARED_DATABASE_URI for the embedded runtime.');
+export function configureSharedDatabase(environment, MongoClient, fresh = false) {
+  const key = fresh ? 'SK_FRESH_DATABASE_URI' : 'SK_SHARED_DATABASE_URI';
+  const expected = fresh ? 'sanjusk_fresh' : 'sanjusk';
+  const uri = environment[key];
+  if (!uri) throw new Error('Set ' + key + ' for the embedded runtime.');
 
   let databaseName;
   try {
     databaseName = new MongoClient(uri).options.dbName;
   } catch {
-    throw new Error('SK_SHARED_DATABASE_URI is not a valid MongoDB connection string.');
+    throw new Error(key + ' is not a valid MongoDB connection string.');
   }
-  if (databaseName !== 'sanjusk') {
-    throw new Error('SK_SHARED_DATABASE_URI must explicitly select the sanjusk database.');
+  if (databaseName !== expected) {
+    throw new Error(key + ' must explicitly select the ' + expected + ' database.');
   }
 
   // The mounted modules keep their existing MongoDB APIs and collection mappings.

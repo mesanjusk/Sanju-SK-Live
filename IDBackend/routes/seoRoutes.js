@@ -16,7 +16,7 @@ async function data(){
  if(snapshot && Date.now()-loadedAt<120000)return snapshot;
  try{
   const [products,categories]=await Promise.all([
-   Listing.find({active:{$ne:false}}).select('_id title slug category images description seoDescription price quantityPricing createdAt updatedAt').lean().maxTimeMS(15000),
+   Listing.find({active:{$ne:false},published:{$ne:false}}).select('_id title slug category images description seoDescription price quantityPricing createdAt updatedAt').lean().maxTimeMS(15000),
    Category.find().select('_id name').lean().maxTimeMS(15000)
   ]);
   snapshot={products:products.map(withSeoSlug),categories};loadedAt=Date.now();return snapshot;
@@ -31,12 +31,15 @@ router.get('/api/seo/index',async(_req,res)=>{
  try{res.set('Cache-Control','public, max-age=60, stale-while-revalidate=300').json(await data());}
  catch(e){console.error('SEO index failed',e);res.set('Retry-After','30').status(503).json({error:'SEO index unavailable'});}
 });
-router.get('/sitemap.xml',async(req,res)=>{
+router.get(['/sitemap.xml','/sitemap-products.xml'],async(req,res)=>{
  try{
   const {products,categories}=await data();
-  const urls=[...staticPages.map(p=>entry(p,null,p==='/'?'weekly':'monthly',p==='/'?'1.0':'0.7')),
-   ...[...new Set([...guideSlugs,...categories.map(c=>slugify(c.name))])].map(slug=>entry('/categories/'+encodeURIComponent(slug)+'/',null,'weekly','0.6')),
-   ...products.map(p=>entry('/products/'+encodeURIComponent(p.slug),p.updatedAt||p.createdAt,'weekly','0.6'))];
+  const urls=products.map(p=>entry('/products/'+encodeURIComponent(p.slug),p.updatedAt||p.createdAt,'weekly','0.6'));
+  if(req.path==='/sitemap.xml')urls.unshift(
+   ...staticPages.map(p=>entry(p,null,p==='/'?'weekly':'monthly',p==='/'?'1.0':'0.7')),
+   ...[...new Set([...guideSlugs,...categories.map(c=>slugify(c.name))])]
+    .map(slug=>entry('/categories/'+encodeURIComponent(slug)+'/',null,'weekly','0.6'))
+  );
   const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.join('\n')+'\n</urlset>\n';
   res.set('Content-Type','application/xml; charset=utf-8');
   res.set('Cache-Control','public, max-age=120, stale-while-revalidate=900');

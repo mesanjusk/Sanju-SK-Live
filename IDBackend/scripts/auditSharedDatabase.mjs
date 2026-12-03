@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import { parseArgs } from 'node:util';
+import { copySnapshot, destinationCollection, planCopy } from '../utils/migration-copy.mjs';
 import { auditMigration } from '../utils/migration-audit.mjs';
 
 const { MongoClient, BSON } = mongoose.mongo;
@@ -19,6 +21,7 @@ async function withDatabase(url, name, action) {
 }
 
 async function main() {
+  const { values } = parseArgs({ options: { 'copy-snapshot': { type: 'boolean' } } });
   const required = ['SK_MIGRATION_TARGET_URI', ...sources.flatMap(([, uri, name]) => [uri, name])];
   const missing = required.filter(key => !process.env[key]);
   if (missing.length) {
@@ -30,6 +33,25 @@ async function main() {
   const startedAt = new Date().toISOString();
   const reports = [];
   await withDatabase(process.env.SK_MIGRATION_TARGET_URI, 'sanjusk', async target => {
+    if (values['copy-snapshot']) {
+      const names = new Set();
+      for (const [owner, uri, name] of sources) {
+        await withDatabase(process.env[uri], process.env[name], async source => {
+          if (source.databaseName === target.databaseName) throw new Error('Source and destination database names must differ');
+          const collections = await planCopy({ source, target, owner });
+          if (!collections.length) throw new Error('No collections in backup for ' + owner);
+          for (const collection of collections) {
+            const destination = destinationCollection(owner, collection.name);
+            if (names.has(destination)) throw new Error('Duplicate destination collection: ' + destination);
+            names.add(destination);
+          }
+        });
+      }
+      for (const [owner, uri, name] of sources) {
+        await withDatabase(process.env[uri], process.env[name], source =>
+          copySnapshot({ source, target, owner, EJSON: BSON.EJSON }));
+      }
+    }
     for (const [owner, uri, name] of sources) {
       try {
         reports.push(await withDatabase(process.env[uri], process.env[name], source =>
@@ -44,6 +66,6 @@ async function main() {
 }
 
 main().catch(() => {
-  console.error('Unable to audit the shared database. Check connectivity and read permissions.');
+  console.error('Shared database operation stopped. Check connectivity, permissions and collection ownership.');
   process.exitCode = 1;
 });

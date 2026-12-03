@@ -1,48 +1,50 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
-import { Preview } from './editor';
-import { emptyDetails } from '../lib/calendar.mjs';
-import { sideLabels, formatLabel } from '../lib/formats.mjs';
+import { formatLabel, parseCentreLink } from '../lib/formats.mjs';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 const nameOf = type => type === 'wall' ? 'Wall calendar' : 'Table calendar';
-const previewFormats = ['table', 'wall'].flatMap(type => ['3', '6'].map(format => ({ type, format })));
+const formatHref = ({ type, format }) => '/calendar?type=' + type + '&format=' + format;
 
-export default function CalendarPreviewEditor({ product, formats = previewFormats }) {
-  const [name, setName] = useState('Your business name');
-  const [address, setAddress] = useState('');
-  const [phone, setPhone] = useState('');
-  const [month, setMonth] = useState(0);
+export default function CalendarCatalogueProduct({ product, formats, isEmbedded, unavailable }) {
   const [quantity, setQuantity] = useState(product.packages[0]?.qty ?? '');
+  const [centreLink, setCentreLink] = useState('');
+  const [linkError, setLinkError] = useState('');
   const price = product.packages.find(item => item.qty === quantity)?.price;
+
+  function openEditor(event) {
+    event.preventDefault();
+    const token = parseCentreLink(centreLink);
+    if (!token) {
+      setLinkError('Enter the private calendar link sent by SK Digital.');
+      return;
+    }
+    const format = new URLSearchParams({ type: product.type, format: product.format });
+    window.location.assign('/calendar/c/' + token + '?' + format);
+  }
 
   return (
     <main className="shell">
-      <div className="apphead"><a href="/">← SK Digital catalogue</a></div>
+      <div className="apphead"><Link href="/">← SK Digital catalogue</Link></div>
       <h1>Personalised calendars</h1>
-      <p className="hint">Preview your layout. Use your existing private centre link to save a design or place an order.</p>
       <nav aria-label="Calendar formats" className="apphead">
-        {formats.map(({ type, format }) => (
-          <a
-            key={type + format}
-            href={'/calendar?type=' + type + '&format=' + format}
-            aria-current={product.type === type && product.format === format ? 'page' : undefined}
+        {formats.map(option => (
+          <Link
+            key={option.type + option.format}
+            href={formatHref(option)}
+            aria-current={product.type === option.type && product.format === option.format ? 'page' : undefined}
           >
-            {nameOf(type)} · {formatLabel(format)}
-          </a>
+            {nameOf(option.type)} · {formatLabel(option.format)}
+          </Link>
         ))}
       </nav>
       <div className="editor-layout">
         <section className="panel controls" aria-label="Calendar details">
-          <label>Business / centre name<input value={name} maxLength={100} onChange={event => setName(event.target.value)} /></label>
-          <label>Address<input value={address} maxLength={180} onChange={event => setAddress(event.target.value)} /></label>
-          <label>Phone<input value={phone} maxLength={60} onChange={event => setPhone(event.target.value)} /></label>
-          <label>Preview side
-            <select value={month} onChange={event => setMonth(Number(event.target.value))}>
-              {sideLabels(product.format).map((label, index) => <option key={label} value={index}>{label}</option>)}
-            </select>
-          </label>
+          <h2>{nameOf(product.type)}</h2>
+          <p>{formatLabel(product.format)}</p>
+          {unavailable && <p role="status">Calendar details are temporarily unavailable.</p>}
           {price !== undefined && (
             <>
               <label>Quantity
@@ -53,15 +55,22 @@ export default function CalendarPreviewEditor({ product, formats = previewFormat
               <p aria-live="polite">Package price {currency.format(price)}</p>
             </>
           )}
+          {isEmbedded && (
+            <form className="controls" onSubmit={openEditor}>
+              <label>Private calendar link
+                <input type="url" autoComplete="off" spellCheck={false} required value={centreLink}
+                  aria-invalid={Boolean(linkError)} onChange={event => { setCentreLink(event.target.value); setLinkError(''); }} />
+              </label>
+              {linkError && <p role="alert">{linkError}</p>}
+              <button type="submit">Open centre editor</button>
+            </form>
+          )}
+          <p>Use the private link sent by SK Digital to open your centre’s artwork and place an order.</p>
         </section>
-        <section className="preview" aria-label="Live calendar preview">
-          <Preview
-            d={{ ...emptyDetails, centerName: name, address, phone }}
-            year={2027}
-            month={month}
-            type={product.type}
-            format={product.format}
-          />
+        <section className="preview" aria-label="Calendar artwork">
+          <div className={'calendar-placeholder ' + product.type + ' store-art-empty'}>
+            Artwork is available in your private centre editor.
+          </div>
         </section>
       </div>
     </main>

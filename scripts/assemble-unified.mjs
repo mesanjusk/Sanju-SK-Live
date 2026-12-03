@@ -1,6 +1,8 @@
 import {cpSync,existsSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs';
 import {join,resolve,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {buildMode} from '../unified/runtime-mode.mjs';
+const mode=buildMode(process.env);
 const root=fileURLToPath(new URL('../',import.meta.url)),out=join(root,'.unified-build');
 const read=p=>readFileSync(p,'utf8'),write=(p,v)=>{mkdirSync(resolve(p,'..'),{recursive:true});writeFileSync(p,v)};
 const json=p=>JSON.parse(read(p));
@@ -27,6 +29,19 @@ const css=join(zone,'globals.css');write(css,read(css)+'\n.sk-invite-local-fonts
 renameSync(join(zone,'admin'),join(zone,'invitation-admin'));
 renameSync(join(zone,'contact'),join(zone,'invitation-contact'));
 mkdirSync(join(zone,'invitations'));renameSync(join(zone,'page.tsx'),join(zone,'invitations/page.tsx'));
+const invitationLanding=join(zone,'invitations/page.tsx');
+write(invitationLanding,read(invitationLanding)
+ .replace('const TITLE =','export const dynamic = "force-dynamic";\n\nconst TITLE =')
+ .replace('  const [catalog, demos] = await Promise.all(', `  if (process.env.NEXT_PUBLIC_SK_FRESH_START === "1" && !process.env.SK_FRESH_DATABASE_URI) {
+    return <main className="mx-auto max-w-3xl space-y-4 px-6 py-10">
+      <a href="/">← SK Digital catalogue</a>
+      <h1 className="text-3xl font-semibold">Digital invitations</h1>
+      <p>Invitation designs will appear here when published.</p>
+    </main>;
+  }
+  const [catalog, demos] = await Promise.all(`)
+ .replace('canonical: "/"','canonical: "https://www.sanjusk.in/invitations"')
+ .replace('url: "/",','url: "https://www.sanjusk.in/invitations",'));
 for(const p of ['robots.ts','sitemap.ts'])rmSync(join(zone,p),{force:true});
 // Rewrite invitation-specific admin paths, not the existing store API.
 modify(join(out,'src'),(s,p)=>s.replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/invitation-admin')
@@ -36,7 +51,9 @@ modify(join(out,'src'),(s,p)=>s.replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/invit
  .replace(/@\/app\/admin(?=\/|["'])/g,'@/app/(invitations)/invitation-admin')
  .replace(/@\/app\/(?!\(invitations\)\/)/g,'@/app/(invitations)/'));
 const unifiedHealth=join(zone,'api/health/route.ts');
-write(unifiedHealth,read(unifiedHealth).replace('"sk-digital-invites"', '"sanjusk-unified"'));
+write(unifiedHealth,read(unifiedHealth)
+ .replace('"sk-digital-invites"', '"sanjusk-unified"')
+ .replace('      ok: true,', '      ok: true,\n      mode: process.env.SK_STORE_RUNTIME || "preview",\n      ...(process.env.NEXT_PUBLIC_SK_FRESH_START === "1" ? { databaseConfigured: Boolean(process.env.SK_FRESH_DATABASE_URI) } : {}),'));
 const calendarZone=join(invApp,'(calendar)');
 cpSync(join(cal,'app'),join(calendarZone,'calendar'),{recursive:true});cpSync(join(cal,'lib'),join(calendarZone,'lib'),{recursive:true});
 cpSync(join(cal,'public'),join(out,'public/calendar-assets'),{recursive:true});
@@ -45,7 +62,7 @@ write(join(calendarZone,'layout.js'),read(oldLayout).replace("'./style.css'","'.
 const calendarSession = join(calendarZone,'lib/shared-admin.mjs');
 modify(calendarZone,(s,p)=>p===calendarSession?s:s.replace(/(["'`])\/api\//g,'$1/calendar/api/').replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/calendar/admin').replace(/(["'`])\/c\//g,'$1/calendar/c/').replace(/(["'`])\/(mkcl\.svg|calendar-art\.svg|sample-centers\.csv)/g,'$1/calendar-assets/$2'));
 write(calendarSession,read(calendarSession).replace("const accountOrigin='https://sanju-sk-live.onrender.com';",
- "const accountOrigin=process.env.SK_STORE_RUNTIME==='embedded' ? 'http://127.0.0.1:'+process.env.SK_EMBEDDED_PORT+'/_sk-store' : 'https://sanju-sk-live.onrender.com';"));
+ "const accountOrigin=['embedded','fresh'].includes(process.env.SK_STORE_RUNTIME) ? 'http://127.0.0.1:'+process.env.SK_EMBEDDED_PORT+'/_sk-store' : 'https://sanju-sk-live.onrender.com';"));
 // Use the existing React storefront, not an iframe. CSS is compiled using its existing Tailwind pipeline; Next compiles the component tree.
 const shopDir=join(out,'src/shop');cpSync(join(shop,'src'),shopDir,{recursive:true});
 modify(shopDir,(s,p)=>s.replace(/^\s*import\s+['"][^'"]*(?:\.css|swiper\/css(?:\/[^'"]*)?)['"];?\s*$/gm,'')
@@ -66,16 +83,28 @@ const styles=files(assetDir).filter(p=>p.endsWith('.css')).sort();
 const entry=read(join(dist,'index.html')),first=[...entry.matchAll(/href="\/assets\/([^"]+\.css)"/g)].map(m=>join(assetDir,m[1]));
 write(join(shopZone,'shop.css'),[...new Set([...first,...styles])].map(read).join('\n'));
 for(const p of files(assetDir))if(!/\.(?:js|css|map)$/.test(p)){const dst=join(out,'public/assets',relative(assetDir,p));mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}
-for(const p of files(join(shop,'public'))){const dst=join(out,'public',relative(join(shop,'public'),p));if(!existsSync(dst)){mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}}
+for(const p of files(join(shop,'public'))){if(relative(join(shop,'public'),p)==='robots.txt')continue;const dst=join(out,'public',relative(join(shop,'public'),p));if(!existsSync(dst)){mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}}
 const source=join(root,'unified');
 for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['catalogue-panel.jsx','src/shop/components/mobile/supplementalCatalogue.jsx'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/preview-editor.jsx'],['calendar-page.jsx','(calendar)/calendar/page.js'],['invitation-design.jsx','(invitations)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
+write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/productSeo.js')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
+write(join(out,'empty-store.mjs'),read(join(source,'empty-store.mjs')));
 write(join(out,'store-routing.mjs'),read(join(source,'store-routing.mjs')));
 write(join(out,'shared-database.mjs'),read(join(source,'shared-database.mjs')));
+write(join(out,'runtime-mode.mjs'),read(join(source,'runtime-mode.mjs')));
+write(join(invApp,'sk-runtime-mode.mjs'),read(join(source,'runtime-mode.mjs')));
+write(join(out,'sk-build.json'),JSON.stringify({mode})+'\n');
 const ip=json(join(inv,'package.json')),sp=json(join(shop,'package.json')),cp=json(join(cal,'package.json'));
 const deps={...sp.dependencies,...cp.dependencies,...ip.dependencies,...Object.fromEntries(['inter','playfair-display','great-vibes','cormorant-garamond','eb-garamond'].map(n=>['@fontsource/'+n,'^5.0.0']))};
-const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts:{build:'prisma generate && next build',start:'node start.mjs'},dependencies:deps,devDependencies:ip.devDependencies};
+const scripts = {
+  build: 'prisma generate && next build',
+  start: 'node start.mjs',
+};
+if (mode !== 'preview') {
+  scripts.prebuild = 'npm ci --prefix ../IDBackend --omit=dev --no-audit --no-fund';
+}
+const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts,dependencies:deps,devDependencies:ip.devDependencies};
 write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 cpSync(join(inv,'package-lock.json'),join(out,'package-lock.json'));
 // Pin the shared framework to the already tested Einvite versions. Calendar and storefront are separately tested in CI.
@@ -86,5 +115,31 @@ write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 const schema=join(out,'prisma/schema.prisma');
 write(schema,read(schema).replace(/@@map\("([^"]+)"\)/g,'@@map("einvite_$1")'));
 const config=join(out,'next.config.ts');
-write(config,read(config).replace('output: "standalone",','poweredByHeader: false,\n  eslint: { ignoreDuringBuilds: true },\n  async headers() { return [{source:"/:path*",headers:[{key:"X-Robots-Tag",value:"noindex, nofollow"},{key:"X-Content-Type-Options",value:"nosniff"},{key:"Referrer-Policy",value:"no-referrer"},{key:"X-Frame-Options",value:"DENY"}]}]; },'));
-console.log('Assembled one Next.js application at .unified-build (preview only)');
+const preview=mode==='preview';
+const options=`poweredByHeader: false,
+  eslint: { ignoreDuringBuilds: true },
+  env: {
+    NEXT_PUBLIC_SK_PREVIEW: "${preview ? '1' : '0'}",
+    NEXT_PUBLIC_SK_STORE_EMBEDDED: "${preview ? '0' : '1'}",
+    NEXT_PUBLIC_SK_FRESH_START: "${mode === 'fresh' ? '1' : '0'}",
+  },
+  async rewrites() {
+    return [{ source: "/c/:token", destination: "/calendar/c/:token" }];
+  },
+  async headers() {
+    const noIndex = { key: "X-Robots-Tag", value: "noindex, nofollow" };
+    return [
+      { source: "/:path*", headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Frame-Options", value: "DENY" },
+        ${preview ? 'noIndex,' : ''}
+      ] },
+      ...privatePaths.map(path => ({
+        source: path.replace(/\\/$/, "") + "/:path*",
+        headers: [noIndex, { key: "Cache-Control", value: "private, no-store" }],
+      })),
+    ];
+  },`;
+write(config,'import { privatePaths } from "./runtime-mode.mjs";\n'+read(config).replace('output: "standalone",',options));
+console.log('Assembled one Next.js application at .unified-build ('+mode+')');
