@@ -10,12 +10,17 @@ import { emptyStore } from './empty-store.mjs';
 const { mode } = JSON.parse(readFileSync(new URL('./sk-build.json', import.meta.url), 'utf8'));
 validateRuntime(mode, process.env);
 const fresh = mode === 'fresh';
-const hasDatabase = mode === 'embedded' || (fresh && Boolean(process.env.SK_FRESH_DATABASE_URI));
+let hasDatabase = mode === 'embedded' || (fresh && Boolean(process.env.SK_FRESH_DATABASE_URI));
 
-if (!hasDatabase) {
+function clearDatabaseEnvironment() {
   for (const key of ['MONGO_URI', 'MONGODB_URI', 'MONGODB_DB', 'DATABASE_URL']) delete process.env[key];
-  if (fresh) delete process.env.SK_SNAPSHOT_URI;
+  if (fresh) {
+    delete process.env.SK_SNAPSHOT_URI;
+    delete process.env.SK_FRESH_DATABASE_URI;
+  }
 }
+
+if (!hasDatabase) clearDatabaseEnvironment();
 
 if (mode === 'preview') {
   // Preview data is explicitly read through SK_SNAPSHOT_URI. Do not connect app write clients.
@@ -37,7 +42,21 @@ async function startEmbedded() {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid HTTP port.');
   process.env.SK_EMBEDDED_PORT = String(port);
   process.env.PUBLIC_ORIGIN ||= 'https://www.sanjusk.in';
-  const store = hasDatabase ? await connectStore() : emptyStore;
+  let store = emptyStore;
+  if (hasDatabase) {
+    try {
+      store = await connectStore();
+    } catch (error) {
+      if (!fresh) throw error;
+      hasDatabase = false;
+      clearDatabaseEnvironment();
+      const reason = error?.code === 18 ? 'authentication rejected'
+        : error?.code === 13 ? 'insufficient database permissions'
+        : error?.name === 'MongoServerSelectionError' ? 'database connection timed out'
+        : 'database setup failed';
+      console.error('Fresh storefront database unavailable: ' + reason);
+    }
+  }
   const { default: next } = await import('next');
   const frontend = next({ dev: false, hostname: '0.0.0.0', port });
   await frontend.prepare();
@@ -80,16 +99,21 @@ async function connectStore() {
     import('../IDBackend/app.js'),
     import('../IDBackend/node_modules/mongoose/index.js'),
   ]);
-  await mongoose.connect(uri, {
-    dbName: databaseName,
-    autoIndex: fresh,
-    autoCreate: fresh,
-    serverSelectionTimeoutMS: 10000,
-    maxPoolSize: 8,
-  });
-  if (fresh) {
-    await Promise.all(Object.values(mongoose.models).map(model => model.init()));
-    await createFirstAdmin(mongoose);
+  try {
+    await mongoose.connect(uri, {
+      dbName: databaseName,
+      autoIndex: fresh,
+      autoCreate: fresh,
+      serverSelectionTimeoutMS: 10000,
+      maxPoolSize: 8,
+    });
+    if (fresh) {
+      await Promise.all(Object.values(mongoose.models).map(model => model.init()));
+      await createFirstAdmin(mongoose);
+    }
+  } catch (error) {
+    await mongoose.disconnect().catch(() => {});
+    throw error;
   }
   const uploadsDirectory = fileURLToPath(new URL('../IDBackend/uploads/', import.meta.url));
   return createStoreApp({ uploadsDirectory });
