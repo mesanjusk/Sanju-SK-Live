@@ -18,7 +18,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   ]);
 
   const guestInvitation = phoneLink || instagramLink ? null : await db.invitation.findFirst({
-    where: { guestEditTokenHash: editTokenHash, userId: null },
+    where: {
+      guestEditTokenHash: editTokenHash,
+      OR: [{ userId: null }, { userId: { isSet: false } }],
+    },
     select: { id: true },
   });
   const invitationId = phoneLink?.invitationId ?? instagramLink?.invitationId ?? guestInvitation?.id;
