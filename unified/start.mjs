@@ -111,6 +111,12 @@ async function connectStore() {
       await Promise.all(Object.values(mongoose.models).map(model => model.init()));
       await createFirstAdmin(mongoose);
       try {
+        const { importPrintCatalogue } = await import('./import-print-catalogue.mjs');
+        await importPrintCatalogue(mongoose.connection, mongoose.mongo.BSON.EJSON);
+      } catch (error) {
+        console.error('Print catalogue import failed:', error.name, error.code ?? '');
+      }
+      try {
         const { publishStarterInvitations } = await import('./starter-invitations.mjs');
         await publishStarterInvitations(mongoose.connection.db);
       } catch {

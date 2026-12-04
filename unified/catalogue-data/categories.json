@@ -1,0 +1,125 @@
+[
+  {
+    "_id": {
+      "$oid": "6831e43cf48e97eb8542810c"
+    },
+    "category_uuid": "1b9923e6-cb14-4c31-91bb-ba1b9b1d7407",
+    "name": "Birthday",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1749537847/categories/mhabwxiyhj8lesidxqer.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "68471f2a0c7c9f9352d5ce94"
+    },
+    "category_uuid": "f255f849-d859-4ccc-83c9-13fbe0f39a4d",
+    "name": "Wedding",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1749538001/categories/uf5fvo4axjdheyld5cas.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6847dcf06956288ace164e8d"
+    },
+    "category_uuid": "6beb9848-019e-487d-873c-3e7f442c2852",
+    "name": "Envelopes",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1749540080/categories/my8dq0u9pkm2xeedp9pw.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a05700feec40592401f742c"
+    },
+    "name": "Visiting Card",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1778741263/categories/kp63ubmbhx2cgkwq0rfe.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0aa940eec40592401f7817"
+    },
+    "name": "Momento",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779083583/categories/byws1z13oexvycqzx6bt.png",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0aafcaeec40592401f782c"
+    },
+    "name": "Trophy",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779085258/categories/wfex3fdtxanez4oangeg.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0abd39eec40592401f7898"
+    },
+    "name": "Acrylic",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779088696/categories/uuql17wjila1squdiuhs.png",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0abe84eec40592401f78a4"
+    },
+    "name": "Cutouts",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779089028/categories/vnq91acnyjridcwypauc.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0acfcfeec40592401f78ee"
+    },
+    "name": "Housie Tickets",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779093455/categories/is9qooppsoozriuf3131.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0c236feec40592401f7ab7"
+    },
+    "name": "Icard",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779180399/categories/ju6hfqvnrvg0mk8tqyby.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0c23efeec40592401f7ac3"
+    },
+    "name": "Menu Card",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779180527/categories/oliqzge8l2tv4eqlhiax.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0c25b0eec40592401f7acc"
+    },
+    "name": "Wrist Band",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779180976/categories/pevyjuhkdyekopjlpzyc.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0c295feec40592401f7acf"
+    },
+    "name": "Reception Card",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779181919/categories/pcvqkf4zpumxcysq9t9n.webp",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0c2a15eec40592401f7ad2"
+    },
+    "name": "Coctail Card",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779182101/categories/o6lbpk06jlfrxjjttgco.jpg",
+    "__v": 0
+  },
+  {
+    "_id": {
+      "$oid": "6a0c2ad3eec40592401f7ad5"
+    },
+    "name": "Name Plates",
+    "imageUrl": "https://res.cloudinary.com/dadcprflr/image/upload/v1779182291/categories/nwmzlqk4niwqamin1vmv.jpg",
+    "__v": 0
+  }
+]

@@ -90,6 +90,8 @@ for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-r
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/preview-editor.jsx'],['calendar-page.jsx','(calendar)/calendar/page.js'],['invitation-design.jsx','(invitations)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
 write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/productSeo.js')));
 write(join(out,'starter-theme-data.mjs'),stripTypeScriptTypes(read(join(inv,'src/lib/seed-data.ts'))));
+cpSync(join(source,'catalogue-data'),join(out,'catalogue-data'),{recursive:true});
+write(join(out,'import-print-catalogue.mjs'),read(join(source,'import-print-catalogue.mjs')));
 write(join(out,'starter-invitations.mjs'),read(join(source,'starter-invitations.mjs')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
 write(join(out,'empty-store.mjs'),read(join(source,'empty-store.mjs')));
