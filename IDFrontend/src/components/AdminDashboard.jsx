@@ -100,7 +100,7 @@ function getPermissions() {
   };
 }
 
-function Overview({ onNavigate, userRole }) {
+function Overview({ onNavigate }) {
   const [stats, setStats] = useState({});
   const [leadStats, setLeadStats] = useState({});
 
@@ -151,6 +151,7 @@ function Overview({ onNavigate, userRole }) {
             { label: 'View Leads',     key: 'leads',         show: permissions.canManageLeads },
             { label: 'WA Inbox',       key: 'inbox',         show: permissions.canManageWhatsApp },
             { label: 'WhatsApp Bot',   key: 'whatsapp-bot',  show: permissions.canManageWhatsApp },
+            { label: 'Users',          key: 'users',         show: permissions.canManageUsers },
             { label: 'Settings',       key: 'confis',        show: permissions.canManageSettings },
           ].filter((a) => a.show).map((a) => (
             <Button key={a.key} variant="outlined" color="primary" size="small"
@@ -169,7 +170,12 @@ export default function AdminDashboard() {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [activeTab, setActiveTab] = useState(() => (['listings','templates','orders','calendar'].includes(new URLSearchParams(window.location.search).get('tab'))?new URLSearchParams(window.location.search).get('tab'):localStorage.getItem('adminTab') || 'overview'));
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return ['listings','templates','users','orders','calendar'].includes(tab)
+      ? tab
+      : localStorage.getItem('adminTab') || 'overview';
+  });
 
   const userName = localStorage.getItem('User_name') || 'Admin';
   const userRole = localStorage.getItem('userRole') || 'admin';
@@ -220,7 +226,7 @@ export default function AdminDashboard() {
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'overview':      return <Overview onNavigate={handleTab} userRole={userRole} />;
+      case 'overview':      return <Overview onNavigate={handleTab} />;
       case 'analytics':     return <PageContainer title="Analytics" breadcrumb={['Admin', 'Analytics']}><AnalyticsPage /></PageContainer>;
       case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager /></PageContainer>;
       case 'leads':         return <PageContainer title="Leads" breadcrumb={['Admin', 'Leads']}><LeadsManager /></PageContainer>;
@@ -334,7 +340,7 @@ export default function AdminDashboard() {
           }}
         >
           <Toolbar>
-            <IconButton edge="start" color="inherit" onClick={() => setMobileOpen((p) => !p)} sx={{ mr: 1 }}>
+            <IconButton edge="start" color="inherit" aria-label="Open navigation" onClick={() => setMobileOpen((p) => !p)} sx={{ mr: 1 }}>
               <MenuIcon />
             </IconButton>
             <Typography variant="h6" fontWeight={600} flexGrow={1}>{title}</Typography>
