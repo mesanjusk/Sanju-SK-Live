@@ -10,7 +10,7 @@ export async function publishStarterInvitations(db) {
   const state = await migrations.findOneAndUpdate(
     { _id: migration },
     { $setOnInsert: { empty: !await themes.findOne({}, { projection: { _id: 1 } }) } },
-    { upsert: true, returnDocument: 'after' },
+    { upsert: true, returnDocument: 'after', includeResultMetadata: false },
   );
   if (state.empty) {
     const starterSlugs = ['royal', 'traditional', 'minimal'];
