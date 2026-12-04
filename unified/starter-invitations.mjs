@@ -1,4 +1,4 @@
-import { THEMES, seedThumbnailFor } from './src/lib/seed-data.ts';
+import { THEMES, seedThumbnailFor } from './starter-theme-data.mjs';
 
 export async function publishStarterInvitations(db) {
   const migrations = db.collection('__sk_catalogue_migrations');
