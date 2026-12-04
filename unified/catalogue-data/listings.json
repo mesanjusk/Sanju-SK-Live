@@ -1,0 +1,4758 @@
+[
+  {
+    "_id": {
+      "$oid": "6a0413f98e9512355e912051"
+    },
+    "title": "Acrylic",
+    "description": "\"Elegant Wedding Cards for your Special Day\"",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038488/sk-listings/hx79frnfh111fmp78y6q.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038490/sk-listings/o5i2ny5mzvylpsglbjza.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038492/sk-listings/vpbnnbmuepufcqeaosqe.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038493/sk-listings/szpiexkod9bio9yia34a.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T06:02:33.041Z"
+    },
+    "__v": 0,
+    "slug": "acrylic-12355e912051",
+    "updatedAt": {
+      "$date": "2026-11-30T11:34:55.029Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0414898e9512355e912074"
+    },
+    "title": "Acrylic",
+    "description": "\"Design your Dream Wedding Card With Us\"",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038410/sk-listings/j3icvezussxscqbjwphn.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038411/sk-listings/qjzdk8z0bqw3rkithmbo.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038412/sk-listings/gzyikdicaxqrxtedtt9b.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T06:04:57.825Z"
+    },
+    "__v": 0,
+    "slug": "acrylic-12355e912074",
+    "updatedAt": {
+      "$date": "2026-11-30T11:33:34.369Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0416ca8e9512355e9120c3"
+    },
+    "title": "Shopping Bag",
+    "description": "Modern Wedding Invites Crafted Beautifully",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038623/sk-listings/b65uaqtqjuenyhx55lig.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038625/sk-listings/cd8bpvtc6oqrti9ct1y7.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T06:14:34.164Z"
+    },
+    "__v": 0,
+    "slug": "shopping-bag-12355e9120c3",
+    "updatedAt": {
+      "$date": "2026-11-30T11:37:06.818Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0418fa8e9512355e9120ef"
+    },
+    "title": "Unique",
+    "description": "\"Make Your Wedding Invite Unforgettable\"",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038656/sk-listings/bxjfvil7zlo9oxeompjs.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038657/sk-listings/e8knli5jeanpnv4khdxy.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038659/sk-listings/flflzoo84lz21wns1vi8.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038660/sk-listings/cr2zpkfrfvyyx8uwlunh.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T06:23:54.416Z"
+    },
+    "__v": 0,
+    "slug": "unique-12355e9120ef",
+    "updatedAt": {
+      "$date": "2026-11-30T11:37:41.285Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a041f2a8e9512355e912188"
+    },
+    "title": "Box Pattern",
+    "description": "Turn Your Wedding Invite into a memory",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796037979/sk-listings/dtfnxsd5uo5gwligcy1m.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796037980/sk-listings/o60cnflc6esvx94zhxup.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796037982/sk-listings/knh58tfvzxxhwv9fzytt.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796037983/sk-listings/cfzlvrfir8x9qwpinzki.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T06:50:18.365Z"
+    },
+    "__v": 0,
+    "slug": "box-pattern-12355e912188",
+    "updatedAt": {
+      "$date": "2026-11-30T11:26:24.243Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a04207a8e9512355e91218b"
+    },
+    "title": "Box Pattern",
+    "description": "Turn Your Wedding Invite into a memory",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038077/sk-listings/qsd78yusmxw6mpdjfkkz.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038078/sk-listings/v8lpkzehm35w6o8wvxmx.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038080/sk-listings/p6rto0pb8dgwrowxvjdp.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038081/sk-listings/pgpg0viiixt2ozhmnrmn.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T06:55:54.721Z"
+    },
+    "__v": 0,
+    "slug": "box-pattern-12355e91218b",
+    "updatedAt": {
+      "$date": "2026-11-30T11:28:02.232Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0422aa8e9512355e9121b4"
+    },
+    "title": "Floral",
+    "description": "\"Simple, Elegant & Customized Invitations\"",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "HOT",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778655912/sk-listings/cylx3f3fu6kihnkawssw.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778655912/sk-listings/jx6hp1fsosryvxaqk1fs.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778655913/sk-listings/mwbjd2xxaxrbepinexnj.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778655913/sk-listings/y7d1myufwyuhdgtwdhnv.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T07:05:14.531Z"
+    },
+    "__v": 0,
+    "slug": "floral-12355e9121b4"
+  },
+  {
+    "_id": {
+      "$oid": "6a04230b8e9512355e9121b7"
+    },
+    "title": "Floral",
+    "description": "Beautiful Invites Made with Love",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778656009/sk-listings/vm7fvqdskt4rzb4exd5j.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778656053/sk-listings/ulzju45mrlkrf5lvxghr.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778656054/sk-listings/gvtqu4qod0emx3bfh729.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778656054/sk-listings/r8bytydv1hhf51kiyvht.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T07:06:51.839Z"
+    },
+    "__v": 0,
+    "slug": "floral-12355e9121b7"
+  },
+  {
+    "_id": {
+      "$oid": "6a0426fa8e9512355e9121cc"
+    },
+    "title": "Acrylic",
+    "description": "\"Stylish Wedding Cards Made Just For You\"",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038704/sk-listings/whjt6qji065cu8ungh6v.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038706/sk-listings/hxta1vx82ubuker6amhj.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038707/sk-listings/isnvoz1rhzcbejylr3lk.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038708/sk-listings/yr8d0pcxlkyptottz8wy.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T07:23:38.505Z"
+    },
+    "__v": 0,
+    "slug": "acrylic-12355e9121cc",
+    "updatedAt": {
+      "$date": "2026-11-30T11:38:29.767Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a042cd98e9512355e91221f"
+    },
+    "title": "Acrylic",
+    "description": "Creative Wedding Invitation Designs Available",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038843/sk-listings/cfzvp1eqsg0ipjaumjhm.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038845/sk-listings/hg4mjonvdsslnv15lems.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038846/sk-listings/qgjz5cjkgky7nr2x2ty1.png",
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038848/sk-listings/iuq9bf6eici9xdwko7c7.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T07:48:41.956Z"
+    },
+    "__v": 0,
+    "slug": "acrylic-12355e91221f",
+    "updatedAt": {
+      "$date": "2026-11-30T11:40:49.501Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0450378e9512355e912315"
+    },
+    "title": "Floral",
+    "description": "\"Modern Room Itinerary Designs Available\"",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a042e188e9512355e912233",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778667620/sk-listings/fc3yflmsnr1gcmqdkbdp.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T10:19:35.441Z"
+    },
+    "__v": 0,
+    "slug": "floral-12355e912315"
+  },
+  {
+    "_id": {
+      "$oid": "6a0452688e9512355e91240b"
+    },
+    "title": "Room  Itinerary",
+    "description": "Customized room itineraries for destination weddings",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a042e188e9512355e912233",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796037189/sk-listings/bvviuvsetqytwk2x7ole.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T10:28:56.923Z"
+    },
+    "__v": 0,
+    "slug": "room-itinerary-12355e91240b",
+    "updatedAt": {
+      "$date": "2026-11-30T11:13:10.473Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a04534a8e9512355e912414"
+    },
+    "title": "Tags",
+    "description": "Premium Wedding Tags Designs Available",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a042da88e9512355e912226",
+    "price": 10,
+    "religions": "",
+    "badge": "HOT",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796037650/sk-listings/il1uh0vtdzilwcocvv1y.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T10:32:42.538Z"
+    },
+    "__v": 0,
+    "slug": "tags-12355e912414",
+    "updatedAt": {
+      "$date": "2026-11-30T11:20:54.430Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0453d88e9512355e912417"
+    },
+    "title": "Floral",
+    "description": "Elegant Room Tags for your wedding guests",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a042da88e9512355e912226",
+    "price": 10,
+    "religions": "",
+    "badge": "HOT DEAL",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778668503/sk-listings/spknkrhnxul2bthjv30y.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T10:35:04.762Z"
+    },
+    "__v": 0,
+    "slug": "floral-12355e912417"
+  },
+  {
+    "_id": {
+      "$oid": "6a045e5d8e9512355e91241a"
+    },
+    "title": "Birthday",
+    "description": "Cute Birthday Invitations for your Special Day",
+    "category": "6831e43cf48e97eb8542810c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778671195/sk-listings/onqgtm5vtjszfzfboiuw.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778673059/sk-listings/rei5xaybflh5ocbscsjx.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778673059/sk-listings/y8kpgrarbqj4f6bvzozn.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778673059/sk-listings/i99oxopzxrag9x3js7pp.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T11:19:57.153Z"
+    },
+    "__v": 0,
+    "slug": "birthday-12355e91241a"
+  },
+  {
+    "_id": {
+      "$oid": "6a045ecf8e9512355e91241d"
+    },
+    "title": "Floral",
+    "description": "Birthday Invites That Make Celebrations Special",
+    "category": "6831e43cf48e97eb8542810c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778671309/sk-listings/ntmrylfxypqb750ve9p6.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778672906/sk-listings/fyik05aff68g4f2f1zdi.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778672907/sk-listings/qhw6aitjnkdagajpac1j.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T11:21:51.298Z"
+    },
+    "__v": 0,
+    "slug": "floral-12355e91241d"
+  },
+  {
+    "_id": {
+      "$oid": "6a045f298e9512355e912420"
+    },
+    "title": "Birthday",
+    "description": "Elegant & Fun Birthday Invitations",
+    "category": "6831e43cf48e97eb8542810c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "HOT",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778671399/sk-listings/xvijljvmhgsppzir8dhs.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778672749/sk-listings/pvpzcasraiicc8obyqkf.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778672750/sk-listings/rkj59oo4sjaw5x4t20na.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778672825/sk-listings/isi38dwq1cv6t4jrqej7.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T11:23:21.663Z"
+    },
+    "__v": 0,
+    "slug": "birthday-12355e912420"
+  },
+  {
+    "_id": {
+      "$oid": "6a045f9b8e9512355e912423"
+    },
+    "title": "Birthday",
+    "description": "Invite Your Loved Onces in Style",
+    "category": "6831e43cf48e97eb8542810c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778671514/sk-listings/of1jbouuq5wagjxbhfes.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778672573/sk-listings/bnoypazz1k5ir1mnxpak.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778672573/sk-listings/voqspzaaj9cdvlr2konk.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T11:25:15.444Z"
+    },
+    "__v": 0,
+    "slug": "birthday-12355e912423"
+  },
+  {
+    "_id": {
+      "$oid": "6a04693b8e9512355e912459"
+    },
+    "title": "Floral",
+    "description": "Unique Birthday Invitations For Every Theme",
+    "category": "6831e43cf48e97eb8542810c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778673976/sk-listings/yzphkfbl2gwvzzwwolv4.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778673977/sk-listings/fr8gmoenh6i0tuixgspp.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778673977/sk-listings/hgcjafsxytqmxk4mkpsx.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778673977/sk-listings/ezjixc16fasaova3cjdh.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-13T12:06:19.901Z"
+    },
+    "__v": 0,
+    "slug": "floral-12355e912459"
+  },
+  {
+    "_id": {
+      "$oid": "6a056134eec40592401f7388"
+    },
+    "title": "Wardrobe Planner",
+    "description": "Creative Wardrobe Designs for Every Room",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a055fd4eec40592401f732a",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778737460/sk-listings/g68qwzfmo7aefbgd22ak.jpg",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778741054/sk-listings/xc0supblcavipm1cvx6n.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T05:44:20.955Z"
+    },
+    "__v": 0,
+    "slug": "wardrobe-planner-0592401f7388"
+  },
+  {
+    "_id": {
+      "$oid": "6a056297eec40592401f738b"
+    },
+    "title": "Invitation",
+    "description": "Designed for style and comfort",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a042e448e9512355e91223c",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778737812/sk-listings/y6stfqvamvxkpi34a3u2.jpg",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778737813/sk-listings/tzpua0ywew9yshdznf3i.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778737813/sk-listings/ck9eccuj79vs4mdbn5c9.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T05:50:15.923Z"
+    },
+    "__v": 0,
+    "slug": "invitation-0592401f738b"
+  },
+  {
+    "_id": {
+      "$oid": "6a056822eec40592401f7398"
+    },
+    "title": "Envelope",
+    "description": "Customized Envelope Designs Made Beautifully",
+    "category": "6847dcf06956288ace164e8d",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778739232/sk-listings/pbdyd03y7pk5ksm0agfx.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T06:13:54.091Z"
+    },
+    "__v": 0,
+    "slug": "envelope-0592401f7398"
+  },
+  {
+    "_id": {
+      "$oid": "6a05687deec40592401f739b"
+    },
+    "title": "Envelope",
+    "description": "Simple, Classy & Elegant Envelopes",
+    "category": "6847dcf06956288ace164e8d",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778739325/sk-listings/i4chnnyjikcovvbnmftg.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T06:15:25.836Z"
+    },
+    "__v": 0,
+    "slug": "envelope-0592401f739b"
+  },
+  {
+    "_id": {
+      "$oid": "6a056a05eec40592401f73ab"
+    },
+    "title": "Badges",
+    "description": "Beautiful Badges Designs Available",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0568fdeec40592401f73a1",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796039420/sk-listings/bn4nbh391e8zmcckgtop.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T06:21:57.963Z"
+    },
+    "__v": 0,
+    "slug": "badges-0592401f73ab",
+    "updatedAt": {
+      "$date": "2026-11-30T11:50:21.295Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a056dcdeec40592401f73d6"
+    },
+    "title": "Thank U Card",
+    "description": "Elegant Thankuu Cards",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0439e28e9512355e912292",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796039396/sk-listings/x5eae1bqhsr4qgcljzb7.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T06:38:05.784Z"
+    },
+    "__v": 0,
+    "slug": "thank-u-card-0592401f73d6",
+    "updatedAt": {
+      "$date": "2026-11-30T11:49:57.517Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a056e7ceec40592401f740b"
+    },
+    "title": "Welcome Board",
+    "description": "UNIQUE WELCOME BOARDS",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a042f2c8e9512355e912241",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796034904/sk-listings/mnfp3htfwljm3wvjhiqf.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T06:41:00.302Z"
+    },
+    "__v": 0,
+    "slug": "welcome-board-0592401f740b",
+    "updatedAt": {
+      "$date": "2026-11-30T10:35:04.712Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a056eeeeec40592401f7420"
+    },
+    "title": "Playing cards",
+    "description": "Creative Playing Cards",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a04398e8e9512355e91228d",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796039375/sk-listings/omnxjbceiwvwvfijnvoa.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T06:42:54.248Z"
+    },
+    "__v": 0,
+    "slug": "playing-cards-0592401f7420",
+    "updatedAt": {
+      "$date": "2026-11-30T11:49:36.721Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0575a3eec40592401f743a"
+    },
+    "title": "Tag",
+    "description": "Creative room tag designs for every wedding",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a042da88e9512355e912226",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796039365/sk-listings/d3c2z5webdng9fdprwd7.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T07:11:31.800Z"
+    },
+    "__v": 0,
+    "slug": "tag-0592401f743a",
+    "updatedAt": {
+      "$date": "2026-11-30T11:49:25.613Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a058e1ceec40592401f743d"
+    },
+    "title": "Visiting Card",
+    "description": "Professional Visiting Card Designs for Every Business",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "HOT",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796039335/sk-listings/a3393eknvecenr6vmtv1.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T08:55:56.874Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f743d",
+    "updatedAt": {
+      "$date": "2026-11-30T11:48:56.876Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a058f07eec40592401f7444"
+    },
+    "title": "Visiting Card",
+    "description": "Stylish Modern Business Cards Available",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778749190/sk-listings/c0nlcfh5ul0vfak0w7z9.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T08:59:51.275Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f7444"
+  },
+  {
+    "_id": {
+      "$oid": "6a05918feec40592401f7447"
+    },
+    "title": "Visiting Card",
+    "description": "Simple, Classy & Professional Business Cards",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "HOT",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778749837/sk-listings/e2yfupc9lyiz7ecoh5ey.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778749837/sk-listings/kqh5dbakmxzrbn2ybuud.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 500,
+        "price": 26
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T09:10:39.284Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f7447"
+  },
+  {
+    "_id": {
+      "$oid": "6a059220eec40592401f744a"
+    },
+    "title": "Visiting Card",
+    "description": "Creative Visiting Card Design Available",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778825350/sk-listings/lit3pogaodpuyzh78obp.jpg",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778825451/sk-listings/ae34l2evguhtibtzj3hz.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-14T09:13:04.771Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f744a"
+  },
+  {
+    "_id": {
+      "$oid": "6a06b84feec40592401f7468"
+    },
+    "title": "Visiting Card",
+    "description": "Luxury Visiting Cards with premium finish",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778825293/sk-listings/u1goi7yb3cbttcvttwem.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778825293/sk-listings/dkok9nbjcmaghhzg2w3y.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-15T06:08:15.037Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f7468"
+  },
+  {
+    "_id": {
+      "$oid": "6a06dffbeec40592401f7544"
+    },
+    "title": "Visiting Card",
+    "description": "Modern Designs for a strong brand identify",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796039280/sk-listings/xtb4sxjl7tepabpmqctd.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-15T08:57:31.116Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f7544",
+    "updatedAt": {
+      "$date": "2026-11-30T11:48:01.667Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a06f792eec40592401f75b0"
+    },
+    "title": "Visiting Card",
+    "description": "Smart Designs for Smart Business",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778841485/sk-listings/tojb7lqsnsa7y0rh6rkd.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778841485/sk-listings/msdqgyfi4wjstcxpp7m7.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778841486/sk-listings/nc0uivplh4gbk7excjth.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778841487/sk-listings/efe42heuysca8vvlgrnw.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-15T10:38:10.388Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f75b0"
+  },
+  {
+    "_id": {
+      "$oid": "6a07019beec40592401f75b3"
+    },
+    "title": "Visiting Card",
+    "description": "Customized Visiting Cards  Designs for ur brand",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778844055/sk-listings/skuxsaxgiilnzp1wlmze.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778844056/sk-listings/h0rmdclkhftfvwgwx6u4.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778844056/sk-listings/h0unjquvxbkhmlhf9sot.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-15T11:20:59.684Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f75b3"
+  },
+  {
+    "_id": {
+      "$oid": "6a0705e1eec40592401f75b6"
+    },
+    "title": "Visiting Card",
+    "description": "Creative Visiting card designs available",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778845152/sk-listings/hh5mhwdhfqqgr5ocbaj0.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778845152/sk-listings/duir6tncsnm63b6yppyl.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-15T11:39:13.573Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f75b6"
+  },
+  {
+    "_id": {
+      "$oid": "6a08155deec40592401f7675"
+    },
+    "title": "Visiting Card",
+    "description": "",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778914981/sk-listings/dus1nxk80zwctxio79zi.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-16T06:57:33.756Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f7675"
+  },
+  {
+    "_id": {
+      "$oid": "6a082525eec40592401f767c"
+    },
+    "title": "Visiting Card",
+    "description": "",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796039262/sk-listings/nbhypghfuojjym4onftc.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-16T08:04:53.070Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f767c",
+    "updatedAt": {
+      "$date": "2026-11-30T11:47:44.008Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a08279aeec40592401f767f"
+    },
+    "title": "Visiting Card",
+    "description": "",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778919318/sk-listings/yprf2hqxm1ct9e0e8hqe.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778919319/sk-listings/au2fadjpbmpvxhwy7tiz.png",
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1778919319/sk-listings/ppl6ot9f7azomtnmmbt4.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-16T08:15:22.646Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f767f"
+  },
+  {
+    "_id": {
+      "$oid": "6a083853eec40592401f7688"
+    },
+    "title": "Visiting Card",
+    "description": "",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796039247/sk-listings/yq8psmtati1isiyezgr5.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-16T09:26:43.388Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f7688",
+    "updatedAt": {
+      "$date": "2026-11-30T11:47:28.004Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0839b4eec40592401f76a2"
+    },
+    "title": "Visiting Card",
+    "description": "",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796039191/sk-listings/vb68zjflbhkiyrhrig41.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-16T09:32:36.802Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f76a2",
+    "updatedAt": {
+      "$date": "2026-11-30T11:46:34.612Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a08467ceec40592401f76a7"
+    },
+    "title": "Visiting Card",
+    "description": "",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796039073/sk-listings/skznqjozsf9ugcsq2bxc.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-16T10:27:08.089Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f76a7",
+    "updatedAt": {
+      "$date": "2026-11-30T11:44:34.513Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a084804eec40592401f76b8"
+    },
+    "title": "Visiting Card",
+    "description": "",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038996/sk-listings/mhuwwn3mz9klgdcryhpr.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-16T10:33:40.288Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f76b8",
+    "updatedAt": {
+      "$date": "2026-11-30T11:43:17.708Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a084e22eec40592401f76c5"
+    },
+    "title": "Visiting Card",
+    "description": "",
+    "category": "6a05700feec40592401f742c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796038982/sk-listings/w7ex9abu7u9hgstorft5.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-16T10:59:46.328Z"
+    },
+    "__v": 0,
+    "slug": "visiting-card-0592401f76c5",
+    "updatedAt": {
+      "$date": "2026-11-30T11:43:03.011Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0aaa96eec40592401f781f"
+    },
+    "title": "Momento",
+    "description": "",
+    "category": "6a0aa940eec40592401f7817",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779083924/sk-listings/ifl8xjc3pbxfhdocbqb0.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T05:58:46.414Z"
+    },
+    "__v": 0,
+    "slug": "momento-0592401f781f"
+  },
+  {
+    "_id": {
+      "$oid": "6a0aac22eec40592401f7822"
+    },
+    "title": "Momento",
+    "description": "",
+    "category": "6a0aa940eec40592401f7817",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "HOT",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779084321/sk-listings/cnaqfu1r3zc43ofecdmp.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T06:05:22.847Z"
+    },
+    "__v": 0,
+    "slug": "momento-0592401f7822"
+  },
+  {
+    "_id": {
+      "$oid": "6a0aad06eec40592401f7825"
+    },
+    "title": "Momento",
+    "description": "",
+    "category": "6a0aa940eec40592401f7817",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "HOT DEAL",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779084548/sk-listings/l8nmwyxrmaeelxmmv61e.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T06:09:10.330Z"
+    },
+    "__v": 0,
+    "slug": "momento-0592401f7825"
+  },
+  {
+    "_id": {
+      "$oid": "6a0aae1deec40592401f7828"
+    },
+    "title": "Momento",
+    "description": "",
+    "category": "6a0aa940eec40592401f7817",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779084828/sk-listings/yu634jmykm3qfarjxfvb.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T06:13:49.780Z"
+    },
+    "__v": 0,
+    "slug": "momento-0592401f7828"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ab013eec40592401f7834"
+    },
+    "title": "Trophy",
+    "description": "",
+    "category": "6a0aafcaeec40592401f782c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779085330/sk-listings/olxmd6il14sjjijboaqo.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T06:22:11.540Z"
+    },
+    "__v": 0,
+    "slug": "trophy-0592401f7834"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ab08aeec40592401f7837"
+    },
+    "title": "Trophy",
+    "description": "",
+    "category": "6a0aafcaeec40592401f782c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779085449/sk-listings/t1wl1kllkcls6uvfwaww.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T06:24:10.143Z"
+    },
+    "__v": 0,
+    "slug": "trophy-0592401f7837"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ab7a3eec40592401f788e"
+    },
+    "title": "Trophy",
+    "description": "",
+    "category": "6a0aafcaeec40592401f782c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779087266/sk-listings/j5yzf7cmxsxsy9jog0yg.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T06:54:27.355Z"
+    },
+    "__v": 0,
+    "slug": "trophy-0592401f788e"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ab8f9eec40592401f7891"
+    },
+    "title": "Trophy",
+    "description": "",
+    "category": "6a0aafcaeec40592401f782c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779087608/sk-listings/blz0jtrvb5niram8jt2r.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T07:00:09.537Z"
+    },
+    "__v": 0,
+    "slug": "trophy-0592401f7891"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ab92beec40592401f7894"
+    },
+    "title": "Trophy",
+    "description": "",
+    "category": "6a0aafcaeec40592401f782c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779087658/sk-listings/ekialbmrsalxiqfnno61.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T07:00:59.299Z"
+    },
+    "__v": 0,
+    "slug": "trophy-0592401f7894"
+  },
+  {
+    "_id": {
+      "$oid": "6a0abd7beec40592401f78a0"
+    },
+    "title": "Acrylic",
+    "description": "",
+    "category": "6a0abd39eec40592401f7898",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796036096/sk-listings/rf0vdpohwvw7kztt1fet.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T07:19:23.143Z"
+    },
+    "__v": 0,
+    "slug": "acrylic-0592401f78a0",
+    "updatedAt": {
+      "$date": "2026-11-30T10:54:57.788Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0abeffeec40592401f78ac"
+    },
+    "title": "Cutout",
+    "description": "",
+    "category": "6a0abe84eec40592401f78a4",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796035743/sk-listings/gdl25e2gsktsptpsbsdf.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T07:25:51.701Z"
+    },
+    "__v": 0,
+    "slug": "cutout-0592401f78ac",
+    "updatedAt": {
+      "$date": "2026-11-30T10:49:05.188Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0ac001eec40592401f78af"
+    },
+    "title": "Cutouts",
+    "description": "",
+    "category": "6a0abe84eec40592401f78a4",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796035711/sk-listings/qciufxlzylm4nkgzcshu.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T07:30:09.556Z"
+    },
+    "__v": 0,
+    "slug": "cutouts-0592401f78af",
+    "updatedAt": {
+      "$date": "2026-11-30T10:48:33.683Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0ac60ceec40592401f78b2"
+    },
+    "title": "Momento",
+    "description": "",
+    "category": "6a0aa940eec40592401f7817",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796036949/sk-listings/xggr8dxseuzd2jml47d4.webp"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T07:55:56.994Z"
+    },
+    "__v": 0,
+    "slug": "momento-0592401f78b2",
+    "updatedAt": {
+      "$date": "2026-11-30T11:09:09.636Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0acbebeec40592401f78ce"
+    },
+    "title": "Cones",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0acb4beec40592401f78c4",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796035642/sk-listings/afmdiwc9urwass1nuvjq.webp"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T08:20:59.063Z"
+    },
+    "__v": 0,
+    "slug": "cones-0592401f78ce",
+    "updatedAt": {
+      "$date": "2026-11-30T10:47:22.943Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0accffeec40592401f78d1"
+    },
+    "title": "Cones",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0acb4beec40592401f78c4",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796035761/sk-listings/zat7k3jiyxv0f9ycd9h6.webp"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T08:25:35.679Z"
+    },
+    "__v": 0,
+    "slug": "cones-0592401f78d1",
+    "updatedAt": {
+      "$date": "2026-11-30T10:49:21.574Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0acd3ceec40592401f78d4"
+    },
+    "title": "cones",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0acb4beec40592401f78c4",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779092794/sk-listings/hrvkmbsjsgbai83qn5w0.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T08:26:36.171Z"
+    },
+    "__v": 0,
+    "slug": "cones-0592401f78d4"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ace61eec40592401f78e4"
+    },
+    "title": "Scratch Card",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0ace39eec40592401f78da",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796036312/sk-listings/sukm9x9ggomrgdsp3okp.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T08:31:29.151Z"
+    },
+    "__v": 0,
+    "slug": "scratch-card-0592401f78e4",
+    "updatedAt": {
+      "$date": "2026-11-30T10:58:33.572Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0ace8aeec40592401f78e7"
+    },
+    "title": "Scratch Card",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0ace39eec40592401f78da",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796036299/sk-listings/ze4gn20d3sogurapps8y.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T08:32:10.137Z"
+    },
+    "__v": 0,
+    "slug": "scratch-card-0592401f78e7",
+    "updatedAt": {
+      "$date": "2026-11-30T10:58:20.322Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0ad02feec40592401f78f6"
+    },
+    "title": "Housie Tickets",
+    "description": "",
+    "category": "6a0acfcfeec40592401f78ee",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796035846/sk-listings/calsmswubtglp1xyucx2.webp"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T08:39:11.758Z"
+    },
+    "__v": 0,
+    "slug": "housie-tickets-0592401f78f6",
+    "updatedAt": {
+      "$date": "2026-11-30T10:50:46.987Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0ad14eeec40592401f78f9"
+    },
+    "title": "Housie Tickets",
+    "description": "",
+    "category": "6a0acfcfeec40592401f78ee",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796035825/sk-listings/zvoiawmjxuzdkj1iljci.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T08:43:58.954Z"
+    },
+    "__v": 0,
+    "slug": "housie-tickets-0592401f78f9",
+    "updatedAt": {
+      "$date": "2026-11-30T10:50:25.950Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0ad4f3eec40592401f78fc"
+    },
+    "title": "Housie",
+    "description": "",
+    "category": "6a0acfcfeec40592401f78ee",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796035872/sk-listings/lfnywqrioq0pjgtxi8dm.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T08:59:31.396Z"
+    },
+    "__v": 0,
+    "slug": "housie-0592401f78fc",
+    "updatedAt": {
+      "$date": "2026-11-30T10:51:13.276Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0ad7f5eec40592401f790c"
+    },
+    "title": "Acrylic",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0ad5f4eec40592401f7902",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796036179/sk-listings/c3e70lhhhqj2fzoborh7.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T09:12:21.344Z"
+    },
+    "__v": 0,
+    "slug": "acrylic-0592401f790c",
+    "updatedAt": {
+      "$date": "2026-11-30T10:56:20.461Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0ad81aeec40592401f790f"
+    },
+    "title": "Acrylic",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0ad5f4eec40592401f7902",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796036168/sk-listings/froqznhril5xvdeipfau.webp"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T09:12:58.223Z"
+    },
+    "__v": 0,
+    "slug": "acrylic-0592401f790f",
+    "updatedAt": {
+      "$date": "2026-11-30T10:56:08.917Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0aecd8eec40592401f7961"
+    },
+    "title": "Trophy",
+    "description": "",
+    "category": "6a0aafcaeec40592401f782c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796035909/sk-listings/q171ntmltf3p0oy3wxxy.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T10:41:28.474Z"
+    },
+    "__v": 0,
+    "slug": "trophy-0592401f7961",
+    "updatedAt": {
+      "$date": "2026-11-30T10:51:50.386Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0aee22eec40592401f7964"
+    },
+    "title": "Trophy",
+    "description": "",
+    "category": "6a0aafcaeec40592401f782c",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796035937/sk-listings/vvep8lo1ijfg00j55xer.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-18T10:46:58.265Z"
+    },
+    "__v": 0,
+    "slug": "trophy-0592401f7964",
+    "updatedAt": {
+      "$date": "2026-11-30T10:52:18.432Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0c1e9aeec40592401f7ab1"
+    },
+    "title": "Floral",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0c1e38eec40592401f7aa7",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779179428/sk-listings/vfwnvf1gtp2fmpjnvhag.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-19T08:26:02.788Z"
+    },
+    "__v": 0,
+    "slug": "floral-0592401f7ab1"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ea930eec40592401f7bcd"
+    },
+    "title": "Name plates",
+    "description": "",
+    "category": "6a0c2ad3eec40592401f7ad5",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796036698/sk-listings/saoann1mlqtwllss28ma.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T06:41:52.265Z"
+    },
+    "__v": 0,
+    "slug": "name-plates-0592401f7bcd",
+    "updatedAt": {
+      "$date": "2026-11-30T11:04:58.903Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0ea968eec40592401f7bd0"
+    },
+    "title": "Name plate",
+    "description": "",
+    "category": "6a0c2ad3eec40592401f7ad5",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796036673/sk-listings/gixbtr3eufl6w1emw5l9.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T06:42:48.293Z"
+    },
+    "__v": 0,
+    "slug": "name-plate-0592401f7bd0",
+    "updatedAt": {
+      "$date": "2026-11-30T11:04:34.215Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0eaa06eec40592401f7bd3"
+    },
+    "title": "Name Plate",
+    "description": "",
+    "category": "6a0c2ad3eec40592401f7ad5",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "HOT",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796036661/sk-listings/vxatijdxocuvpbz7kbpe.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T06:45:26.387Z"
+    },
+    "__v": 0,
+    "slug": "name-plate-0592401f7bd3",
+    "updatedAt": {
+      "$date": "2026-11-30T11:04:22.269Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0eac3ceec40592401f7bd6"
+    },
+    "title": "Cutout",
+    "description": "",
+    "category": "6a0abe84eec40592401f78a4",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dmvvfvlrc/image/upload/v1796036711/sk-listings/hpcvvdims5zadwz1zjap.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T06:54:52.795Z"
+    },
+    "__v": 0,
+    "slug": "cutout-0592401f7bd6",
+    "updatedAt": {
+      "$date": "2026-11-30T11:05:12.819Z"
+    }
+  },
+  {
+    "_id": {
+      "$oid": "6a0eb586eec40592401f7c6e"
+    },
+    "title": "Icard",
+    "description": "",
+    "category": "6a0c236feec40592401f7ab7",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779348870/sk-listings/l1jmonw2rffnnf1nulkr.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T07:34:30.666Z"
+    },
+    "__v": 0,
+    "slug": "icard-0592401f7c6e"
+  },
+  {
+    "_id": {
+      "$oid": "6a0eb5bfeec40592401f7c71"
+    },
+    "title": "Icard",
+    "description": "",
+    "category": "6a0c236feec40592401f7ab7",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779348926/sk-listings/fz7vdsoqfbxtazrpdeaj.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 14
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T07:35:27.401Z"
+    },
+    "__v": 0,
+    "slug": "icard-0592401f7c71"
+  },
+  {
+    "_id": {
+      "$oid": "6a0eb7bfeec40592401f7c94"
+    },
+    "title": "Wrist Band",
+    "description": "",
+    "category": "6a0c25b0eec40592401f7acc",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779349439/sk-listings/yvbroelt2z4b3ymsydgf.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T07:43:59.895Z"
+    },
+    "__v": 0,
+    "slug": "wrist-band-0592401f7c94"
+  },
+  {
+    "_id": {
+      "$oid": "6a0eb84aeec40592401f7c97"
+    },
+    "title": "Wrist Band",
+    "description": "",
+    "category": "6a0c25b0eec40592401f7acc",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779349577/sk-listings/hg8bgxzxff9qoxb7kprp.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T07:46:18.049Z"
+    },
+    "__v": 0,
+    "slug": "wrist-band-0592401f7c97"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ebcb0eec40592401f7ca1"
+    },
+    "title": "Invitation",
+    "description": "",
+    "category": "6a0c295feec40592401f7acf",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779350704/sk-listings/twlumd7mopb7nvtusfyn.webp"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T08:05:04.829Z"
+    },
+    "__v": 0,
+    "slug": "invitation-0592401f7ca1"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ec04deec40592401f7cae"
+    },
+    "title": "Invitation",
+    "description": "",
+    "category": "6a0c295feec40592401f7acf",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779351629/sk-listings/xot768slxx7ach7a4fj6.webp"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T08:20:29.704Z"
+    },
+    "__v": 0,
+    "slug": "invitation-0592401f7cae"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ec3e1eec40592401f7cb1"
+    },
+    "title": "Invitation",
+    "description": "",
+    "category": "6a0c2a15eec40592401f7ad2",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779352544/sk-listings/jydrim6xrnpmo5nvctzr.webp"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T08:35:45.394Z"
+    },
+    "__v": 0,
+    "slug": "invitation-0592401f7cb1"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ec668eec40592401f7cb4"
+    },
+    "title": "Invitation",
+    "description": "",
+    "category": "6a0c2a15eec40592401f7ad2",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779353191/sk-listings/rwdwwyfaoihnodvtpmfi.webp"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 10
+      },
+      {
+        "minQty": 2000,
+        "price": 15
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-21T08:46:32.351Z"
+    },
+    "__v": 0,
+    "slug": "invitation-0592401f7cb4"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ff7fceec40592401f7d67"
+    },
+    "title": "Invitation",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0c1e38eec40592401f7aa7",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779431419/sk-listings/e4obexxnxfgxtd7cgwt5.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-22T06:30:20.187Z"
+    },
+    "__v": 0,
+    "slug": "invitation-0592401f7d67"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ff87aeec40592401f7d89"
+    },
+    "title": "Invitation",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0c1e38eec40592401f7aa7",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779431544/sk-listings/qsp0nyv2pdxzdibwfnog.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-22T06:32:26.047Z"
+    },
+    "__v": 0,
+    "slug": "invitation-0592401f7d89"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ff8f2eec40592401f7d8c"
+    },
+    "title": "Invitation",
+    "description": "",
+    "category": "68471f2a0c7c9f9352d5ce94",
+    "subcategory": "6a0c1e38eec40592401f7aa7",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779431665/sk-listings/v0gtphlge4jczl8ve0y1.png"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-22T06:34:26.266Z"
+    },
+    "__v": 0,
+    "slug": "invitation-0592401f7d8c"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ffba8eec40592401f7d8f"
+    },
+    "title": "Menu Card",
+    "description": "",
+    "category": "6a0c23efeec40592401f7ac3",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "POPULAR",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779432360/sk-listings/jujat2wkhnlwszj39mll.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-22T06:46:00.992Z"
+    },
+    "__v": 0,
+    "slug": "menu-card-0592401f7d8f"
+  },
+  {
+    "_id": {
+      "$oid": "6a0ffbc6eec40592401f7d92"
+    },
+    "title": "menu card",
+    "description": "",
+    "category": "6a0c23efeec40592401f7ac3",
+    "subcategory": "",
+    "price": 10,
+    "religions": "",
+    "badge": "NEW",
+    "images": [
+      "https://res.cloudinary.com/dadcprflr/image/upload/v1779432390/sk-listings/yavfz30mcki2usmsirjm.jpg"
+    ],
+    "youtubeUrl": "",
+    "instagramUrl": "",
+    "quantityPricing": [
+      {
+        "minQty": 100,
+        "maxQty": 199,
+        "price": 30
+      },
+      {
+        "minQty": 200,
+        "maxQty": 499,
+        "price": 25
+      },
+      {
+        "minQty": 500,
+        "maxQty": 999,
+        "price": 20
+      },
+      {
+        "minQty": 1000,
+        "maxQty": 1999,
+        "price": 15
+      },
+      {
+        "minQty": 2000,
+        "price": 10
+      }
+    ],
+    "seoTitle": "",
+    "seoDescription": "",
+    "seoKeywords": "",
+    "favorite": "0",
+    "createdAt": {
+      "$date": "2026-05-22T06:46:30.727Z"
+    },
+    "__v": 0,
+    "slug": "menu-card-0592401f7d92"
+  }
+]
