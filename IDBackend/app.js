@@ -57,9 +57,6 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use((req,res,next)=>{
     if(req.method==='OPTIONS')return next();
     const pathname=req.path.toLowerCase();
-    if(pathname==='/api/users/login')return next();
-    if(pathname.startsWith('/api/users'))
-      return requireRole(req,res,next,'canManageUsers');
     if(pathname.startsWith('/api/google-drive')||pathname.startsWith('/api/inbox')||
        pathname.startsWith('/api/auto-reply'))
       return requireRole(req,res,next,'canManageWhatsApp');

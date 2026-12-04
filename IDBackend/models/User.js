@@ -1,5 +1,6 @@
 import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import mongoose from 'mongoose';
+import { ROLE_DEFAULTS } from '../utils/userAccounts.js';
 
 const permissionsSchema = new mongoose.Schema({
   canViewDashboard:    { type: Boolean, default: true },
@@ -13,16 +14,10 @@ const permissionsSchema = new mongoose.Schema({
   canManageWhatsApp:   { type: Boolean, default: false },
 }, { _id: false });
 
-const ROLE_DEFAULTS = {
-  admin:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: true, canManageSettings: true, canManageWhatsApp: true },
-  manager: { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: true },
-  sales:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageCategories: false, canManageBanners: false, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
-  viewer:  { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
-};
-
 const UsersSchema = new mongoose.Schema({
   User_uuid:     { type: String },
   User_name:     { type: String, required: true },
+  usernameKey:   { type: String, unique: true, sparse: true, select: false },
   Password:      { type: String, required: true },
   Mobile_number: { type: Number, required: true, unique: true },
   role:          { type: String, enum: ['admin', 'manager', 'sales', 'viewer'], default: 'admin' },
