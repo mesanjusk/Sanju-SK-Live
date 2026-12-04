@@ -586,3 +586,37 @@
 .sk-pin-design-options .sk-pin-buy-primary { justify-self: start; margin-left: 0; }
 .sk-pin-design-description { white-space: pre-wrap; }
 .sk-pin-commerce-actions a.sk-pin-buy-primary { display: inline-grid; place-items: center; text-decoration: none; }
+
+/* Shared calendar-style personalise and order screen. */
+.sk-public-site .sk-commerce-checkout-compact.sk-personalise-checkout,
+.sk-personalise-checkout{max-width:100%;min-height:100dvh;background:#fff;padding:12px 14px calc(130px + env(safe-area-inset-bottom,0px));}
+.sk-personalise-checkout .sk-checkout-header{max-width:760px;margin:0 auto 18px;align-items:center;border:0;}
+.sk-personalise-checkout .sk-checkout-header h1{margin:2px 0;font-size:clamp(19px,4vw,25px);line-height:1.2;font-weight:800;}
+.sk-personalise-checkout .sk-checkout-header small{color:#686868;letter-spacing:.06em;font-weight:700;}
+.sk-personalise-stage,.sk-personalise-customer{width:100%;max-width:760px;margin:0 auto;}
+.sk-personalise-stage .sk-design-editor{border:0;background:transparent;margin:0;padding:0;gap:14px;color:#222;}
+.sk-personalise-stage .sk-design-editor>div:first-child{width:100%;margin:auto;}
+.sk-personalise-artwork{display:block;width:100%;max-height:70vh;object-fit:contain;border-radius:22px;background:#fafafa;}
+.sk-personalise-nav{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:14px;align-items:center;margin:12px 0;}
+.sk-personalise-nav button,.sk-personalise-stage .sk-personalise-nav select{border:0;background:#f3f3f3;border-radius:999px;color:#222;font:inherit;min-height:48px;text-align:center;}
+.sk-personalise-nav button{font-size:30px;font-weight:700;line-height:1;}
+.sk-personalise-stage .sk-personalise-nav select{max-width:220px;width:100%;justify-self:center;padding:8px 12px;}
+.sk-personalise-dots{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:4px auto 14px;}
+.sk-personalise-dots button{border:0;padding:0;background:#d9d9d9;border-radius:50%;width:11px;height:11px;}
+.sk-personalise-dots button[aria-pressed=true]{background:#222;}
+.sk-personalise-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.sk-personalise-groups button,.sk-personalise-matter{border:1px solid #e4e4e4;border-radius:999px;background:#f5f5f5;color:#222;min-height:52px;padding:10px;font:inherit;font-weight:700;}
+.sk-personalise-groups button[aria-expanded=true]{background:#e9e0f3;border-color:#cbbdda;}
+.sk-personalise-groups button:last-child:nth-child(odd),.sk-personalise-matter{grid-column:1/-1;width:100%;}
+.sk-personalise-skeleton{min-height:300px;aspect-ratio:4/3;border-radius:22px;background:linear-gradient(100deg,#eee 25%,#fafafa 50%,#eee 75%);background-size:200% 100%;animation:sk-personalise-loading 1.5s linear infinite;}
+@keyframes sk-personalise-loading{to{background-position:-200% 0;}}
+@media(prefers-reduced-motion:reduce){.sk-personalise-skeleton{animation:none;}}
+.sk-personalise-customer{margin:20px auto;scroll-margin-top:20px;}
+.sk-personalise-orderbar{position:fixed;z-index:1000;bottom:0;left:0;right:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid #e6e6e6;box-shadow:0 -3px 18px #00000008;}
+.sk-personalise-orderbar-inner{max-width:760px;margin:auto;display:flex;align-items:center;gap:10px;}
+.sk-personalise-quantity{display:grid;gap:2px;min-width:80px;max-width:125px;padding:7px 10px;border:1px solid #e5e5e5;border-radius:15px;background:#f5f5f5;color:#666;font-size:12px;font-weight:600;}
+.sk-personalise-quantity select,.sk-personalise-quantity input{width:100%;min-width:0;border:0;background:transparent;color:#222;font:inherit;font-size:16px;font-weight:800;padding:2px 0;}
+.sk-personalise-total{display:grid;gap:2px;flex:1;min-width:0;color:#666;font-size:12px;}
+.sk-personalise-total strong{font-size:clamp(15px,4.5vw,23px);color:#222;font-weight:800;overflow-wrap:anywhere;}
+.sk-personalise-total small{font-size:10px;line-height:1.1;}
+.sk-personalise-orderbar .sk-checkout-pay{flex:0 1 auto;min-height:48px;max-width:52%;border:0;border-radius:999px;padding:10px 14px;font-weight:800;font-size:clamp(12px,3.6vw,16px);line-height:1.2;text-align:center;}
