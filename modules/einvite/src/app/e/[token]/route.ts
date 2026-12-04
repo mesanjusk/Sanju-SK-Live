@@ -17,7 +17,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     db.instagramLink.findUnique({ where: { editTokenHash } }),
   ]);
 
-  const invitationId = phoneLink?.invitationId ?? instagramLink?.invitationId;
+  const guestInvitation = phoneLink || instagramLink ? null : await db.invitation.findFirst({
+    where: { guestEditTokenHash: editTokenHash, userId: null },
+    select: { id: true },
+  });
+  const invitationId = phoneLink?.invitationId ?? instagramLink?.invitationId ?? guestInvitation?.id;
   if (!invitationId) {
     return NextResponse.redirect(new URL("/?editLink=invalid", request.url));
   }

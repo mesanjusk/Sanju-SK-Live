@@ -20,6 +20,7 @@ const OrderSchema=new mongoose.Schema({
     name:{type:String,required:true},phone:{type:String,required:true},
     address:{type:String,default:''},instructions:{type:String,default:''}
   },
+  originalPrintDesign:{ type:mongoose.Schema.Types.Mixed, select:false },
   printDesign:{type:mongoose.Schema.Types.Mixed,default:undefined},
   approvalSource:{type:String,enum:['template','image'],default:'image'},
   customization:{
@@ -52,7 +53,7 @@ const OrderSchema=new mongoose.Schema({
     {_id:false})],default:[]},
   refundedPaise:{type:Number,default:0,min:0},
   paidAt:Date
-},{timestamps:true});
+},{timestamps:true,optimisticConcurrency:true});
 OrderSchema.index({createdAt:-1,workflowStatus:1});
 OrderSchema.index({trackingTokenHash:1},{sparse:true});
 export default mongoose.model('CommerceOrder',OrderSchema);

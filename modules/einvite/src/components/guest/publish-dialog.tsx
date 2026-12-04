@@ -145,7 +145,7 @@ export function PublishDialog({
               </DialogTitle>
             </DialogHeader>
             <div className="grid gap-1.5">
-              <p className="text-sm text-muted-foreground">Your invitation is ready. A mobile number is optional; adding one creates a private edit link you can use on another phone.</p>
+              <p className="text-sm text-muted-foreground">Save your private edit link after publishing. Add a mobile number if you also want the link on WhatsApp.</p>
               <Label htmlFor="publish-phone">Mobile number (optional)</Label>
               <Input
                 id="publish-phone"

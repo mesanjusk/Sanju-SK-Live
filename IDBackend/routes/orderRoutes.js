@@ -8,7 +8,7 @@ import {snapshotTemplate} from '../utils/printTemplate.js';
 import {isPaymentSignatureValid,secureEqualHex} from '../utils/commerce.js';
 import {verifyToken} from '../utils/authMiddleware.js';
 import {getPricingPolicy,calculateFinalPricing} from '../utils/orderPricing.js';
-import {canMoveOrder,cleanCustomer,cleanCustomization,cleanInput,
+import {canEditOrderDesign,canMoveOrder,cleanCustomer,cleanCustomization,cleanInput,
   hashTrackingToken,makeTrackingToken,publicOrderStatus} from '../utils/orderLifecycle.js';
 import {syncCommerceOrder} from '../utils/orderSync.js';
 
@@ -119,6 +119,38 @@ router.post('/track',throttle,async(req,res)=>{
     res.set('Cache-Control','no-store');
     res.json({order:publicOrderStatus(record)});
   }catch{res.status(503).json({message:'Tracking is temporarily unavailable.'});}
+});
+
+// The existing private link may revise the design while the studio is preparing it.
+router.patch('/design',throttle,async(req,res)=>{
+  const {customization,personalisation}=req.body||{};
+  const orderRef=cleanInput(req.body?.orderRef,45),token=cleanInput(req.body?.trackingToken,70);
+  if(!validId(orderRef)||!/^[a-f0-9]{64}$/.test(token)||
+    !customization||typeof customization!=='object'||Array.isArray(customization))
+    return res.status(400).json({message:'Invalid design update.'});
+  res.set('Cache-Control','no-store');
+  try{
+    const order=await Order.findOne({_id:orderRef,trackingTokenHash:hashTrackingToken(token)})
+      .select('+originalPrintDesign');
+    if(!order)return res.sendStatus(404);
+    if(!canEditOrderDesign(order))
+      return res.status(409).json({message:'Design editing is closed while artwork is awaiting approval or in production.'});
+    if(order.printDesign||personalisation){
+      let revised;
+      try{revised=snapshotTemplate(order.printDesign?.template,personalisation);}
+      catch(e){return res.status(400).json({message:e.message});}
+      if(!order.originalPrintDesign)order.originalPrintDesign=order.printDesign;
+      order.printDesign=revised;
+    }
+    order.customization=cleanCustomization(customization);
+    history(order,'design_updated','Customer updated their personalisation','customer');
+    await order.save();
+    await notifyMIS(order,'order.design.updated');
+    res.json({order:publicOrderStatus(order)});
+  }catch(e){
+    if(e.name==='VersionError')return res.status(409).json({message:'The order changed. Check its current status and try again.'});
+    res.status(503).json({message:'Could not save your design.'});
+  }
 });
 
 // Customers approve/reject an artwork proof only when the studio has submitted one.

@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 
-const emptyCatalogue = { categories: [], cards: [] };
 const categories = [
   { _id: 'sk-native-calendars', name: 'Calendars', catalogueSource: 'calendar' },
   { _id: 'sk-native-digital-invitations', name: 'Digital invitations', catalogueSource: 'invitation' },
+];
+
+const sectionCards = [
+  { key: 'calendar-section', source: 'calendar', title: 'Personalised calendars', subtitle: 'Table and wall calendars', href: '/calendar' },
+  { key: 'invitation-section', source: 'invitation', title: 'Digital invitations', subtitle: 'Browse templates and create an invitation', href: '/invitations' },
 ];
 
 function formatCatalogue({ calendars, themes }) {
@@ -26,12 +30,14 @@ function formatCatalogue({ calendars, themes }) {
       href: '/invitations/design/' + encodeURIComponent(theme.id),
     })),
   ];
-  return { cards, categories: categories.filter(category =>
-    cards.some(card => card.source === category.catalogueSource)) };
+  return {
+    categories,
+    cards: [...cards, ...sectionCards.filter(section => !cards.some(card => card.source === section.source))],
+  };
 }
 
 export function useSupplementalCatalogue() {
-  const [catalogue, setCatalogue] = useState(emptyCatalogue);
+  const [catalogue, setCatalogue] = useState(() => formatCatalogue({ calendars: [], themes: [] }));
   useEffect(() => {
     const controller = new AbortController();
     fetch('/api/sk-unified/catalogue', { cache: 'no-store', signal: controller.signal })

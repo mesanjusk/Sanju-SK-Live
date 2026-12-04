@@ -10,7 +10,16 @@ export async function snapshotDb(){
 }
 const text=(v,n=100)=>typeof v==='string'?v.slice(0,n):'';
 export function cloudImage(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='res.cloudinary.com'&&/^\/[\w-]+\/image\/upload\//.test(u.pathname)&&!u.username&&!u.password?u.href:null}catch{return null}}
-export function mapTheme(x){return {id:String(x._id),name:text(x.name),slug:text(x.slug),category:text(x.eventCategory,60),image:cloudImage(x.previewImage),premium:x.isPremium===true}}
+function publicThemeImage(value) {
+ const cloud=cloudImage(value);
+ if(cloud)return cloud;
+ try {
+  const url=new URL(value);
+  if(url.origin==='https://images.unsplash.com'&&!url.username&&!url.password&&/^\/photo-[a-f0-9-]+$/.test(url.pathname))return url.href;
+ } catch {}
+ return null;
+}
+export function mapTheme(x){return {id:String(x._id),name:text(x.name),slug:text(x.slug),category:text(x.eventCategory,60),image:publicThemeImage(x.previewImage),premium:x.isPremium===true}}
 export async function publicListing(db, key) {
  if (typeof key !== 'string' || key.length > 150 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(key)) return null;
  const id = /^[a-f0-9]{24}$/i.test(key);
@@ -43,13 +52,11 @@ export async function publicCalendars(db) {
   .filter(x=>['table','wall'].includes(x.type)&&Number.isInteger(x.qty)&&x.qty>0&&Number.isFinite(x.price)&&x.price>0)
   .map(x=>({type:x.type,qty:x.qty,price:x.price}))
   .sort((a,b)=>a.qty-b.qty);
- const calendars = ['table','wall'].flatMap(type => ['3','6']
+ // Publish format and pricing metadata independently of private artwork.
+ return ['table','wall'].flatMap(type => ['3','6']
   .filter(format => published[type+'-'+format] !== false)
   .map(format => ({ type, format, packages: prices.filter(row => row.type === type) })));
- if (process.env.NEXT_PUBLIC_SK_FRESH_START !== '1') return calendars;
- const approved = await Promise.all(calendars.map(({ type, format }) =>
-  db.collection('calendar_artwork').findOne({ approved: true, type, format }, { projection: { _id: 1 } })));
- return calendars.filter((_calendar, index) => approved[index]);
+
 }
 
 export async function publicCatalogue(db) {

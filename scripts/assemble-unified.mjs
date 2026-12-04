@@ -88,6 +88,7 @@ const source=join(root,'unified');
 for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['catalogue-panel.jsx','src/shop/components/mobile/supplementalCatalogue.jsx'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/preview-editor.jsx'],['calendar-page.jsx','(calendar)/calendar/page.js'],['invitation-design.jsx','(invitations)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
 write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/productSeo.js')));
+write(join(out,'starter-invitations.mjs'),read(join(source,'starter-invitations.mjs')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
 write(join(out,'empty-store.mjs'),read(join(source,'empty-store.mjs')));
 write(join(out,'store-routing.mjs'),read(join(source,'store-routing.mjs')));

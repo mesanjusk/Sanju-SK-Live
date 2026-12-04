@@ -39,3 +39,18 @@ test('guest tracking response excludes customer PII, staff notes and tracking ha
   assert.equal('trackingTokenHash' in result,false);
   assert.equal('adminNotes' in result,false);
 });
+
+test('private order edits remain available until artwork is submitted and after corrections are requested',()=>{
+  const order={workflowStatus:'design_in_progress',customization:{size:'A4'},
+    printDesign:{template:{version:1},values:{name:'Sample'}},trackingTokenHash:'hidden'};
+  const editable=publicOrderStatus({...order,artworkStatus:'revision_requested'});
+  assert.equal(editable.canEditDesign,true);
+  assert.equal(editable.customization.size,'A4');
+  assert.equal(editable.editablePrintDesign.values.name,'Sample');
+  for(const artworkStatus of ['awaiting_approval','approved']){
+    const locked=publicOrderStatus({...order,artworkStatus});
+    assert.equal(locked.canEditDesign,false);
+    assert.equal('editablePrintDesign' in locked,false);
+    assert.equal('customization' in locked,false);
+  }
+});

@@ -3,7 +3,7 @@ import DesignPreview from './DesignPreview';
 import { saveDesignDraft } from './designDraft.mjs';
 import './designEditor.css';
 
-export default function DesignEditor({ productId, template, values, onChange, inCheckout = false, disabled = false }) {
+export default function DesignEditor({ productId, template, values, onChange, inCheckout = false, disabled = false, persistDraft = true }) {
   const [pageIndex, setPageIndex] = useState(0);
   const [history, setHistory] = useState({ undo: [], redo: [] });
   const [saveStatus, setSaveStatus] = useState('Drafts are saved in this browser.');
@@ -12,6 +12,7 @@ export default function DesignEditor({ productId, template, values, onChange, in
 
   function apply(nextValues) {
     onChange(nextValues);
+    if (!persistDraft) return;
     const saved = saveDesignDraft(productId, template, nextValues);
     setSaveStatus(saved ? 'Draft saved in this browser.' : 'Browser storage is unavailable.');
   }
@@ -70,7 +71,7 @@ export default function DesignEditor({ productId, template, values, onChange, in
           ))}
         </fieldset>
       ))}
-      <p className="sk-design-editor-status" role="status">{saveStatus}</p>
+      {persistDraft && <p className="sk-design-editor-status" role="status">{saveStatus}</p>}
     </section>
   );
 }

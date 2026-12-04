@@ -1,8 +1,9 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import {FaArrowLeft,FaCheckCircle,FaWhatsapp} from 'react-icons/fa';
 import api from '../api';
 import SEO from '../components/SEO';
+import DesignEditor from '../components/print/DesignEditor';
 import DesignPreview from '../components/print/DesignPreview';
 import '../styles/pinterest-responsive-2026.css';
 
@@ -22,12 +23,46 @@ function hashData(hash){
   const match=raw.match(/^([a-f\d]{24})\.([a-f\d]{64})$/i);
   return match?{orderRef:match[1],trackingToken:match[2]}:null;
 }
+function EditOrderDesign({order, onSave, saving}) {
+  const design = order.editablePrintDesign;
+  const [customization, setCustomization] = useState(order.customization);
+  const [values, setValues] = useState(design?.values ?? {});
+  const fields = [
+    ['size', 'Size', 80], ['material', 'Material', 80],
+    ['deadline', 'Deadline', 50], ['artworkNotes', 'Artwork notes', 500],
+  ];
+
+  function submit(event) {
+    event.preventDefault();
+    onSave({
+      customization,
+      ...(design ? { personalisation: { version: design.template.version, values } } : {}),
+    });
+  }
+
+  return <details className="sk-tracking-proof">
+    <summary>Edit your order design</summary>
+    <form className="sk-tracking-form" onSubmit={submit}>
+      {fields.map(([name, label, maxLength]) => <label key={name}>{label}
+        <input value={customization[name]} maxLength={maxLength} disabled={saving}
+          onChange={event => setCustomization({ ...customization, [name]: event.target.value })}/>
+      </label>)}
+      {design && <DesignEditor template={design.template} values={values} onChange={setValues}
+        inCheckout disabled={saving} persistDraft={false}/>}
+      <button type="submit" className="sk-checkout-pay" disabled={saving}>
+        {saving ? 'Saving…' : 'Save design changes'}
+      </button>
+    </form>
+  </details>;
+}
+
 export default function TrackOrder(){
   const location=useLocation();
   const fromLink=hashData(location.hash);
   const [reference,setReference]=useState(fromLink?.orderRef||'');
   const [token,setToken]=useState(fromLink?.trackingToken||'');
   const [order,setOrder]=useState(null);
+  const accessKey=useRef('');
   const [loading,setLoading]=useState(false),[error,setError]=useState('');
   const [note,setNote]=useState(''),[sending,setSending]=useState(false);
   async function refresh(ref=reference,secret=token){
@@ -35,21 +70,36 @@ export default function TrackOrder(){
     try{
       const {data}=await api.post('/api/orders/track',
         {orderRef:ref.trim(),trackingToken:secret.trim()},{timeout:16000});
+      accessKey.current=secret.trim();
       setOrder(data.order);
     }catch(e){setOrder(null);setError(e.response?.data?.message||'Cannot load this order. Check your tracking details.');}
     finally{setLoading(false);}
   }
   useEffect(()=>{
-    if(fromLink)refresh(fromLink.orderRef,fromLink.trackingToken);
+    if(fromLink){
+      setReference(fromLink.orderRef);
+      setToken(fromLink.trackingToken);
+      refresh(fromLink.orderRef,fromLink.trackingToken);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[location.hash]);
+  async function saveDesign(changes){
+    setSending(true);setError('');
+    try{
+      const {data}=await api.patch('/api/orders/design',{
+        orderRef:order.reference,trackingToken:accessKey.current,...changes
+      },{timeout:16000});
+      setOrder(data.order);
+    }catch(e){setError(e.response?.data?.message||'Could not save your design.');}
+    finally{setSending(false);}
+  }
   async function decide(decision){
     setSending(true);setError('');
     try{
       await api.post('/api/orders/artwork-decision',{
-        orderRef:reference.trim(),trackingToken:token.trim(),decision,note
+        orderRef:order.reference,trackingToken:accessKey.current,decision,note
       },{timeout:16000});
-      setNote('');await refresh();
+      setNote('');await refresh(order.reference,accessKey.current);
     }catch(e){setError(e.response?.data?.message||'Could not save your artwork decision.');}
     finally{setSending(false);}
   }
@@ -64,7 +114,7 @@ export default function TrackOrder(){
       </header>
       <section className="sk-checkout-panel">
         <h1>Order progress</h1>
-        <p className="sk-tracking-help">Keep your tracking key private. Only you and people you share it with can view this order and approve artwork.</p>
+        <p className="sk-tracking-help">Keep your tracking key private. Only you and people you share it with can view this order, edit its design while it is being prepared, and approve artwork.</p>
         <form onSubmit={e=>{e.preventDefault();refresh();}} className="sk-tracking-form">
           <label>Order reference
             <input required pattern="[a-fA-F0-9]{24}" value={reference} autoComplete="off"
@@ -105,6 +155,8 @@ export default function TrackOrder(){
             </div>
           </>}
         </div>}
+        {order.canEditDesign && <EditOrderDesign key={order.reference} order={order}
+          onSave={saveDesign} saving={sending}/>}
         <h3>Recent updates</h3>
         <ol className="sk-tracking-history">
           {(order.history||[]).slice().reverse().map((h,i)=><li key={i}>

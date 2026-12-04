@@ -110,6 +110,10 @@ async function connectStore() {
     if (fresh) {
       await Promise.all(Object.values(mongoose.models).map(model => model.init()));
       await createFirstAdmin(mongoose);
+      const { publishStarterInvitations } = await import('./starter-invitations.mjs');
+      await publishStarterInvitations(mongoose.connection.db).catch(() => {
+        console.error('Starter invitation themes could not be published.');
+      });
     }
   } catch (error) {
     await mongoose.disconnect().catch(() => {});
