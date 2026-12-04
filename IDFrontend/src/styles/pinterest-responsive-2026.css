@@ -555,3 +555,34 @@
  .sk-public-site .sk-pin-header .sk-pin-brand-name strong{font-size:14px;}
  .sk-public-site .sk-pin-header .sk-pin-brand-name small{font-size:9px;}
 }
+
+.sk-pin-calendar-cover {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .65rem;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  padding: 1.5rem;
+  background: linear-gradient(150deg, #f8e9eb, #f3f0eb);
+  color: #722634;
+  text-align: center;
+  font-weight: 700;
+}
+.sk-pin-calendar-cover svg { font-size: clamp(2rem, 8vw, 5rem); }
+.sk-pin-calendar-cover small { font-weight: 500; }
+.sk-pin-detail-visual .sk-pin-calendar-cover { aspect-ratio: 4 / 3; border-radius: inherit; }
+.sk-pin-detail-visual .sk-pin-calendar-cover--wall { aspect-ratio: 4 / 5; }
+.sk-pin-design-options { display: grid; gap: .65rem; margin-block: 1rem; }
+.sk-pin-design-options label { display: grid; gap: .35rem; font-weight: 600; }
+.sk-pin-design-options :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid #bcb9b7;
+  border-radius: 10px;
+  background: #fff;
+}
+.sk-pin-design-options .sk-pin-buy-primary { justify-self: start; margin-left: 0; }
+.sk-pin-design-description { white-space: pre-wrap; }
+.sk-pin-commerce-actions a.sk-pin-buy-primary { display: inline-grid; place-items: center; text-decoration: none; }

@@ -23,7 +23,7 @@ import MobileHeader from '../components/mobile/MobileHeader';
 import MobileBottomNav from '../components/mobile/MobileBottomNav';
 import MobileSearchBar from '../components/mobile/MobileSearchBar';
 import ExploreGrid from '../components/mobile/ExploreGrid';
-import { NativeDesignPin } from '../components/mobile/EndlessPinterestFeed';
+import { NativeDesignPin } from '../components/mobile/NativeDesignPin';
 import { filterSupplementalCards } from '../components/mobile/catalogueFilter.mjs';
 import { useSupplementalCatalogue } from '../components/mobile/supplementalCatalogue';
 

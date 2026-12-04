@@ -1,3 +1,4 @@
+import { NativeDesignPin } from './NativeDesignPin';
 import {useEffect,useMemo,useRef} from 'react';
 import PinterestPinCard from './PinterestPinCard';
 import PinterestVideoPin from './PinterestVideoPin';
@@ -62,24 +63,3 @@ export default function EndlessPinterestFeed({
 
 // The native editor routes are owned by Next rather than the React Router
 // catch-all. A normal anchor keeps the existing public URLs and loads them.
-export function NativeDesignPin({card,index}){
-  return (
-    <article className={'sk-pin-card sk-pin-shape-' + (index % 5)}>
-      <div className="sk-pin-cover-wrap">
-        <a href={card.href} className="sk-pin-cover" aria-label={'Open '+card.title}>
-          {card.image ? <span className="sk-pin-image-frame is-loaded"><img src={card.image} alt={card.title} loading={index<3?'eager':'lazy'} decoding="async" width="480" height="600"/></span> :
-            <span className="sk-pin-image-unavailable" role="img" aria-label={card.title}>{card.source==='calendar'?'Calendar':'Digital invitation'}</span>}
-        </a>
-      </div>
-      <div className="sk-pin-under">
-        <div className="sk-pin-card-text">
-          <a href={card.href} className="sk-pin-card-title">{card.title}</a>
-          <small>{card.subtitle}</small>
-        </div>
-        <a href={card.href} className="sk-pin-card-unit-price" aria-label={'View design '+card.title}>
-          <strong className="sk-pin-ask-price">View</strong>
-        </a>
-      </div>
-    </article>
-  );
-}
