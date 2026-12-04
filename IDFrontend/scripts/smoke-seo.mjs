@@ -311,8 +311,14 @@ assert(unifiedCss.includes('sk-mobile-bottom-link.is-active') &&
   unifiedCss.includes('sk-pin-help-label'),
   'Floating footer and phone helper must follow the same white/ink theme');
 
-assert(checkoutSource.includes('sk-checkout-quantity-tiers') &&
-  checkoutSource.includes('Choose quantity') &&
+assert(checkoutSource.includes('sk-personalise-quantity') &&
+  checkoutSource.includes('tiers.map') &&
+  checkoutSource.includes('sk-personalise-total') &&
+  checkoutSource.includes('sk-personalise-orderbar') &&
+  checkoutSource.includes('Order on WhatsApp') &&
+  checkoutSource.includes('DesignEditor') &&
+  checkoutSource.includes('templateState') &&
+  checkoutSource.includes('saveEnquiry') &&
   checkoutSource.includes('sk-checkout-extra') &&
   checkoutSource.includes('Full name') &&
   checkoutSource.includes('Mobile number') &&
