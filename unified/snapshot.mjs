@@ -59,14 +59,16 @@ export async function publicCalendars(db) {
 
 }
 
+export async function publicThemes(db) {
+ const themes = await db.collection('einvite_themes').find({isPublished:true,type:'WEBSITE'},
+  {projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1}})
+  .sort({sortOrder:1,_id:1}).toArray();
+ return themes.map(mapTheme);
+}
+
 export async function publicCatalogue(db) {
- const [themes, calendars] = await Promise.all([
-  db.collection('einvite_themes').find({isPublished:true,type:'WEBSITE'},
-   {projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1}})
-   .sort({sortOrder:1,_id:1}).toArray(),
-  publicCalendars(db),
- ]);
- return { themes: themes.map(mapTheme), calendars };
+ const [themes, calendars] = await Promise.all([publicThemes(db), publicCalendars(db)]);
+ return { themes, calendars };
 }
 export async function readiness(db){
  const manifest=await db.collection('__sk_migration_manifest').find({_id:{$in:['snapshot:website','snapshot:calendar','snapshot:einvite']}},{projection:{state:1,verifiedAt:1}}).toArray();

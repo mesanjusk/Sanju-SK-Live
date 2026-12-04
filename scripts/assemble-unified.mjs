@@ -58,6 +58,7 @@ write(unifiedHealth,read(unifiedHealth)
 const calendarZone=join(invApp,'(calendar)');
 cpSync(join(cal,'app'),join(calendarZone,'calendar'),{recursive:true});cpSync(join(cal,'lib'),join(calendarZone,'lib'),{recursive:true});
 cpSync(join(cal,'public'),join(out,'public/calendar-assets'),{recursive:true});
+rmSync(join(calendarZone,'calendar/page.js'));
 const oldLayout=join(calendarZone,'calendar/layout.js');
 write(join(calendarZone,'layout.js'),read(oldLayout).replace("'./style.css'","'./calendar/style.css'"));rmSync(oldLayout);
 const calendarSession = join(calendarZone,'lib/shared-admin.mjs');
@@ -86,8 +87,8 @@ write(join(shopZone,'shop.css'),[...new Set([...first,...styles])].map(read).joi
 for(const p of files(assetDir))if(!/\.(?:js|css|map)$/.test(p)){const dst=join(out,'public/assets',relative(assetDir,p));mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}
 for(const p of files(join(shop,'public'))){if(relative(join(shop,'public'),p)==='robots.txt')continue;const dst=join(out,'public',relative(join(shop,'public'),p));if(!existsSync(dst)){mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}}
 const source=join(root,'unified');
-for(const [src,dst] of [['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['catalogue-panel.jsx','src/shop/components/mobile/supplementalCatalogue.jsx'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
-for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(calendar)/calendar/preview-editor.jsx'],['calendar-page.jsx','(calendar)/calendar/page.js'],['invitation-design.jsx','(invitations)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
+for(const [src,dst] of [['catalogue-cards.mjs','src/lib/sk-catalogue-cards.mjs'],['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['catalogue-panel.jsx','src/shop/components/mobile/supplementalCatalogue.jsx'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
+for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(shop)/calendar/preview-editor.jsx'],['calendar-page.jsx','(shop)/calendar/page.js'],['invitation-design.jsx','(shop)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
 write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/productSeo.js')));
 write(join(out,'starter-theme-data.mjs'),stripTypeScriptTypes(read(join(inv,'src/lib/seed-data.ts'))));
 cpSync(join(source,'catalogue-data'),join(out,'catalogue-data'),{recursive:true});

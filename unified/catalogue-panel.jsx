@@ -1,3 +1,4 @@
+import { calendarCard, invitationCard } from '@/lib/sk-catalogue-cards.mjs';
 import { useEffect, useState } from 'react';
 
 const categories = [
@@ -11,25 +12,7 @@ const sectionCards = [
 ];
 
 function formatCatalogue({ calendars, themes }) {
-  const cards = [
-    ...calendars.map(calendar => ({
-      key: calendar.type + calendar.format,
-      source: 'calendar',
-      title: (calendar.type === 'table' ? 'Table' : 'Wall') + ' calendar',
-      subtitle: calendar.format + '-page front & back',
-      price: calendar.packages[0]?.price,
-      href: '/calendar?type=' + calendar.type + '&format=' + calendar.format,
-    })),
-    ...themes.map(theme => ({
-      key: theme.id,
-      source: 'invitation',
-      title: theme.name,
-      subtitle: 'Digital invitation · ' + theme.category,
-      keywords: theme.category,
-      image: theme.image,
-      href: '/invitations/design/' + encodeURIComponent(theme.id),
-    })),
-  ];
+  const cards = [...calendars.map(calendarCard), ...themes.map(invitationCard)];
   return {
     categories,
     cards: [...cards, ...sectionCards.filter(section => !cards.some(card => card.source === section.source))],

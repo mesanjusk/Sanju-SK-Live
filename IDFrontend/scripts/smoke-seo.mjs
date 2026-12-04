@@ -267,8 +267,10 @@ assert(pinNavSource.includes("variant === 'pinterest'") && pinNavSource.includes
   pinNavSource.includes('sk-pin-bottom-nav'), 'Floating dock must offer Home Search and Saved');
 assert(pinNavSource.includes('FaWhatsapp') && pinNavSource.includes('FaPhoneAlt') &&
   pinNavSource.includes('is-hidden'), 'Existing contact mode and auto-hide support must remain intact');
+const detailLayout = readFileSync(new URL('../src/components/mobile/ProductDetailLayout.jsx', import.meta.url), 'utf8');
 assert(detailSource.includes('sk-pin-detail-visual') && detailSource.includes('sk-pin-detail-thumbs') &&
-  detailSource.includes('More ideas like this') && detailSource.includes('sk-pin-detail-related'),
+  detailSource.includes('<RelatedDesigns>') && detailLayout.includes('More ideas like this') &&
+  detailLayout.includes('sk-pin-detail-related'),
   'Product click should show immersive photo gallery and related designs');
 assert(detailSource.includes('ProductStructuredData') && detailSource.includes('saveEnquiryLead') &&
   detailSource.includes('toggleFavorite(product)') && detailSource.includes('navigator.share') &&

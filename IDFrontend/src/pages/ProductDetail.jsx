@@ -1,6 +1,7 @@
+import { ProductCreator, ProductDetailLayout, RelatedDesignJump, RelatedDesigns } from '../components/mobile/ProductDetailLayout';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import { FaArrowLeft, FaChevronLeft, FaChevronRight, FaHeart, FaRegHeart, FaRegThumbsUp, FaThumbsUp, FaShare, FaWhatsapp, FaYoutube, FaEllipsisH, FaMagic } from 'react-icons/fa';
+import { FaArrowLeft, FaChevronLeft, FaChevronRight, FaHeart, FaRegHeart, FaRegThumbsUp, FaThumbsUp, FaShare, FaWhatsapp, FaYoutube, FaEllipsisH } from 'react-icons/fa';
 import api from '../api';
 import SEO from '../components/SEO';
 import DesignEditor from '../components/print/DesignEditor';
@@ -212,12 +213,10 @@ export default function ProductDetail() {
         image={images[0]} pathname={productPath(product)}
         noIndex={location.pathname.startsWith('/product-view/')} />
       <ProductStructuredData product={product} categoryName={categoryName} />
-      <div className="sk-pinterest-home sk-pin-detail-page sk-public-site">
-        <header className="sk-pin-detail-head">
-          <button type="button" className="sk-pin-round-action" aria-label="Back to designs"
-            onClick={back}><FaArrowLeft/></button>
-          <span className="sk-pin-detail-seller">SANJU SK Digital · Gondia</span>
-          <div className="sk-pin-detail-actions">
+      <ProductDetailLayout
+        onBack={back}
+        actions={
+          <>
             <button type="button" className="sk-pin-round-action" aria-label="Share this design"
               onClick={share}><FaShare/></button>
             <button type="button" className={'sk-pin-round-action' + (isLiked?' sk-pin-detail-fav':'')}
@@ -230,10 +229,10 @@ export default function ProductDetail() {
               onClick={()=>toggleFavorite(product)}>
               {isSaved?<FaHeart/>:<FaRegHeart/>}
             </button>
-          </div>
-        </header>
-        <div className="sk-pin-detail-grid">
-          <div>
+          </>
+        }
+        visual={
+          <>
             <div className="sk-pin-detail-visual" style={{
               '--sk-product-gallery-aspect':'1 / '+galleryHeightRatio
             }}>
@@ -242,10 +241,7 @@ export default function ProductDetail() {
                 <img src={image} alt={product.title+' custom design'} className="sk-pin-detail-image"
                 fetchPriority="high" decoding="async" /></button> :
                 <div className="sk-pin-no-image">✦</div>}
-              <button type="button" className="sk-pin-related-jump" aria-label="Explore visually similar designs"
-                onClick={()=>document.getElementById('sk-pin-related-heading')?.scrollIntoView({behavior:'smooth',block:'start'})}>
-                <FaMagic aria-hidden="true" />
-              </button>
+              {related.length > 0 && <RelatedDesignJump />}
               {images.length>1 && <div className="sk-pin-detail-visual-nav">
                 <button type="button" aria-label="Previous photo"
                   onClick={()=>setImgIdx((activeIndex-1+images.length)%images.length)}>
@@ -266,8 +262,10 @@ export default function ProductDetail() {
                 </button>)}
               </nav>
             )}
-          </div>
-          <section className="sk-pin-detail-info">
+          </>
+        }
+        info={
+          <>
             <div className="sk-pin-commerce-actions" aria-label="Design actions">
               <button type="button" className={'sk-pin-commerce-icon'+(isLiked?' is-liked':'')}
                 aria-label={isLiked?'Unlike design':'Like design'} aria-pressed={isLiked}
@@ -290,10 +288,7 @@ export default function ProductDetail() {
                 Personalise / order
               </button>
             </div>
-            <div className="sk-pin-creator">
-              <img src="/images/sk-digital-final.svg" alt="" width="33" height="33" />
-              <span>SANJU SK Digital <small>{categoryName || 'Custom made to order'}</small></span>
-            </div>
+            <ProductCreator category={categoryName || 'Custom made to order'} />
             <h1>{product.title}</h1>
             {ytId && <button type="button" className="sk-pin-detail-video-btn"
               onClick={()=>setShowVideo(true)}><FaYoutube/> Watch design video</button>}
@@ -304,8 +299,9 @@ export default function ProductDetail() {
                   onIndexChange={setImgIdx} modelUrl={product.model3dUrl||product.modelUrl||product.glbUrl} />
               </details>
             )}
-          </section>
-        </div>
+          </>
+        }
+      >
         {currentDesign && (
           <section className="sk-pin-detail-related">
             <DesignEditor
@@ -318,13 +314,10 @@ export default function ProductDetail() {
             <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>Continue to order</button>
           </section>
         )}
-        {related.length>0 && <section className="sk-pin-detail-related" aria-labelledby="sk-pin-related-heading">
-          <h2 id="sk-pin-related-heading">More ideas like this</h2>
-          <div className="sk-pin-masonry">
-            {related.map((item,index)=><PinterestPinCard key={item._id} product={item}
-              index={index} categoryName={categoryName} />)}
-          </div>
-        </section>}
+        {related.length > 0 && <RelatedDesigns>
+          {related.map((item, index) => <PinterestPinCard key={item._id} product={item}
+            index={index} categoryName={categoryName} />)}
+        </RelatedDesigns>}
         {zoomOpen&&image&&<div role="dialog" aria-modal="true" aria-label="Full size design photo"
           className="sk-pin-zoom-modal" onClick={()=>setZoomOpen(false)}>
           <button type="button" className="sk-pin-zoom-close" onClick={()=>setZoomOpen(false)}
@@ -340,7 +333,7 @@ export default function ProductDetail() {
           </div>
         </div>}
 
-      </div>
+      </ProductDetailLayout>
     </>
   );
 }
