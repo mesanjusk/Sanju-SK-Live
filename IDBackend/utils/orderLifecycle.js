@@ -44,13 +44,21 @@ export function cleanCustomization(custom={}){
     deadline:cleanInput(custom.deadline,50),artworkNotes:cleanInput(custom.artworkNotes,500)
   };
 }
+export function canEditOrderDesign(order) {
+  return ['new_order','design_in_progress'].includes(order.workflowStatus||'new_order') &&
+    ['not_submitted','revision_requested'].includes(order.artworkStatus||'not_submitted');
+}
 export function publicOrderStatus(order){
+  const canEditDesign=canEditOrderDesign(order);
   return {
     reference:String(order._id),title:order.title,quantity:order.quantity,
     workflowStatus:order.workflowStatus||'new_order',artworkStatus:order.artworkStatus||'not_submitted',
     paymentStatus:order.status,updatedAt:order.updatedAt,
     estimatedTotalPaise:order.amountPaise,deliveryStatus:order.deliveryStatus||'not_dispatched',
     trackingNumber:order.trackingNumber||'',artworkPreviewUrl:order.artworkPreviewUrl||'',
+    canEditDesign,
+    ...(canEditDesign?{ customization:cleanCustomization(order.customization),
+      editablePrintDesign:order.printDesign }:{}),
     ...(order.approvalSource==='template'&&order.printDesign?{printDesign:order.printDesign}:{}),
     history:(order.history||[]).filter(x=>x.public).map(x=>({
       event:x.event,note:x.note,createdAt:x.createdAt

@@ -277,33 +277,32 @@ export async function publishGuestInvitationAction(input: {
   }
   const instagramError = await instagramPublishRequirement(invitation.id);
   if (instagramError) return { success: false, error: instagramError };
-  // The number is optional: publishing without one still works, it just
-  // means no durable cross-device edit link yet — this browser's cookie
-  // carries access, and the manage page asks for a number afterwards.
   const phone = parsed.data.phone
     ? normalizePhone(parsed.data.phone)
     : invitation.phoneLink?.phone;
 
   if (!phone) {
-    const publishedWithoutPhone = await db.invitation.update({
+    const rawEditToken = generateToken();
+    const published = await db.invitation.update({
       where: { id: invitation.id },
-      data: { status: "PUBLISHED", publishedAt: invitation.publishedAt ?? new Date() },
+      data: {
+        status: "PUBLISHED",
+        publishedAt: invitation.publishedAt ?? new Date(),
+        guestEditTokenHash: hashToken(rawEditToken),
+      },
     });
-
+    await issueOwnerCookie(invitation.id, rawEditToken);
     const baseUrl = getAppUrl();
-    // The Instagram flow handed this couple an editor link when they tapped
-    // through the follow gate; the link their guests open only exists now.
-    await notifyInstagramOwnerOfPublish(invitation.id, publishedWithoutPhone.slug);
-
-    revalidatePath(`/invite/${publishedWithoutPhone.slug}`);
+    await notifyInstagramOwnerOfPublish(invitation.id, published.slug);
+    revalidatePath(`/invite/${published.slug}`);
     revalidatePath(`/manage/${invitation.id}`);
 
     return {
       success: true,
       data: {
-        slug: publishedWithoutPhone.slug,
-        liveUrl: `${baseUrl}/invite/${publishedWithoutPhone.slug}`,
-        editUrl: null,
+        slug: published.slug,
+        liveUrl: `${baseUrl}/invite/${published.slug}`,
+        editUrl: `${baseUrl}/e/${rawEditToken}`,
       },
     };
   }
@@ -356,7 +355,7 @@ export async function publishGuestInvitationAction(input: {
 
   const updated = await db.invitation.update({
     where: { id: invitation.id },
-    data: { status: "PUBLISHED", publishedAt: invitation.publishedAt ?? new Date() },
+    data: { status: "PUBLISHED", publishedAt: invitation.publishedAt ?? new Date(), guestEditTokenHash: null },
   });
 
   await issueOwnerCookie(invitation.id, rawEditToken);

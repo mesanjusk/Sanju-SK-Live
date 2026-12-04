@@ -149,9 +149,9 @@ function ProductCheckout({ productId, queryQuantity }) {
       <h1>Order request saved</h1>
       <p>Continue to WhatsApp and send your order reference to the studio. Pricing, artwork and payment will be confirmed there.</p>
       <p>Order reference: <strong>{completion.ref}</strong></p>
-      <p>Keep this private tracking link — anyone who has it can check your order and approve artwork.</p>
+      <p>Keep this private tracking link — anyone who has it can check your order, edit the design while it is being prepared, and approve artwork.</p>
       <a className="sk-checkout-whatsapp" href={waLink+encodeURIComponent('\nOrder reference: '+completion.ref)} target="_blank" rel="noopener noreferrer"><FaWhatsapp/> Send order on WhatsApp</a>
-      <Link to={trackUrl(completion.ref,completion.token)}>Track order & artwork</Link>
+      <Link to={trackUrl(completion.ref,completion.token)}>Track order & edit design</Link>
       <Link to="/">More designs</Link>
     </section>
   </main>;

@@ -373,6 +373,7 @@ model Invitation {
   // cookie on the creator's browser). Once the owner verifies a WhatsApp
   // OTP, a PhoneLink takes over as the durable, cross-device "login".
   draftSecretHash String?
+  guestEditTokenHash String?
   isDemo          Boolean @default(false)
   // Non-personal attribution labels; guest identities and edit tokens are never recorded here.
   acquisitionSource         String?

@@ -21,6 +21,7 @@ export async function authorizeInvitationAccess(invitationId: string) {
   // Either ownership link can authorize: the phone one from the WhatsApp
   // publish flow, or the Instagram one from the comment-to-DM flow.
   const guestOk = await hasGuestAccess(invitation, [
+    invitation.guestEditTokenHash,
     invitation.phoneLink?.editTokenHash,
     invitation.instagramLink?.editTokenHash,
   ]);
