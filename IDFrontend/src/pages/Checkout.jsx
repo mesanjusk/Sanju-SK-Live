@@ -63,6 +63,7 @@ function ProductCheckout({ productId, queryQuantity }) {
     });
     return () => controller.abort();
   }, [productId, location.state?.designDraft]);
+  const [imageIndex,setImageIndex]=useState(0),[customerOpen,setCustomerOpen]=useState(false);
   const [custom,setCustom]=useState({size:'',material:'',deadline:'',artworkNotes:''});
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[completion,setCompletion]=useState(null);
   useEffect(()=>{
@@ -125,8 +126,16 @@ function ProductCheckout({ productId, queryQuantity }) {
   const buyer={...form,name:form.name.trim(),phone:form.phone.trim(),address:form.address.trim()};
   const customization={...custom,artworkNotes:[custom.artworkNotes,form.instructions].filter(Boolean).join(' · ').slice(0,500)};
 
+  function openCustomer(){
+    const missing=template?.pages.flatMap(page=>page.fields).find(field=>field.required&&!String(values[field.id]??field.defaultValue??'').trim());
+    if(missing){setError('Please complete '+missing.label+' using the editing buttons.');return;}
+    setError('');setCustomerOpen(true);
+    window.requestAnimationFrame(()=>document.getElementById('sk-personalise-customer')?.scrollIntoView({behavior:'smooth',block:'start'}));
+  }
   async function saveEnquiry(){
     if(!product||!validQuantity)throw Error('Select a valid design and quantity.');
+    const missing=template?.pages.flatMap(page=>page.fields).find(field=>field.required&&!String(values[field.id]??field.defaultValue??'').trim());
+    if(missing)throw Error('Please complete '+missing.label+' using the editing buttons.');
     const r=await api.post('/api/orders/enquiries',
       {productId,quantity,customer:buyer,customization,...(template?{personalisation:{version:template.version,values}}:{})},{timeout:25000});
     if(!r.data?.orderRef||!r.data?.trackingToken)throw Error('Order reference missing.');
@@ -155,56 +164,34 @@ function ProductCheckout({ productId, queryQuantity }) {
       <Link to="/">More designs</Link>
     </section>
   </main>;
-  return <main className="sk-commerce-checkout sk-commerce-checkout-compact">
-    <SEO title="Buy custom design" pathname="/checkout" noIndex/>
+  const images=Array.isArray(product?.images)?product.images.filter(Boolean):[];
+  const activeImage=Math.min(imageIndex,Math.max(0,images.length-1));
+  const canOrder=!busy&&!loading&&!!product&&validQuantity&&!estimateLoading&&templateState==='ready';
+  return <main className="sk-commerce-checkout sk-commerce-checkout-compact sk-personalise-checkout">
+    <SEO title="Personalise & order" pathname="/checkout" noIndex/>
     <header className="sk-checkout-header">
       <button type="button" aria-label="Back to design" onClick={()=>navigate(-1)}><FaArrowLeft/></button>
-      <strong>Order on WhatsApp</strong><span><FaWhatsapp/> Custom order</span>
+      <div><small>SK DIGITAL</small><h1>{product?.title||'Personalise your design'}</h1></div>
     </header>
-    <div className="sk-checkout-layout">
-      <section className="sk-checkout-panel sk-checkout-order">
-        {product?<div className="sk-checkout-product">
-          {product.images?.[0]&&<img src={product.images[0]} alt={product.title} loading="eager"/>}
-          <div><h1>{product.title}</h1><p>Custom-made by SANJU SK Digital</p></div>
-        </div>:<p role="status">{loading?'Loading design…':'Design unavailable'}</p>}
-        {product&&<div className="sk-checkout-quantity">
-          <h2>Choose quantity</h2>
-          {tiers.length>0&&<div className="sk-checkout-quantity-tiers">
-            {tiers.map((tier,i)=><button type="button" key={tier.minQty+'-'+i}
-              onClick={()=>selectQuantity(tier.minQty)}
-              className={validQuantity&&quantity>=Number(tier.minQty)&&
-                (!tier.maxQty||quantity<=Number(tier.maxQty))?'is-current':''}>
-              {tier.minQty}{tier.maxQty?'–'+tier.maxQty:'+'} pcs
-            </button>)}
-          </div>}
-          <label className="sk-checkout-quantity-input">Pieces
-            <input type="number" min="1" max="100000" step="1" inputMode="numeric"
-              value={qty} onChange={e=>{setQuantityTouched(true);setQty(e.target.value);}}
-              onBlur={()=>{if(!validQuantity)selectQuantity(initialOrderQuantity(product));}}/>
-          </label>
-          <div className="sk-checkout-total" aria-live="polite">
-            <span>{unitPrice!==null?'₹'+unitPrice.toLocaleString('en-IN')+' / piece':'Price on request'}</span>
-            <strong>{estimatedBasePaise!==null?rupees(estimatedBasePaise):'Request quote'}</strong>
-          </div>
-          {accurateTotal!==null&&<div className="sk-checkout-pricing-breakdown">
-            <span>GST {estimate.taxIncluded?'included':'additional'}: {rupees(estimate.taxPaise)}</span>
-            <span>Delivery: {rupees(estimate.deliveryPaise)}</span>
-            <strong>Estimated total: {rupees(accurateTotal)}</strong>
-          </div>}
-          <details className="sk-checkout-extra">
-            <summary>Design details <FaChevronDown aria-hidden="true"/></summary>
-            {product.description&&<p>{product.description}</p>}
-            {product.size&&<p>Size: {String(product.size)}</p>}
-          </details>
-        </div>}
-      </section>
-      <section className="sk-checkout-panel sk-checkout-customer">
+    <div className="sk-personalise-stage">
+      {(loading||templateState==='loading')?<div className="sk-personalise-skeleton" role="status" aria-label="Loading design"/>:
+        template?<DesignEditor key={template.version} productId={productId} template={template} values={values} onChange={setValues} inCheckout disabled={busy}/>:
+        <>{images.length>0&&<img className="sk-personalise-artwork" src={images[activeImage]} alt={product?.title||'Product artwork'}/>}
+          {images.length>1&&<><div className="sk-personalise-nav">
+            <button type="button" aria-label="Previous artwork" onClick={()=>setImageIndex((activeImage+images.length-1)%images.length)}>‹</button>
+            <select aria-label="Artwork" value={activeImage} onChange={e=>setImageIndex(Number(e.target.value))}>{images.map((_,i)=><option key={i} value={i}>Design {i+1}</option>)}</select>
+            <button type="button" aria-label="Next artwork" onClick={()=>setImageIndex((activeImage+1)%images.length)}>›</button>
+          </div><div className="sk-personalise-dots">{images.map((_,i)=><button type="button" key={i} aria-label={'Design '+(i+1)} aria-pressed={i===activeImage} onClick={()=>setImageIndex(i)}/>)}</div></>}
+          {templateState==='ready'&&product&&<button type="button" className="sk-personalise-matter" onClick={openCustomer}>✎ Edit matter / instructions</button>}
+        </>}
+      {templateState==='error'&&<p role="alert">Could not load personalisation settings. Reload before ordering.</p>}
+      {!loading&&!product&&<p role="status">Design unavailable</p>}
+      {error&&<p className="sk-checkout-error" role="alert">{error}</p>}
+    </div>
+    {customerOpen&&<section id="sk-personalise-customer" className="sk-checkout-panel sk-checkout-customer sk-personalise-customer">
         <h2>Your details</h2>
         {error&&<p className="sk-checkout-error" role="alert">{error}</p>}
-        <form onSubmit={submit}>
-          {templateState==='error'&&<p role="alert">Could not load personalisation settings. Reload before ordering.</p>}
-          {template && <DesignEditor key={template.version} productId={productId} template={template}
-            values={values} onChange={setValues} inCheckout disabled={busy} />}
+        <form id="sk-personalise-order-form" onSubmit={submit}>
           <label>Full name<input required maxLength="80" minLength="2" autoComplete="name"
             placeholder="Your name" value={form.name}
             onChange={e=>setForm({...form,name:e.target.value})}/></label>
@@ -226,14 +213,9 @@ function ProductCheckout({ productId, queryQuantity }) {
               onChange={e=>setCustom({...custom,artworkNotes:e.target.value})}/></label>
             <p>Share artwork files with our team on WhatsApp after submitting the request.</p>
           </details>
-          <button className="sk-checkout-pay" type="submit"
-            disabled={busy||loading||!product||!validQuantity||estimateLoading||templateState!=='ready'}>
-            {busy?'Saving…':'Save order & continue to WhatsApp'}
-          </button>
+
         </form>
-        <a className="sk-checkout-whatsapp" href={waLink} target="_blank" rel="noopener noreferrer">
-          <FaWhatsapp/> Chat about this design
-        </a>
+
         <p className="sk-checkout-note">
           Payment is arranged with the studio on WhatsApp after the final quotation.
           {' '}Custom print production starts after artwork approval.
@@ -241,7 +223,18 @@ function ProductCheckout({ productId, queryQuantity }) {
         <Link className="sk-order-policy-link" to="/order-information">
           Ordering, delivery and cancellation information
         </Link>
-      </section>
+      </section>}
+    <div className="sk-personalise-orderbar">
+      <div className="sk-personalise-orderbar-inner">
+        <label className="sk-personalise-quantity">Quantity
+          {tiers.length>0?<select aria-label="Quantity" value={tiers.some(t=>Number(t.minQty)===quantity)?qty:'custom'} onChange={e=>e.target.value==='custom'?(setQuantityTouched(true),setQty('')):selectQuantity(e.target.value)}>
+            {tiers.map((tier,i)=><option key={i} value={tier.minQty}>{tier.minQty} pcs</option>)}<option value="custom">Custom</option>
+          </select>:null}
+          {(!tiers.length||!tiers.some(t=>Number(t.minQty)===quantity))&&<input aria-label="Custom quantity" type="number" min="1" max="100000" step="1" inputMode="numeric" value={qty} onChange={e=>{setQuantityTouched(true);setQty(e.target.value);}}/>}
+        </label>
+        <div className="sk-personalise-total" aria-live="polite"><span>Total</span><strong>{accurateTotal!==null?rupees(accurateTotal):estimatedBasePaise!==null?rupees(estimatedBasePaise):'Quote'}</strong>{accurateTotal===null&&estimatedBasePaise!==null&&<small>Before tax/delivery</small>}</div>
+        {customerOpen?<button className="sk-checkout-pay" form="sk-personalise-order-form" type="submit" disabled={!canOrder}>{busy?'Saving…':'Order on WhatsApp'}</button>:<button className="sk-checkout-pay" type="button" disabled={!canOrder} onClick={openCustomer}>Order on WhatsApp</button>}
+      </div>
     </div>
   </main>;
 }
