@@ -134,6 +134,8 @@ function ProductCheckout({ productId, queryQuantity }) {
   }
   async function saveEnquiry(){
     if(!product||!validQuantity)throw Error('Select a valid design and quantity.');
+    const missing=template?.pages.flatMap(page=>page.fields).find(field=>field.required&&!String(values[field.id]??field.defaultValue??'').trim());
+    if(missing)throw Error('Please complete '+missing.label+' using the editing buttons.');
     const r=await api.post('/api/orders/enquiries',
       {productId,quantity,customer:buyer,customization,...(template?{personalisation:{version:template.version,values}}:{})},{timeout:25000});
     if(!r.data?.orderRef||!r.data?.trackingToken)throw Error('Order reference missing.');
@@ -188,6 +190,7 @@ function ProductCheckout({ productId, queryQuantity }) {
     </div>
     {customerOpen&&<section id="sk-personalise-customer" className="sk-checkout-panel sk-checkout-customer sk-personalise-customer">
         <h2>Your details</h2>
+        {error&&<p className="sk-checkout-error" role="alert">{error}</p>}
         <form id="sk-personalise-order-form" onSubmit={submit}>
           <label>Full name<input required maxLength="80" minLength="2" autoComplete="name"
             placeholder="Your name" value={form.name}
@@ -224,7 +227,7 @@ function ProductCheckout({ productId, queryQuantity }) {
     <div className="sk-personalise-orderbar">
       <div className="sk-personalise-orderbar-inner">
         <label className="sk-personalise-quantity">Quantity
-          {tiers.length>0?<select aria-label="Quantity" value={tiers.some(t=>Number(t.minQty)===quantity)?qty:'custom'} onChange={e=>e.target.value==='custom'?setQty(''):selectQuantity(e.target.value)}>
+          {tiers.length>0?<select aria-label="Quantity" value={tiers.some(t=>Number(t.minQty)===quantity)?qty:'custom'} onChange={e=>e.target.value==='custom'?(setQuantityTouched(true),setQty('')):selectQuantity(e.target.value)}>
             {tiers.map((tier,i)=><option key={i} value={tier.minQty}>{tier.minQty} pcs</option>)}<option value="custom">Custom</option>
           </select>:null}
           {(!tiers.length||!tiers.some(t=>Number(t.minQty)===quantity))&&<input aria-label="Custom quantity" type="number" min="1" max="100000" step="1" inputMode="numeric" value={qty} onChange={e=>{setQuantityTouched(true);setQty(e.target.value);}}/>}
