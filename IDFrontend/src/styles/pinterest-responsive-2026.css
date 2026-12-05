@@ -620,3 +620,22 @@
 .sk-personalise-total strong{font-size:clamp(15px,4.5vw,23px);color:#222;font-weight:800;overflow-wrap:anywhere;}
 .sk-personalise-total small{font-size:10px;line-height:1.1;}
 .sk-personalise-orderbar .sk-checkout-pay{flex:0 1 auto;min-height:48px;max-width:52%;border:0;border-radius:999px;padding:10px 14px;font-weight:800;font-size:clamp(12px,3.6vw,16px);line-height:1.2;text-align:center;}
+
+.sk-public-calendar-year { margin-inline-start: auto; padding: 6px 12px; border-radius: 999px; background: #f3f3f3; }
+.sk-public-calendar { overflow: hidden; border: 1px solid #e5deea; border-radius: 22px; background: #faf8fc; text-align: center; }
+.sk-public-calendar > header,.sk-public-calendar > footer { display: grid; gap: 3px; padding: 14px; overflow-wrap: anywhere; }
+.sk-public-calendar > header { background: #ebe0f3; color: #502467; }
+.sk-public-calendar > footer { background: #5e3471; color: #fff; }
+.sk-public-calendar-months { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 8px; padding: clamp(8px,2vw,20px); }
+.sk-public-calendar table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.sk-public-calendar caption { font-weight: 750; padding: 0 0 8px; }
+.sk-public-calendar th { font-size: clamp(8px,2vw,12px); }
+.sk-public-calendar td { height: clamp(26px,6vw,48px); border: 1px solid #e4dae9; font-size: clamp(10px,2.6vw,17px); }
+.sk-public-calendar--wall td { height: clamp(36px,9vw,68px); }
+.sk-public-calendar td:first-child,.sk-public-calendar th:first-child { color: #a02340; }
+.sk-personalise-groups svg { display: inline-block; vertical-align: middle; margin-inline-end: 3px; }
+.sk-public-calendar-fields,.sk-personalise-public-matter { margin-block: 14px; padding: 12px; border: 1px solid #e6e6e6; border-radius: 14px; }
+.sk-personalise-public-matter summary { cursor: pointer; font-weight: 700; }
+.sk-public-calendar-fields label,.sk-personalise-public-matter label,.sk-public-calendar-language { display: grid; gap: 4px; margin-block: 9px; }
+.sk-public-calendar-fields input,.sk-personalise-public-matter :is(input,textarea),.sk-public-calendar-language select { width: 100%; padding: 9px 12px; border: 1px solid #ccc; border-radius: 8px; }
+.sk-personalise-orderbar a.sk-checkout-pay { display: grid; place-items: center; text-decoration: none; }
