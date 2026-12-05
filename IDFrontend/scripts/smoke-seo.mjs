@@ -319,7 +319,7 @@ assert(checkoutSource.includes('sk-personalise-quantity') &&
   checkoutSource.includes('DesignEditor') &&
   checkoutSource.includes('templateState') &&
   checkoutSource.includes('saveEnquiry') &&
-  checkoutSource.includes('sk-checkout-extra') &&
+  checkoutSource.includes('sk-personalise-public-matter') &&
   checkoutSource.includes('Full name') &&
   checkoutSource.includes('Mobile number') &&
   checkoutSource.includes('findUnitPrice(product,quantity)'),

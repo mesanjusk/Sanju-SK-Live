@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from 'react';
 import {Link,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
-import {FaArrowLeft,FaWhatsapp,FaCheckCircle,FaChevronDown} from 'react-icons/fa';
+import {FaArrowLeft,FaWhatsapp,FaCheckCircle} from 'react-icons/fa';
 import api from '../api';
 import {trackAnalyticsEvent} from '../hooks/useAnalytics';
 import SEO from '../components/SEO';
@@ -182,8 +182,20 @@ function ProductCheckout({ productId, queryQuantity }) {
             <select aria-label="Artwork" value={activeImage} onChange={e=>setImageIndex(Number(e.target.value))}>{images.map((_,i)=><option key={i} value={i}>Design {i+1}</option>)}</select>
             <button type="button" aria-label="Next artwork" onClick={()=>setImageIndex((activeImage+1)%images.length)}>›</button>
           </div><div className="sk-personalise-dots">{images.map((_,i)=><button type="button" key={i} aria-label={'Design '+(i+1)} aria-pressed={i===activeImage} onClick={()=>setImageIndex(i)}/>)}</div></>}
-          {templateState==='ready'&&product&&<button type="button" className="sk-personalise-matter" onClick={openCustomer}>✎ Edit matter / instructions</button>}
         </>}
+      {templateState==='ready'&&product&&<details className="sk-personalise-public-matter">
+            <summary>✎ Edit matter / instructions</summary>
+            <label>Size<input maxLength="80" value={custom.size}
+              onChange={e=>setCustom({...custom,size:e.target.value})}/></label>
+            <label>Material<input maxLength="80" value={custom.material}
+              onChange={e=>setCustom({...custom,material:e.target.value})}/></label>
+            <label>Required by<input type="date" value={custom.deadline}
+              onChange={e=>setCustom({...custom,deadline:e.target.value})}/></label>
+            <label>Artwork wording / instructions<textarea rows="2" maxLength="500"
+              value={custom.artworkNotes}
+              onChange={e=>setCustom({...custom,artworkNotes:e.target.value})}/></label>
+
+          </details>}
       {templateState==='error'&&<p role="alert">Could not load personalisation settings. Reload before ordering.</p>}
       {!loading&&!product&&<p role="status">Design unavailable</p>}
       {error&&<p className="sk-checkout-error" role="alert">{error}</p>}
@@ -200,19 +212,7 @@ function ProductCheckout({ productId, queryQuantity }) {
             placeholder="10-digit mobile number" value={form.phone}
             onChange={e=>setForm({...form,phone:e.target.value.replace(/[^0-9]/g,'')})}/></label>
           <label>Delivery address (optional)<textarea rows="2" maxLength="500" value={form.address} onChange={e=>setForm({...form,address:e.target.value})}/></label>
-          <details className="sk-checkout-extra">
-            <summary>Customise design (optional) <FaChevronDown aria-hidden="true"/></summary>
-            <label>Size<input maxLength="80" value={custom.size}
-              onChange={e=>setCustom({...custom,size:e.target.value})}/></label>
-            <label>Material<input maxLength="80" value={custom.material}
-              onChange={e=>setCustom({...custom,material:e.target.value})}/></label>
-            <label>Required by<input type="date" value={custom.deadline}
-              onChange={e=>setCustom({...custom,deadline:e.target.value})}/></label>
-            <label>Artwork wording / instructions<textarea rows="2" maxLength="500"
-              value={custom.artworkNotes}
-              onChange={e=>setCustom({...custom,artworkNotes:e.target.value})}/></label>
-            <p>Share artwork files with our team on WhatsApp after submitting the request.</p>
-          </details>
+
 
         </form>
 
