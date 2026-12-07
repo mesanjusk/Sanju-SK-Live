@@ -1,3 +1,4 @@
+import { storefrontPdfSlugPrefix } from "@/lib/wedding-pdf";
 import { getProjectGeminiKey } from "@/lib/project-gemini";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -54,7 +55,7 @@ export default async function ManageGuestInvitationPage({
         orderBy: { createdAt: "desc" },
         include: { videoTemplate: { select: { name: true } } },
       }),
-      db.theme.findMany({ where: { type: "PDF" }, orderBy: { sortOrder: "asc" } }),
+      db.theme.findMany({ where: { type: "PDF", NOT: { slug: { startsWith: storefrontPdfSlugPrefix } } }, orderBy: { sortOrder: "asc" } }),
       invitation.pdfThemeId
         ? db.theme.findUnique({
             where: { id: invitation.pdfThemeId },

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { PDF_PAGE_SIZES, pdfTemplatePagesSchema, type PdfPlaceholder, type PdfTemplatePage } from "@/lib/validations/pdf-template";
 
+export const storefrontPdfSlugPrefix = "sk-wedding-pdf-";
+
 export const maxPdfPages = 16;
 export const draftPagesSchema = z.array(z.object({
   id: z.string().min(1).max(100),

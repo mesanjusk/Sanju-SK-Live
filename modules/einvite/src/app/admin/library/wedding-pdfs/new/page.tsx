@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getAdmin } from "@/lib/admin-guard";
-import { backgroundUrl } from "@/lib/wedding-pdf";
+import { backgroundUrl, storefrontPdfSlugPrefix } from "@/lib/wedding-pdf";
 import { Button } from "@/components/ui/button";
 
 async function createTemplate(data: FormData) {
@@ -12,7 +12,7 @@ async function createTemplate(data: FormData) {
   const name = z.string().trim().min(1).max(80).parse(data.get("name"));
   const description = z.string().trim().max(500).parse(data.get("description"));
   const previewImage = backgroundUrl(String(data.get("cover") ?? ""));
-  const slug = "wedding-pdf-" + randomUUID();
+  const slug = storefrontPdfSlugPrefix + randomUUID();
   const theme = await db.theme.create({ data: {
     name, slug, description, previewImage, type: "PDF", eventCategory: "wedding",
     colorPalette: { primary: "#56354d", accent: "#9b6d46", background: "#fffaf4" },

@@ -1,3 +1,4 @@
+import { storefrontPdfSlugPrefix } from "@/lib/wedding-pdf";
 import { NextResponse } from "next/server";
 
 import { db } from "@/lib/db";
@@ -62,8 +63,8 @@ export async function GET(
   const exportMode = searchParams.get("mode");
   let designOverride: (PdfThemeRow & { templates: { pages: unknown }[] }) | null = null;
   if (requestedDesign) {
-    const theme = await db.theme.findUnique({
-      where: { slug: requestedDesign },
+    const theme = await db.theme.findFirst({
+      where: { slug: requestedDesign, NOT: { slug: { startsWith: storefrontPdfSlugPrefix } } },
       select: { ...THEME_SELECT, templates: { select: { pages: true } } },
     });
     if (!theme) {
