@@ -9,7 +9,7 @@ export default async function PdfStudioLayout({ children }: { children: React.Re
   if (!admin) redirect("/login?studio=pdf");
   return <main className="mx-auto max-w-7xl space-y-5 px-4 py-6">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-      <Link href="/admin">← SANJUSK Admin</Link><span>{admin.name}</span>
+      <Link href="/admin?tab=overview" target="_top">← SANJUSK Admin</Link><span>{admin.name}</span>
     </header>
     {children}
   </main>;

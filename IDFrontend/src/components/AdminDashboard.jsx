@@ -177,7 +177,7 @@ export default function AdminDashboard() {
   const [collapsed, setCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState(() => {
     const tab = new URLSearchParams(window.location.search).get('tab');
-    return ['listings','templates','users','orders','calendar','wedding-pdfs','einvite'].includes(tab)
+    return ['overview','listings','templates','users','orders','calendar','wedding-pdfs','einvite'].includes(tab)
       ? tab
       : localStorage.getItem('adminTab') || 'overview';
   });
