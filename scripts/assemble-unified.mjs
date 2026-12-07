@@ -45,7 +45,7 @@ write(invitationLanding,read(invitationLanding)
  .replace('url: "/",','url: "https://www.sanjusk.in/invitations",'));
 for(const p of ['robots.ts','sitemap.ts'])rmSync(join(zone,p),{force:true});
 // Rewrite invitation-specific admin paths, not the existing store API.
-modify(join(out,'src'),(s,p)=>s.replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/invitation-admin')
+modify(join(out,'src'),(s,p)=>p.includes('/wedding-pdf-admin/')?s:s.replace(/(["'`])\/admin(?=[/?#"'`$])/g,'$1/invitation-admin')
  .replace(/(["'`])\/contact(?=[/?#"'`$])/g,'$1/invitation-contact')
  .replace(/"\/admin\/:path\*"/g,'"/invitation-admin/:path*"')
  .replace(/callbackUrl=\/admin\b/g,'callbackUrl=/invitation-admin')

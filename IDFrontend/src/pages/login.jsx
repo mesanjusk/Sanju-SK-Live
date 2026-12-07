@@ -1,15 +1,32 @@
-import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { FaWhatsapp, FaEye, FaEyeSlash, FaLock, FaUser } from 'react-icons/fa';
 import api from '../api';
 
+async function enterPdfStudio(token) {
+  const response = await fetch('/_sk-store/api/pdf-studio-auth/session', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) throw new Error('Wedding PDF Studio requires a SANJUSK administrator account.');
+  window.location.replace('/wedding-pdf-admin');
+}
+
 export default function Login() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const studio = import.meta.env.VITE_SK_STORE_EMBEDDED === '1' && params.get('studio') === 'pdf';
   const [User_name, setUser_Name] = useState('');
   const [Password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const token = studio && localStorage.getItem('authToken');
+    if (!token) return;
+    setLoading(true);
+    enterPdfStudio(token).catch(problem => setError(problem.message)).finally(() => setLoading(false));
+  }, [studio]);
 
   async function submit(e) {
     e.preventDefault();
@@ -24,6 +41,10 @@ export default function Login() {
       if (data.token) localStorage.setItem('authToken', data.token);
       if (data.role) localStorage.setItem('userRole', data.role);
       if (data.permissions) localStorage.setItem('userPermissions', JSON.stringify(data.permissions));
+      if (studio) {
+        try { await enterPdfStudio(data.token); } catch (problem) { setError(problem.message); }
+        return;
+      }
       navigate('/admin', { state: { id: User_name } });
     } catch {
       setError('Login failed. Please try again.');

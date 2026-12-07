@@ -4,15 +4,17 @@ import { useState, useTransition } from "react";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 
-import { setThemePublicationAction } from "@/lib/actions/admin";
+import { publishWeddingPdfAction, setThemePublicationAction } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
 
 export function ThemePublicationToggle({
   themeId,
   isPublished,
+  weddingPdf = false,
 }: {
   themeId: string;
   isPublished: boolean;
+  weddingPdf?: boolean;
 }) {
   const [published, setPublished] = useState(isPublished);
   const [pending, startTransition] = useTransition();
@@ -20,7 +22,7 @@ export function ThemePublicationToggle({
   function togglePublication() {
     if (pending) return;
     startTransition(async () => {
-      const result = await setThemePublicationAction(themeId, !published);
+      const result = await (weddingPdf ? publishWeddingPdfAction : setThemePublicationAction)(themeId, !published);
       if (!result.success) {
         toast.error(result.error ?? "Could not update theme visibility");
         return;
