@@ -27,6 +27,16 @@ const PROTECTED_PREFIXES = ["/dashboard", "/admin"];
  */
 export default auth((req) => {
   const { pathname } = req.nextUrl;
+  if (process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED === "1" && !req.auth?.user) {
+    const library = "/admin/library";
+    const legacyPdf = library + "/pdf-themes";
+    const target = pathname === library + "/themes" || pathname === legacyPdf
+      ? "/wedding-pdf-admin"
+      : pathname === library + "/wedding-pdfs/new" ? "/wedding-pdf-admin/new"
+      : pathname.startsWith(legacyPdf + "/") && /^[a-f0-9]{24}$/i.test(pathname.slice(legacyPdf.length + 1))
+        ? "/wedding-pdf-admin/" + pathname.slice(legacyPdf.length + 1) : null;
+    if (target) return new NextResponse(null, { status: 307, headers: { Location: target } });
+  }
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
   if (!isProtected) return NextResponse.next();
 
