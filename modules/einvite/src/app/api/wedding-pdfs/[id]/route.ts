@@ -8,6 +8,7 @@ import { draftPagesSchema, draftValuesSchema, readWeddingPages, resolveDraft } f
 const requestSchema = z.object({ pages: draftPagesSchema, values: draftValuesSchema });
 const headers = { "Cache-Control": "private, no-store" };
 export const runtime = "nodejs";
+let activeExports = 0;
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -37,13 +38,19 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   });
   if (!theme || (!theme.isPublished && !await getAdmin())) return new Response(null, { status: 404, headers });
   const pages = readWeddingPages(theme.templates[0]?.pages);
+  if (activeExports >= 2) return Response.json({ error: "The PDF studio is busy. Try again shortly." },
+    { status: 503, headers: { ...headers, "Retry-After": "5" } });
+  activeExports++;
   try {
     const resolved = resolveDraft(pages, input.pages, input.values);
     const artwork = new Map<string, string>();
+    let imageSize = 0;
     for (const page of resolved) {
       if (!page.backgroundImageUrl || artwork.has(page.backgroundImageUrl)) continue;
       const image = await fetchPdfImage(page.backgroundImageUrl, "error");
       if (!image) return Response.json({ error: "A page background is temporarily unavailable." }, { status: 503, headers });
+      imageSize += image.length;
+      if (imageSize > 16 * 1024 * 1024) return Response.json({ error: "This template has too much background artwork for one PDF." }, { status: 422, headers });
       artwork.set(page.backgroundImageUrl, image);
     }
     const pdf = await buildInvitationPdf(resolved.map(page => ({ ...page,
@@ -55,5 +62,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   } catch (error) {
     return Response.json({ error: error instanceof Error && ["Fill in ", "Include ", "The selected "].some(prefix => error.message.startsWith(prefix))
       ? error.message : "The PDF could not be generated." }, { status: 422, headers });
-  }
+  } finally { activeExports--; }
 }
