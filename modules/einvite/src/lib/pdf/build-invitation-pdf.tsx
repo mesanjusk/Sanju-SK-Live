@@ -87,7 +87,7 @@ function InvitationPdfDocument({ pages, data }: { pages: PdfTemplatePage[]; data
       {pages.map((page) => {
         const { width, height } = PDF_PAGE_SIZES[page.size];
         return (
-          <Page key={page.id} wrap={false} size={[width, height]} style={[styles.page, { backgroundColor: page.backgroundColor }]}>
+          <Page key={page.id} size={[width, height]} style={[styles.page, { backgroundColor: page.backgroundColor }]}>
             {page.backgroundImageUrl && (
               // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's Image is a PDF primitive, not an HTML <img>
               <Image style={styles.background} src={page.backgroundImageUrl.startsWith("data:") ? page.backgroundImageUrl : toPdfSafeImageUrl(page.backgroundImageUrl)} />
