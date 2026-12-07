@@ -77,7 +77,7 @@ const apiPath=join(shopDir,'api.js');
 write(apiPath,read(apiPath).replace("axios.defaults.baseURL =\n  ", "axios.defaults.baseURL = process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED === '1' ? '/_sk-store' :\n  ").replace('axios.interceptors.request.use((config) => {', "axios.interceptors.request.use((config) => {\n  if(process.env.NEXT_PUBLIC_SK_PREVIEW==='1'&&!['get','head'].includes(String(config.method||'get').toLowerCase())&&!(String(config.method).toLowerCase()==='post'&&config.url==='/api/users/login')) return Promise.reject(new Error('Staging is read-only. Use the live site to place orders.'));\n"));
 const adminPath=join(shopDir,'components/AdminDashboard.jsx');
 let admin=read(adminPath);admin="import UnifiedStatus from './UnifiedStatus';\n"+admin;
-admin=admin.replace("{ key: 'calendar',", "{ key: 'unified', label: 'Unified workspace', Icon: Inventory2Icon, permission: 'canManageUsers' },\n  { key: 'calendar',").replace("case 'calendar':", "case 'unified': return <UnifiedStatus/>;\n      case 'calendar':").replace("'orders','calendar'].includes", "'orders','calendar','unified'].includes").replace("item.key!=='calendar'||userRole==='admin'", "!['calendar','unified'].includes(item.key)||userRole==='admin'");
+admin=admin.replace("{ key: 'calendar',", "{ key: 'unified', label: 'Unified workspace', Icon: Inventory2Icon, permission: 'canManageUsers' },\n  { key: 'calendar',").replace("case 'calendar':", "case 'unified': return <UnifiedStatus/>;\n      case 'calendar':").replace("'orders','calendar','wedding-pdfs','einvite'].includes", "'orders','calendar','wedding-pdfs','einvite','unified'].includes").replace("item.key!=='calendar'||userRole==='admin'", "!['calendar','unified'].includes(item.key)||userRole==='admin'");
 write(adminPath,admin);
 const shopZone=join(invApp,'(shop)');mkdirSync(shopZone,{recursive:true});
 const dist=join(shop,'dist'),assetDir=join(dist,'assets');
@@ -142,6 +142,12 @@ const options=`poweredByHeader: false,
         { key: "X-Frame-Options", value: "DENY" },
         ${preview ? 'noIndex,' : ''}
       ] },
+      ...${preview ? '[]' : '["/wedding-pdf-admin/:path*", "/calendar/admin/:path*", "/invitation-admin/:path*", "/sign-in"]'}.map(source => ({
+        source, headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        ],
+      })),
       ...privatePaths.map(path => ({
         source: path.replace(/\\/$/, "") + "/:path*",
         headers: [noIndex, { key: "Cache-Control", value: "private, no-store" }],
