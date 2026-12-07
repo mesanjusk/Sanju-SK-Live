@@ -41,7 +41,7 @@ export default auth((req) => {
   if (!isProtected) return NextResponse.next();
 
   if (!req.auth?.user) {
-    const signInUrl = new URL("/sign-in", req.nextUrl.origin);
+    const signInUrl = new URL("/sign-in", process.env.PUBLIC_ORIGIN || req.nextUrl.origin);
     signInUrl.searchParams.set("callbackUrl", pathname);
     return NextResponse.redirect(signInUrl);
   }

@@ -39,6 +39,7 @@ import InboxManager from '../pages/admin/InboxManager';
 import VideoManager from '../pages/admin/VideoManager';
 import OrdersManager from '../pages/admin/OrdersManager';
 import CreateListing from './CreateListing';
+import AdminWorkspaceFrame, { EMBEDDED_ADMIN } from './AdminWorkspaceFrame';
 import CalendarWorkspace from './CalendarWorkspace';
 import TemplateStudio from '../pages/admin/TemplateStudio';
 import api from '../api';
@@ -73,6 +74,10 @@ const ALL_NAV = [
   { key: 'leads',         label: 'Leads',         Icon: LeaderboardIcon,     permission: 'canManageLeads' },
   { key: 'inbox',         label: 'WA Inbox',      Icon: InboxIcon,           permission: 'canManageWhatsApp' },
   { key: 'calendar', label: 'SK Calendar', Icon: Inventory2Icon, permission: 'canManageUsers' },
+  ...(EMBEDDED_ADMIN ? [
+    { key: 'wedding-pdfs', label: 'Wedding PDFs', Icon: ImageIcon, permission: 'canManageUsers' },
+    { key: 'einvite', label: 'E‑Invite', Icon: ImageIcon, permission: 'canManageUsers' },
+  ] : []),
   { key: 'templates', label: 'Design Templates', Icon: ImageIcon, permission: 'canManageProducts' },
   { key: 'listings',      label: 'Products',      Icon: Inventory2Icon,      permission: 'canManageProducts' },
   { key: 'videos',        label: 'Videos',        Icon: VideoLibraryIcon,    permission: 'canManageProducts' },
@@ -172,7 +177,7 @@ export default function AdminDashboard() {
   const [collapsed, setCollapsed] = useState(false);
   const [activeTab, setActiveTab] = useState(() => {
     const tab = new URLSearchParams(window.location.search).get('tab');
-    return ['listings','templates','users','orders','calendar'].includes(tab)
+    return ['listings','templates','users','orders','calendar','wedding-pdfs','einvite'].includes(tab)
       ? tab
       : localStorage.getItem('adminTab') || 'overview';
   });
@@ -182,7 +187,8 @@ export default function AdminDashboard() {
   const permissions = getPermissions();
 
   // Filter nav items based on user permissions
-  const NAV = ALL_NAV.filter((item) => permissions[item.permission] !== false && (item.key!=='calendar'||userRole==='admin'));
+  const workspaceTabs = ['calendar', 'wedding-pdfs', 'einvite'];
+  const NAV = ALL_NAV.filter((item) => (!workspaceTabs.includes(item.key) || userRole === 'admin') && permissions[item.permission] !== false && (item.key!=='calendar'||userRole==='admin'));
 
   // Auth guard
   useEffect(() => {
@@ -209,6 +215,10 @@ export default function AdminDashboard() {
 
   const handleTab = (key) => {
     setActiveTab(key);
+    const url = new URL(window.location.href);
+    if (workspaceTabs.includes(key)) url.searchParams.set('tab', key);
+    else url.searchParams.delete('tab');
+    window.history.replaceState(window.history.state, '', url);
     localStorage.setItem('adminTab', key);
     if (isMobile) setMobileOpen(false);
   };
@@ -228,12 +238,15 @@ export default function AdminDashboard() {
   const drawerWidth = isMobile ? DRAWER_WIDTH : (collapsed ? MINI_WIDTH : DRAWER_WIDTH);
 
   const renderContent = () => {
+    if (workspaceTabs.includes(activeTab) && userRole !== 'admin') return null;
     switch (activeTab) {
       case 'overview':      return <Overview onNavigate={handleTab} />;
       case 'analytics':     return <PageContainer title="Analytics" breadcrumb={['Admin', 'Analytics']}><AnalyticsPage /></PageContainer>;
       case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager /></PageContainer>;
       case 'leads':         return <PageContainer title="Leads" breadcrumb={['Admin', 'Leads']}><LeadsManager /></PageContainer>;
-      case 'calendar':      return <CalendarWorkspace />;
+      case 'calendar':      return EMBEDDED_ADMIN ? <AdminWorkspaceFrame key="calendar" workspace="calendar" /> : <CalendarWorkspace />;
+      case 'wedding-pdfs':  return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="weddingPdf" workspace="weddingPdf" />;
+      case 'einvite':       return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="einvite" workspace="einvite" />;
       case 'templates':     return <TemplateStudio />;
       case 'listings':      return <CreateListing />;
       case 'videos':        return <VideoManager />;
