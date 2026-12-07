@@ -1,5 +1,6 @@
 "use server";
 
+import { canManageWeddingPdfs } from "@/lib/pdf-studio-auth";
 import { backgroundUrl, readWeddingPages } from "@/lib/wedding-pdf";
 
 import { revalidatePath } from "next/cache";
@@ -175,12 +176,27 @@ export async function setThemePublicationAction(
  * placeholders per page) onto its auto-created Template row. Website
  * themes don't use this — their layout is just `sectionOrder`.
  */
+export async function publishWeddingPdfAction(themeId: string, isPublished: boolean): Promise<ActionResult> {
+  if (!await canManageWeddingPdfs()) return { success: false, error: "Admin access required." };
+  const theme = await db.theme.findFirst({
+    where: { id: themeId, type: "PDF" },
+    select: { id: true, templates: { select: { pages: true }, orderBy: { createdAt: "asc" }, take: 1 } },
+  });
+  if (!theme) return { success: false, error: "PDF theme not found." };
+  if (isPublished && !readWeddingPages(theme.templates[0]?.pages).length)
+    return { success: false, error: "Save a PDF page layout before publishing." };
+  await db.theme.update({ where: { id: theme.id }, data: { isPublished } });
+  revalidatePath("/wedding-pdf-admin");
+  revalidatePath("/wedding-pdfs");
+  revalidatePath("/admin/library/themes");
+  return { success: true, data: undefined };
+}
+
 export async function upsertPdfTemplatePagesAction(input: {
   themeId: string;
   pages: PdfTemplatePage[];
 }): Promise<ActionResult> {
-  const session = await requireAdmin();
-  if (!session) return { success: false, error: "Admin access required." };
+  if (!await canManageWeddingPdfs()) return { success: false, error: "Admin access required." };
 
   const theme = await db.theme.findUnique({ where: { id: input.themeId } });
   if (!theme || theme.type !== "PDF")

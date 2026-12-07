@@ -213,12 +213,15 @@ export default function AdminDashboard() {
     if (isMobile) setMobileOpen(false);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     localStorage.removeItem('User_name');
     localStorage.removeItem('adminTab');
     localStorage.removeItem('authToken');
     localStorage.removeItem('userRole');
     localStorage.removeItem('userPermissions');
+    if (import.meta.env.VITE_SK_STORE_EMBEDDED === '1') {
+      await fetch('/_sk-store/api/pdf-studio-auth/session', { method: 'DELETE', signal: AbortSignal.timeout(4000) }).catch(() => {});
+    }
     window.location.replace('/login');
   };
 

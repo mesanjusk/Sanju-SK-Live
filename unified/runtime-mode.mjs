@@ -38,7 +38,7 @@ export const privatePaths = [
   '/addInsta', '/addSize', '/addReligion', '/addSEOT', '/addSEOD', '/addSEOK', '/addUser', '/addConfi',
   '/listing', '/list', '/allListing', '/SocialMedia',
   '/api/', '/_sk-store/', '/calendar/admin', '/calendar/c/', '/calendar/api/', '/c/',
-  '/invitation-admin', '/e/', '/dashboard', '/design/', '/manage/', '/invite/',
+  '/invitation-admin', '/wedding-pdf-admin', '/e/', '/dashboard', '/design/', '/manage/', '/invite/',
   '/sign-in', '/sign-up', '/forgot-password', '/reset-password',
 ];
 

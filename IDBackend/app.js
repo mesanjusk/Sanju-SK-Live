@@ -22,6 +22,7 @@ import inboxRoutes from './routes/inboxRoutes.js';
 import videoRoutes from './routes/videoRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import printTemplateRoutes from './routes/printTemplates.js';
+import pdfStudioAuth from './routes/pdfStudioAuth.js';
 import calendarAuthRoutes from './routes/calendarAuth.js';
 import {verifyToken} from './utils/authMiddleware.js';
 import seoRoutes from './routes/seoRoutes.js';
@@ -95,6 +96,7 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use('/api/orders', orderRoutes);
   app.use('/api/print-templates',printTemplateRoutes);
   app.use('/api/calendar-auth',calendarAuthRoutes);
+  app.use('/api/pdf-studio-auth',pdfStudioAuth);
 
   app.get('/api/ping', (req, res) => res.status(200).send('✅ Backend is alive!'));
   return app;

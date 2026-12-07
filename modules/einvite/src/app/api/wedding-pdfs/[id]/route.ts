@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getAdmin } from "@/lib/admin-guard";
+import { canManageWeddingPdfs } from "@/lib/pdf-studio-auth";
 import { buildInvitationPdf } from "@/lib/pdf/build-invitation-pdf";
 import { fetchPdfImage } from "@/lib/pdf/images";
 import { draftPagesSchema, draftValuesSchema, readWeddingPages, resolveDraft } from "@/lib/wedding-pdf";
@@ -36,7 +36,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     where: { id, type: "PDF" },
     select: { slug: true, isPublished: true, templates: { select: { pages: true }, orderBy: { createdAt: "asc" }, take: 1 } },
   });
-  if (!theme || (!theme.isPublished && !await getAdmin())) return new Response(null, { status: 404, headers });
+  if (!theme || (!theme.isPublished && !await canManageWeddingPdfs())) return new Response(null, { status: 404, headers });
   const pages = readWeddingPages(theme.templates[0]?.pages);
   if (activeExports >= 2) return Response.json({ error: "The PDF studio is busy. Try again shortly." },
     { status: 503, headers: { ...headers, "Retry-After": "5" } });

@@ -34,7 +34,7 @@ export default async function AdminThemesPage() {
             New theme
           </Link>
         </Button>
-        <Button variant="outline" asChild><Link href="/admin/library/wedding-pdfs/new">New wedding PDF</Link></Button>
+        <Button variant="outline" asChild><Link href={process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED === "1" ? "/wedding-pdf-admin/new" : "/admin/library/wedding-pdfs/new"}>New wedding PDF</Link></Button>
       </PageHeader>
 
       <Card className="border-violet-200/70 bg-violet-50/50">
@@ -143,7 +143,7 @@ export default async function AdminThemesPage() {
                       fallbackPalette={palette}
                     />
                   </div>
-                  {theme.type === "PDF" && <Button variant="outline" asChild><Link href={`/admin/library/pdf-themes/${theme.id}`}>Edit PDF pages</Link></Button>}
+                  {theme.type === "PDF" && <Button variant="outline" asChild><Link href={process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED === "1" ? `/wedding-pdf-admin/${theme.id}` : `/admin/library/pdf-themes/${theme.id}`}>Edit PDF pages</Link></Button>}
                   <p className="text-muted-foreground text-xs">
                     {theme._count.invitations} website invitation(s) · {theme._count.pdfInvitations} PDF selection(s)
                   </p>
