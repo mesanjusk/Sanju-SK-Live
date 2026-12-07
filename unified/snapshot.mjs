@@ -66,9 +66,22 @@ export async function publicThemes(db) {
  return themes.map(mapTheme);
 }
 
+async function publicWeddingPdfs(db) {
+ const themes = await db.collection('einvite_themes').aggregate([
+  {$match:{type:'PDF',isPublished:true}},
+  {$sort:{sortOrder:1,_id:1}},
+  {$lookup:{from:'einvite_templates',localField:'_id',foreignField:'themeId',as:'layout',
+   pipeline:[{$sort:{createdAt:1}},{$limit:1},{$project:{pages:1}}]}},
+  {$match:{'layout.0.pages.0':{$exists:true}}},
+  {$project:{name:1,previewImage:1,pageCount:{$size:{$arrayElemAt:['$layout.pages',0]}}}},
+ ]).toArray();
+ return themes.map(theme => ({ id:String(theme._id), name:text(theme.name), pageCount:theme.pageCount,
+  image:publicThemeImage(theme.previewImage) || (/^\/wedding-pdfs\/covers\/(floral|royal)\.svg$/.test(theme.previewImage || '') ? theme.previewImage : null) }));
+}
+
 export async function publicCatalogue(db) {
- const [themes, calendars] = await Promise.all([publicThemes(db), publicCalendars(db)]);
- return { themes, calendars };
+ const [themes, calendars, weddingPdfs] = await Promise.all([publicThemes(db), publicCalendars(db), publicWeddingPdfs(db)]);
+ return { themes, calendars, weddingPdfs };
 }
 export async function readiness(db){
  const manifest=await db.collection('__sk_migration_manifest').find({_id:{$in:['snapshot:website','snapshot:calendar','snapshot:einvite']}},{projection:{state:1,verifiedAt:1}}).toArray();

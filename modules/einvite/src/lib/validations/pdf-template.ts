@@ -16,14 +16,19 @@ export const PDF_PLACEHOLDER_FIELDS = [
 ] as const;
 
 export const PDF_PAGE_SIZES = {
+  PORTRAIT: { width: 540, height: 960 },
   A4: { width: 595, height: 842 },
   LETTER: { width: 612, height: 792 },
 } as const;
 
 export const pdfPlaceholderSchema = z.object({
-  id: z.string(),
+  id: z.string().min(1).max(100),
   field: z.enum(PDF_PLACEHOLDER_FIELDS),
-  staticText: z.string().optional(), // used when field === "STATIC"
+  staticText: z.string().max(500).optional(),
+  label: z.string().trim().max(80).optional(),
+  editable: z.boolean().optional(),
+  required: z.boolean().optional(),
+  sharedKey: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).optional(), // used when field === "STATIC"
   // Position/size as a percentage (0-100) of the page — resolution-
   // independent of the exact page size, and matches how the drag editor
   // reports coordinates.
@@ -40,16 +45,19 @@ export const pdfPlaceholderSchema = z.object({
 export type PdfPlaceholder = z.infer<typeof pdfPlaceholderSchema>;
 
 export const pdfTemplatePageSchema = z.object({
-  id: z.string(),
-  backgroundImageUrl: z.string().optional(),
+  id: z.string().min(1).max(100),
+  name: z.string().trim().max(80).optional(),
+  optional: z.boolean().optional(),
+  repeatable: z.boolean().optional(),
+  backgroundImageUrl: z.string().max(2000).optional(),
   backgroundColor: z.string().default("#ffffff"),
-  size: z.enum(["A4", "LETTER"]).default("A4"),
-  placeholders: z.array(pdfPlaceholderSchema).default([]),
+  size: z.enum(["A4", "LETTER", "PORTRAIT"]).default("A4"),
+  placeholders: z.array(pdfPlaceholderSchema).max(32).default([]),
 });
 
 export type PdfTemplatePage = z.infer<typeof pdfTemplatePageSchema>;
 
-export const pdfTemplatePagesSchema = z.array(pdfTemplatePageSchema).min(1, "Add at least one page");
+export const pdfTemplatePagesSchema = z.array(pdfTemplatePageSchema).min(1, "Add at least one page").max(16);
 
 export function newPdfPage(): PdfTemplatePage {
   return {

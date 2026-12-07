@@ -1,5 +1,7 @@
 "use server";
 
+import { backgroundUrl, readWeddingPages } from "@/lib/wedding-pdf";
+
 import { revalidatePath } from "next/cache";
 
 import { auth } from "@/lib/auth";
@@ -152,11 +154,11 @@ export async function setThemePublicationAction(
 
   const theme = await db.theme.findUnique({
     where: { id: themeId },
-    select: { id: true, type: true },
+    select: { id: true, type: true, templates: { select: { pages: true }, orderBy: { createdAt: "asc" }, take: 1 } },
   });
   if (!theme) return { success: false, error: "Theme not found" };
-  if (isPublished && theme.type !== "WEBSITE") {
-    return { success: false, error: "Only website themes can be published here" };
+  if (isPublished && theme.type === "PDF" && !readWeddingPages(theme.templates[0]?.pages).length) {
+    return { success: false, error: "Save a PDF page layout before publishing." };
   }
 
   await db.theme.update({ where: { id: theme.id }, data: { isPublished } });
@@ -192,7 +194,10 @@ export async function upsertPdfTemplatePagesAction(input: {
     };
   }
 
-  const template = await db.template.findFirst({ where: { themeId: theme.id } });
+  if (!readWeddingPages(parsed.data).length) return { success: false, error: "Keep at least one required page and use distinct page IDs." };
+  if (parsed.data.some(page => page.backgroundImageUrl && !backgroundUrl(page.backgroundImageUrl)))
+    return { success: false, error: "Use an uploaded Cloudinary image for each background." };
+  const template = await db.template.findFirst({ where: { themeId: theme.id }, orderBy: { createdAt: "asc" } });
   if (!template)
     return { success: false, error: "This theme has no template row yet." };
 

@@ -34,12 +34,12 @@ export default async function AdminThemesPage() {
             New theme
           </Link>
         </Button>
+        <Button variant="outline" asChild><Link href="/admin/library/wedding-pdfs/new">New wedding PDF</Link></Button>
       </PageHeader>
 
       <Card className="border-violet-200/70 bg-violet-50/50">
         <CardContent className="py-4 text-sm text-violet-950">
-          One theme now drives the live website and can also be exported as PDF. Legacy PDF-only
-          themes remain listed below for compatibility, but new designs should be created once here.
+          Create a wedding PDF theme, design its pages, export a test PDF, then publish it to the storefront.
         </CardContent>
       </Card>
 
@@ -84,10 +84,9 @@ export default async function AdminThemesPage() {
                     <ThemePublicationToggle
                       themeId={theme.id}
                       isPublished={theme.isPublished}
-                      type={theme.type}
                     />
                     <Badge variant="secondary">
-                      {theme.type === "WEBSITE" ? "Web + PDF" : "Legacy PDF"}
+                      {theme.type === "WEBSITE" ? "Web + PDF" : "Wedding PDF"}
                     </Badge>
                     {theme.isPremium && <Badge variant="gold">Premium</Badge>}
                     <Button asChild variant="ghost" size="icon" className="size-8">
@@ -144,6 +143,7 @@ export default async function AdminThemesPage() {
                       fallbackPalette={palette}
                     />
                   </div>
+                  {theme.type === "PDF" && <Button variant="outline" asChild><Link href={`/admin/library/pdf-themes/${theme.id}`}>Edit PDF pages</Link></Button>}
                   <p className="text-muted-foreground text-xs">
                     {theme._count.invitations} website invitation(s) · {theme._count.pdfInvitations} PDF selection(s)
                   </p>

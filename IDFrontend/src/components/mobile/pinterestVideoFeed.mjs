@@ -41,9 +41,10 @@ export function interleaveNativeDesigns(items=[],cards=[],interval=4){
  const seen=new Set();
  const native=[];
  for(const card of cards){
-  if(!card?.key||!['calendar','invitation'].includes(card.source))continue;
+  if(!card?.key||!['calendar','invitation','wedding-pdf'].includes(card.source))continue;
   const valid=card.source==='calendar'
    ? /^\/calendar\?type=(table|wall)&format=(3|6)$/.test(card.href)
+   : card.source==='wedding-pdf' ? /^\/wedding-pdfs(?:\/[a-f0-9]{24})?$/i.test(card.href)
    : /^\/invitations\/design\/[a-f0-9]{24}$/i.test(card.href);
   if(!valid)continue;
   const key='native:'+card.source+':'+card.key;

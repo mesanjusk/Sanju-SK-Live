@@ -93,6 +93,7 @@ write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/pro
 write(join(out,'starter-theme-data.mjs'),stripTypeScriptTypes(read(join(inv,'src/lib/seed-data.ts'))));
 cpSync(join(source,'catalogue-data'),join(out,'catalogue-data'),{recursive:true});
 write(join(out,'import-print-catalogue.mjs'),read(join(source,'import-print-catalogue.mjs')));
+write(join(out,'starter-wedding-pdfs.mjs'),read(join(source,'starter-wedding-pdfs.mjs')));
 write(join(out,'starter-invitations.mjs'),read(join(source,'starter-invitations.mjs')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
 write(join(out,'empty-store.mjs'),read(join(source,'empty-store.mjs')));

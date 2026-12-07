@@ -66,7 +66,7 @@ function safeUrl(url: string): URL | null {
  * Fetches one image and returns it as a data URI react-pdf can embed, or
  * null if it isn't reachable, isn't a JPEG/PNG, or is too big. Never throws.
  */
-export async function fetchPdfImage(url: string): Promise<string | null> {
+export async function fetchPdfImage(url: string, redirect: RequestRedirect = "follow"): Promise<string | null> {
   if (!url) return null;
   // Already inlined by the caller (or an admin pasted a data URI).
   if (url.startsWith("data:")) {
@@ -79,6 +79,7 @@ export async function fetchPdfImage(url: string): Promise<string | null> {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       // The gallery is public content; no cookies should ride along.
       credentials: "omit",
+      redirect,
     });
     if (!response.ok) return null;
 
