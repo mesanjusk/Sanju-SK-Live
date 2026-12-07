@@ -12,7 +12,7 @@ export function NativeDesignPin({card,index}){
               <FaRegCalendarAlt aria-hidden="true" />
               <span>{card.title}</span>
               <small>{card.subtitle}</small>
-            </span> : <span className="sk-pin-image-unavailable">Digital invitation</span>}
+            </span> : <span className="sk-pin-image-unavailable">{card.source === 'wedding-pdf' ? 'Wedding PDF' : 'Digital invitation'}</span>}
         </a>
       </div>
       <div className="sk-pin-under">

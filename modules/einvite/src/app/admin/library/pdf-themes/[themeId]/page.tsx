@@ -5,7 +5,10 @@ import { ArrowLeft } from "lucide-react";
 
 import { db } from "@/lib/db";
 import { PdfTemplateEditor } from "@/components/admin/pdf-template-editor";
-import type { PdfTemplatePage } from "@/lib/validations/pdf-template";
+import { WeddingPdfEditor } from "@/components/guest/wedding-pdf-editor";
+import { ThemePublicationToggle } from "@/components/admin/theme-publication-toggle";
+import { readWeddingPages } from "@/lib/wedding-pdf";
+import { pdfTemplatePagesSchema } from "@/lib/validations/pdf-template";
 
 export const metadata: Metadata = { title: "Design PDF Layout" };
 
@@ -15,10 +18,12 @@ export default async function PdfTemplateEditorPage({
   params: Promise<{ themeId: string }>;
 }) {
   const { themeId } = await params;
-  const theme = await db.theme.findUnique({ where: { id: themeId }, include: { templates: true } });
+  const theme = await db.theme.findUnique({ where: { id: themeId }, include: { templates: { orderBy: { createdAt: "asc" }, take: 1 } } });
   if (!theme || theme.type !== "PDF") notFound();
 
-  const pages = (theme.templates[0]?.pages as PdfTemplatePage[] | null) ?? [];
+  const parsed = pdfTemplatePagesSchema.safeParse(theme.templates[0]?.pages);
+  const pages = parsed.success ? parsed.data : [];
+  const preview = readWeddingPages(pages);
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,7 +43,9 @@ export default async function PdfTemplateEditorPage({
         </p>
       </div>
 
+      <ThemePublicationToggle themeId={theme.id} isPublished={theme.isPublished} />
       <PdfTemplateEditor themeId={theme.id} initialPages={pages} />
+      {preview.length > 0 && <WeddingPdfEditor key={theme.templates[0]?.updatedAt.toISOString()} themeId={theme.id} pages={preview} adminPreview />}
     </div>
   );
 }

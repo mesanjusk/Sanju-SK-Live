@@ -10,18 +10,15 @@ import { Button } from "@/components/ui/button";
 export function ThemePublicationToggle({
   themeId,
   isPublished,
-  type,
 }: {
   themeId: string;
   isPublished: boolean;
-  type: "WEBSITE" | "PDF";
 }) {
   const [published, setPublished] = useState(isPublished);
   const [pending, startTransition] = useTransition();
-  const canPublish = type === "WEBSITE";
 
   function togglePublication() {
-    if (!canPublish || pending) return;
+    if (pending) return;
     startTransition(async () => {
       const result = await setThemePublicationAction(themeId, !published);
       if (!result.success) {
@@ -40,8 +37,8 @@ export function ThemePublicationToggle({
       size="sm"
       className="h-8 shrink-0 gap-1.5 rounded-full"
       aria-pressed={published}
-      aria-label={canPublish ? (published ? "Make theme private" : "Publish theme") : "PDF-only theme"}
-      disabled={!canPublish || pending}
+      aria-label={published ? "Make theme private" : "Publish theme"}
+      disabled={pending}
       onClick={togglePublication}
     >
       {pending ? (
@@ -51,7 +48,7 @@ export function ThemePublicationToggle({
       ) : (
         <EyeOff className="size-3.5" />
       )}
-      {published ? "Public" : canPublish ? "Private" : "PDF only"}
+      {published ? "Public" : "Private"}
     </Button>
   );
 }

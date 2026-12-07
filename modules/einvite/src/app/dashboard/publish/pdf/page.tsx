@@ -1,3 +1,4 @@
+import { storefrontPdfSlugPrefix } from "@/lib/wedding-pdf";
 import Link from "next/link";
 import type { Metadata } from "next";
 
@@ -25,7 +26,7 @@ export default async function PublishPdfPage({
       orderBy: { updatedAt: "desc" },
       select: { id: true, brideName: true, groomName: true },
     }),
-    db.theme.findMany({ where: { type: "PDF" }, orderBy: { sortOrder: "asc" } }),
+    db.theme.findMany({ where: { type: "PDF", NOT: { slug: { startsWith: storefrontPdfSlugPrefix } } }, orderBy: { sortOrder: "asc" } }),
   ]);
 
   if (invitations.length === 0) {

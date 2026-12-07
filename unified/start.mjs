@@ -111,6 +111,12 @@ async function connectStore() {
       await Promise.all(Object.values(mongoose.models).map(model => model.init()));
       await createFirstAdmin(mongoose);
       try {
+        const { publishStarterWeddingPdfs } = await import('./starter-wedding-pdfs.mjs');
+        await publishStarterWeddingPdfs(mongoose.connection);
+      } catch {
+        console.error('Starter wedding PDFs could not be published.');
+      }
+      try {
         const { importPrintCatalogue } = await import('./import-print-catalogue.mjs');
         await importPrintCatalogue(mongoose.connection, mongoose.mongo.BSON.EJSON);
       } catch (error) {

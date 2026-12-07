@@ -74,9 +74,18 @@ export function PdfTemplateEditor({
   }
 
   function addPage() {
+    if (pages.length >= 16) return;
     setPages((prev) => [...prev, newPdfPage()]);
     setPageIndex(pages.length);
     setSelectedId(null);
+  }
+
+  function reorderPage(direction: number) {
+    const next = pages.slice();
+    const target = pageIndex + direction;
+    [next[pageIndex], next[target]] = [next[target], next[pageIndex]];
+    setPages(next);
+    setPageIndex(target);
   }
 
   function removePage() {
@@ -188,7 +197,7 @@ export function PdfTemplateEditor({
             </Button>
           </div>
           <div className="flex items-center gap-2">
-            <IconButton label="Add page" variant="outline" onClick={addPage}>
+            <IconButton label="Add page" variant="outline" disabled={pages.length >= 16} onClick={addPage}>
               <Plus className="size-4" />
             </IconButton>
             <IconButton
@@ -273,6 +282,7 @@ export function PdfTemplateEditor({
               value={page.size}
               onChange={(e) => updatePage((p) => ({ ...p, size: e.target.value as PdfTemplatePage["size"] }))}
             >
+              <option value="PORTRAIT">9:16 portrait</option>
               <option value="A4">A4</option>
               <option value="LETTER">Letter</option>
             </select>
@@ -284,6 +294,16 @@ export function PdfTemplateEditor({
       </div>
 
       <div className="flex flex-col gap-4">
+        <fieldset className="grid gap-2 rounded border p-3">
+          <legend>Page settings</legend>
+          <label>Page or function name<Input maxLength={80} value={page.name ?? ""} onChange={e => updatePage(p => ({ ...p, name: e.target.value }))} /></label>
+          <label><input type="checkbox" checked={!!page.optional} onChange={e => updatePage(p => ({ ...p, optional: e.target.checked }))} /> Customer can hide this page</label>
+          <label><input type="checkbox" checked={!!page.repeatable} onChange={e => updatePage(p => ({ ...p, repeatable: e.target.checked }))} /> Customer can add a copy</label>
+          <div className="flex gap-2">
+            <Button variant="outline" disabled={pageIndex === 0} onClick={() => reorderPage(-1)}>Move earlier</Button>
+            <Button variant="outline" disabled={pageIndex === pages.length - 1} onClick={() => reorderPage(1)}>Move later</Button>
+          </div>
+        </fieldset>
         <Card>
           <CardContent className="flex flex-col gap-3 py-4">
             {selected ? (
@@ -308,19 +328,23 @@ export function PdfTemplateEditor({
                   </select>
                 </div>
 
-                {selected.field === "STATIC" && (
-                  <div className="grid gap-1.5">
-                    <Label className="text-xs">Text</Label>
-                    <Textarea
-                      rows={2}
-                      value={selected.staticText ?? ""}
-                      onChange={(e) =>
-                        updatePlaceholder(selected.id, (ph) => ({ ...ph, staticText: e.target.value }))
-                      }
-                    />
-                  </div>
-                )}
-
+                <label>Default text<Textarea rows={2} maxLength={500} value={selected.staticText ?? ""}
+                  onChange={e => updatePlaceholder(selected.id, ph => ({ ...ph, staticText: e.target.value }))} /></label>
+                <label><input type="checkbox" checked={selected.editable ?? selected.field !== "STATIC"}
+                  onChange={e => updatePlaceholder(selected.id, ph => ({ ...ph, editable: e.target.checked }))} /> Customer can edit</label>
+                {(selected.editable ?? selected.field !== "STATIC") && <>
+                  <label>Field label<Input maxLength={80} value={selected.label ?? ""}
+                    onChange={e => updatePlaceholder(selected.id, ph => ({ ...ph, label: e.target.value }))} /></label>
+                  <label><input type="checkbox" checked={!!selected.required}
+                    onChange={e => updatePlaceholder(selected.id, ph => ({ ...ph, required: e.target.checked }))} /> Required</label>
+                  <label>Shared field key (optional)<Input maxLength={40} value={selected.sharedKey ?? ""}
+                    onChange={e => updatePlaceholder(selected.id, ph => ({ ...ph, sharedKey: e.target.value || undefined }))} /></label>
+                  <p className="text-xs">Use the same key to share a value across pages, for example couple-names.</p>
+                </>}
+                <label>Font<select className="ml-2 rounded border p-1" value={selected.fontFamily}
+                  onChange={e => updatePlaceholder(selected.id, ph => ({ ...ph, fontFamily: e.target.value }))}>
+                  <option value="Helvetica">Sans-serif</option><option value="Times-Roman">Serif</option>
+                </select></label>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-1.5">
                     <Label className="text-xs">Font size</Label>

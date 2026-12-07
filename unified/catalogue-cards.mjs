@@ -20,3 +20,15 @@ export function invitationCard(theme) {
     href: '/invitations/design/' + encodeURIComponent(theme.id),
   };
 }
+
+export function weddingPdfCard(template) {
+  return {
+    key: template.id,
+    source: 'wedding-pdf',
+    title: template.name,
+    subtitle: 'Wedding PDF · ' + template.pageCount + ' pages',
+    keywords: 'wedding invitation card printable pdf',
+    image: template.image,
+    href: '/wedding-pdfs/' + encodeURIComponent(template.id),
+  };
+}
