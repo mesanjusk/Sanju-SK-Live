@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getStorePdfAdmin } from "@/lib/pdf-studio-auth";
+export const dynamic = "force-dynamic";
 
 export default async function PdfStudioLayout({ children }: { children: React.ReactNode }) {
   if (process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED !== "1") notFound();
