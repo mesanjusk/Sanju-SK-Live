@@ -12,7 +12,7 @@ export const draftPagesSchema = z.array(z.object({
 export const draftValuesSchema = z.record(z.string().max(205), z.string().max(500));
 export type DraftPages = z.infer<typeof draftPagesSchema>;
 
-export function backgroundUrl(value?: string) {
+export function backgroundUrl(value?: string | null) {
   try {
     const url = new URL(value ?? "");
     if (url.origin === "https://res.cloudinary.com" && !url.username && !url.password &&
