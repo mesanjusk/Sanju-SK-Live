@@ -35,7 +35,7 @@ export default auth((req) => {
       : pathname === library + "/wedding-pdfs/new" ? "/wedding-pdf-admin/new"
       : pathname.startsWith(legacyPdf + "/") && /^[a-f0-9]{24}$/i.test(pathname.slice(legacyPdf.length + 1))
         ? "/wedding-pdf-admin/" + pathname.slice(legacyPdf.length + 1) : null;
-    if (target) return new NextResponse(null, { status: 307, headers: { Location: target } });
+    if (target) return NextResponse.redirect(new URL(target, process.env.PUBLIC_ORIGIN || req.nextUrl.origin));
   }
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
   if (!isProtected) return NextResponse.next();
