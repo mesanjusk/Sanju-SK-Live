@@ -41,7 +41,7 @@ function downloadCsv(orders){
   document.body.appendChild(a);a.click();a.remove();
   URL.revokeObjectURL(url);
 }
-export default function OrdersManager(){
+export default function OrdersManager({canFinance=false}){
   const [orders,setOrders]=useState([]),[loading,setLoading]=useState(true);
   const [error,setError]=useState(''),[feedback,setFeedback]=useState('');
   const [filter,setFilter]=useState(''),[page,setPage]=useState(1),[total,setTotal]=useState(0);
@@ -109,9 +109,7 @@ export default function OrdersManager(){
           Payment verification, customer artwork approvals and collection follow-ups
         </Typography></Box>
       <Stack direction="row" spacing={1}>
-        <Button variant="outlined" disabled={!orders.length} onClick={()=>downloadCsv(orders)}>
-          Export page CSV
-        </Button>
+        {canFinance&&<Button variant="outlined" disabled={!orders.length} onClick={()=>downloadCsv(orders)}>Export page CSV</Button>}
         <Button variant="contained" onClick={refresh} disabled={loading}>Refresh</Button>
       </Stack>
     </Stack>
@@ -119,9 +117,7 @@ export default function OrdersManager(){
     {feedback&&<Alert severity="success" sx={{mb:2}} onClose={()=>setFeedback('')}>{feedback}</Alert>}
     <Stack direction="row" gap={1} flexWrap="wrap" mb={2}>
       <Chip label={'Total: '+total}/>
-      <Chip color="success" label={'Gateway paid (page): '+paid.length}/>
-      <Chip label={'Verified online collection (page): '+money(onlineTotal)}/>
-      <Chip color="warning" label={'Recorded offline (unverified): '+money(offlineTotal)}/>
+      {canFinance&&<><Chip color="success" label={'Gateway paid (page): '+paid.length}/><Chip label={'Verified online collection (page): '+money(onlineTotal)}/><Chip color="warning" label={'Recorded offline (unverified): '+money(offlineTotal)}/></>}
     </Stack>
     <Stack direction={{xs:'column',sm:'row'}} spacing={1} mb={2}>
       <TextField size="small" select label="Workflow" value={filter}
@@ -137,20 +133,17 @@ export default function OrdersManager(){
     <TableContainer component={Paper} variant="outlined" sx={{borderRadius:3}}>
       <Table size="small"><TableHead><TableRow>
         <TableCell>Order</TableCell><TableCell>Customer</TableCell>
-        <TableCell>Quantity</TableCell><TableCell>Amount</TableCell>
-        <TableCell>Payment</TableCell><TableCell>Production</TableCell><TableCell/>
+        <TableCell>Quantity</TableCell>{canFinance&&<><TableCell>Amount</TableCell><TableCell>Payment</TableCell></>}<TableCell>Production</TableCell><TableCell/>
       </TableRow></TableHead><TableBody>
-        {loading?<TableRow><TableCell colSpan={7}>Loading…</TableCell></TableRow>:
-        orders.length===0?<TableRow><TableCell colSpan={7}>No orders yet.</TableCell></TableRow>:
+        {loading?<TableRow><TableCell colSpan={canFinance?7:5}>Loading…</TableCell></TableRow>:
+        orders.length===0?<TableRow><TableCell colSpan={canFinance?7:5}>No orders yet.</TableCell></TableRow>:
         orders.map(o=><TableRow hover key={o._id} selected={selected?._id===o._id}>
           <TableCell><Typography variant="body2" fontWeight={750}>{o.title}</Typography>
             <Typography variant="caption">{o._id.slice(-9)} · {new Date(o.createdAt).toLocaleDateString('en-IN')}</Typography></TableCell>
           <TableCell><Typography variant="body2">{o.customer?.name}</Typography>
             <Typography variant="caption">{o.customer?.phone}</Typography></TableCell>
           <TableCell>{o.quantity}</TableCell>
-          <TableCell>{o.amountPaise?money(o.amountPaise):'Quote pending'}</TableCell>
-          <TableCell><Chip size="small" color={o.status==='paid'?'success':'default'}
-            label={o.status==='paid'?'Gateway verified':(o.status||'').replaceAll('_',' ')}/></TableCell>
+          {canFinance&&<><TableCell>{o.amountPaise?money(o.amountPaise):'Quote pending'}</TableCell><TableCell><Chip size="small" color={o.status==='paid'?'success':'default'} label={o.status==='paid'?'Gateway verified':(o.status||'').replaceAll('_',' ')}/></TableCell></>}
           <TableCell><Chip size="small" variant="outlined" label={stageMap[o.workflowStatus]||'New order'}/></TableCell>
           <TableCell><Button size="small" variant="text" onClick={()=>select(o)}>Manage</Button></TableCell>
         </TableRow>)}
@@ -171,7 +164,7 @@ export default function OrdersManager(){
           value="" sx={{minWidth:230}}
           onChange={e=>apply('workflow',e.target.value)}>
           <MenuItem value="" disabled>Select next step</MenuItem>
-          {(allowed[selected.workflowStatus]||allowed.new_order).map(stage=>
+          {(allowed[selected.workflowStatus]||allowed.new_order).filter(stage=>canFinance||stage!=='cancelled').map(stage=>
             <MenuItem key={stage} value={stage}
               disabled={stage==='ready_for_print'&&selected.artworkStatus!=='approved'}>
               {stageMap[stage]}</MenuItem>)}
@@ -197,7 +190,7 @@ export default function OrdersManager(){
             Use an uploaded Cloudinary image. Customer approval is required before printing.
           </Typography>
         </Box>
-        <Box><Typography variant="subtitle2" mb={1}>Final quotation (manual, INR)</Typography>
+        {canFinance&&<><Box><Typography variant="subtitle2" mb={1}>Final quotation (manual, INR)</Typography>
           <Stack direction={{xs:'column',sm:'row'}} gap={1}>
             <TextField size="small" type="number" label="Quoted total ₹" inputProps={{min:1,step:0.01}}
               value={quote} onChange={e=>setQuote(e.target.value)}/>
@@ -217,7 +210,7 @@ export default function OrdersManager(){
                 amountPaise:Math.round(Number(amount)*100),reference:bankRef})}>
               Record collection
             </Button>
-          </Stack></Box>
+          </Stack></Box></>}
         <Box><Typography variant="subtitle2" mb={1}>Delivery update</Typography>
           <Stack direction={{xs:'column',sm:'row'}} gap={1}>
             <TextField size="small" select value={delivery.status} label="Status"
@@ -242,7 +235,7 @@ export default function OrdersManager(){
           </Stack></Box>
         <Stack direction="row" alignItems="center" gap={2}>
           <Chip label={'MIS sync: '+(selected.misSync||'not configured')}/>
-          <Button size="small" variant="outlined" onClick={sync} disabled={actionBusy}>Retry MIS sync</Button>
+          {canFinance&&<Button size="small" variant="outlined" onClick={sync} disabled={actionBusy}>Retry MIS sync</Button>}
         </Stack>
       </Stack>
     </Paper>}

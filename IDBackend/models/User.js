@@ -5,6 +5,7 @@ import { ROLE_DEFAULTS } from '../utils/userAccounts.js';
 const permissionsSchema = new mongoose.Schema({
   canViewDashboard:    { type: Boolean, default: true },
   canViewAnalytics:    { type: Boolean, default: true },
+  canManageOrders:     { type: Boolean },
   canManageProducts:   { type: Boolean, default: false },
   canManageCategories: { type: Boolean, default: false },
   canManageBanners:    { type: Boolean, default: false },
@@ -20,7 +21,7 @@ const UsersSchema = new mongoose.Schema({
   usernameKey:   { type: String, unique: true, sparse: true, select: false },
   Password:      { type: String, required: true },
   Mobile_number: { type: Number, required: true, unique: true },
-  role:          { type: String, enum: ['admin', 'manager', 'sales', 'viewer'], default: 'admin' },
+  role:          { type: String, enum: ['admin', 'manager', 'staff', 'sales', 'viewer'], default: 'admin' },
   permissions:   { type: permissionsSchema, default: () => ({ ...ROLE_DEFAULTS.admin }) },
 });
 

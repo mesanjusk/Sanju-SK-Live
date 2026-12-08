@@ -12,23 +12,25 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import api from '../../api';
 import { ConfirmDialog, Toast } from '../../components/admin/AdminUiKit';
 
-const STAFF_ROLES = ['manager', 'sales', 'viewer'];
+const STAFF_ROLES = ['manager', 'staff', 'sales', 'viewer'];
 const ROLES = ['admin', ...STAFF_ROLES];
-const ROLE_COLORS = { admin: 'error', manager: 'warning', sales: 'info', viewer: 'default' };
-const ROLE_LABELS = { admin: 'Administrator', manager: 'Manager', sales: 'Sales', viewer: 'Viewer' };
+const ROLE_COLORS = { admin: 'error', manager: 'warning', staff: 'primary', sales: 'info', viewer: 'default' };
+const ROLE_LABELS = { admin: 'Administrator', manager: 'Manager', staff: 'Production staff', sales: 'Sales', viewer: 'User (read-only)' };
 
 const ROLE_DEFAULTS = {
-  admin:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: true, canManageSettings: true, canManageWhatsApp: true },
-  manager: { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: true },
-  sales:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageCategories: false, canManageBanners: false, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
-  viewer:  { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
+  admin:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: true, canManageSettings: true, canManageWhatsApp: true },
+  manager: { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: true },
+  staff:   { canViewDashboard: true, canViewAnalytics: false, canManageProducts: false, canManageOrders: true, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
+  sales:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
+  viewer:  { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
 };
 
 const PERMISSION_LABELS = {
   canViewDashboard:    'View Dashboard',
   canViewAnalytics:    'View Analytics',
   canManageProducts:   'Manage Products',
-  canManageCategories: 'Manage Categories & Banners',
+  canManageOrders:     'Manage Orders & Production',
+  canManageCategories: 'Manage Categories',
   canManageBanners:    'Manage Banners',
   canManageLeads:      'Manage Leads',
   canManageUsers:      'View staff accounts',
@@ -142,7 +144,7 @@ export default function UserManager() {
         {canManage && (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
             <Button variant="outlined" onClick={() => openAdd('admin')} sx={{ textTransform: 'none' }}>Add administrator</Button>
-            <Button variant="contained" onClick={() => openAdd('viewer')} sx={{ textTransform: 'none' }}>Add user</Button>
+            <Button variant="contained" onClick={() => openAdd('staff')} sx={{ textTransform: 'none' }}>Add team member</Button>
           </Box>
         )}
       </Box>

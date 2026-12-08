@@ -45,7 +45,8 @@ export default function Login() {
         try { await enterPdfStudio(data.token); } catch (problem) { setError(problem.message); }
         return;
       }
-      navigate('/admin', { state: { id: User_name } });
+      const next=params.get('next');
+      navigate(/^\/admin(?:\?tab=[a-z-]+)?$/.test(next||'')?next:'/admin', {replace:true});
     } catch {
       setError('Login failed. Please try again.');
     } finally {
@@ -65,8 +66,8 @@ export default function Login() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#25D366] shadow-lg">
             <FaWhatsapp className="text-3xl text-white" />
           </div>
-          <h1 className="font-serif text-2xl font-bold text-white">SK Admin Panel</h1>
-          <p className="mt-1 text-sm text-white/60">Sign in to manage your store</p>
+          <h1 className="font-serif text-2xl font-bold text-white">SANJU SK Workspace</h1>
+          <p className="mt-1 text-sm text-white/60">Sign in to your business workspace</p>
         </div>
 
         {/* Form card */}

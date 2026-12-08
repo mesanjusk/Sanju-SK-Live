@@ -11,6 +11,7 @@ import {getPricingPolicy,calculateFinalPricing} from '../utils/orderPricing.js';
 import {canEditOrderDesign,canMoveOrder,cleanCustomer,cleanCustomization,cleanInput,
   hashTrackingToken,makeTrackingToken,publicOrderStatus} from '../utils/orderLifecycle.js';
 import {syncCommerceOrder} from '../utils/orderSync.js';
+import {canManageOrders,canPerformOrderAction,orderForWorkspace} from '../utils/workspaceAccess.js';
 
 const router=express.Router();
 const configured=()=>getPricingPolicy().configured;
@@ -33,8 +34,7 @@ function throttle(req,res,next){
 }
 function staff(req,res,next){
   verifyToken(req,res,()=>{
-    if(req.user?.role==='admin'||req.user?.role==='manager'||
-      req.user?.permissions?.canManageProducts===true) return next();
+    if(canManageOrders(req.user)) return next();
     res.sendStatus(403);
   });
 }
@@ -268,13 +268,14 @@ router.get('/',staff,async(req,res)=>{
       Order.countDocuments(filters)
     ]);
     res.set('Cache-Control','no-store');
-    res.json({result:orders,total,page,limit});
+    res.json({result:orders.map(order=>orderForWorkspace(order,req.user)),total,page,limit});
   }catch{res.status(503).json({message:'Order records are temporarily unavailable.'});}
 });
 
 router.patch('/:id',staff,async(req,res)=>{
   if(!validId(req.params.id))return res.sendStatus(400);
   const action=cleanInput(req.body?.action,40),value=req.body?.value;
+  if(!canPerformOrderAction(req.user,action,value))return res.status(403).json({message:'Your role cannot perform this order action.'});
   try{
     const order=await Order.findById(req.params.id);
     if(!order)return res.sendStatus(404);
@@ -326,7 +327,7 @@ router.patch('/:id',staff,async(req,res)=>{
     }else return res.status(400).json({message:'Unsupported order update.'});
     await order.save();
     await notifyMIS(order,'order.updated');
-    res.json({order});
+    res.json({order:orderForWorkspace(order,req.user)});
   }catch(e){
     console.error('Order update failed',cleanInput(e.message,100));
     res.status(503).json({message:'Unable to update this order.'});
@@ -334,6 +335,7 @@ router.patch('/:id',staff,async(req,res)=>{
 });
 
 router.post('/:id/sync',staff,async(req,res)=>{
+  if(!canPerformOrderAction(req.user,'sync'))return res.sendStatus(403);
   if(!validId(req.params.id))return res.sendStatus(400);
   const order=await Order.findById(req.params.id);
   if(!order)return res.sendStatus(404);

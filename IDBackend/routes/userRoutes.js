@@ -37,6 +37,12 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// Every signed-in account may obtain its own current server-authoritative session.
+router.get('/session', verifyToken, (req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  res.json({id:String(req.user.id),name:req.user.username,role:req.user.role,permissions:req.user.permissions});
+});
+
 router.use(verifyToken, (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   if (!canAccessAccounts(req.user, req.method)) {

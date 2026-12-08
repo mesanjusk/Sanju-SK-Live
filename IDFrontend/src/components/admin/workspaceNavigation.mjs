@@ -1,0 +1,20 @@
+export const workspaceTabs=['calendar','wedding-pdfs','einvite','unified'];
+export const groups=[
+ ['Workspace',['overview','analytics']],
+ ['Sales & operations',['orders','leads','inbox']],
+ ['Catalogue',['listings','templates','videos','categories','subcategories','titles','prices','religions','banners']],
+ ['Design studios',['calendar','wedding-pdfs','einvite']],
+ ['Administration',['users','whatsapp-bot','confis','unified']],
+];
+export const roleLabels={admin:'Administrator',manager:'Manager',staff:'Production staff',sales:'Sales',viewer:'User (read-only)'};
+export function visibleNavigation(items,session){
+ if(!session||!Object.hasOwn(roleLabels,session.role))return [];
+ return items.filter(item=>(!workspaceTabs.includes(item.key)||session.role==='admin')&&(session.role==='admin'||session.permissions?.[item.permission]===true));
+}
+export function canManageFinance(session){
+ return Boolean(session&&session.role!=='staff'&&(session.role==='admin'||session.permissions?.canManageOrders===true&&(session.role==='manager'||session.permissions?.canManageProducts===true)));
+}
+export const legacyAdminRoutes=Object.freeze({
+ '/listing':'listings','/UploadCategory':'categories','/UploadSubcategory':'subcategories','/UploadBanner':'banners',
+ '/addTitle':'titles','/addPrice':'prices','/addReligion':'religions','/addUser':'users','/addConfi':'confis',
+});

@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
+import {useLocation,useNavigate} from 'react-router-dom';
+import {groups,roleLabels,visibleNavigation,canManageFinance} from './admin/workspaceNavigation.mjs';
 import {
   Box, Drawer, AppBar, Toolbar, Typography, IconButton, List, ListItem,
   ListItemButton, ListItemIcon, ListItemText, Avatar, Divider, Grid,
   Button, useMediaQuery, createTheme, ThemeProvider, CssBaseline, Chip,
-  Tooltip,
+  Tooltip, TextField, Alert, CircularProgress,
 } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import DashboardIcon from '@mui/icons-material/Dashboard';
@@ -45,15 +47,15 @@ import TemplateStudio from '../pages/admin/TemplateStudio';
 import api from '../api';
 import { StatCard, SurfaceCard, PageContainer } from './admin/AdminUiKit';
 
-const DRAWER_WIDTH = 240;
+const DRAWER_WIDTH = 256;
 const MINI_WIDTH = 64;
 
-const ROLE_COLORS = { admin: 'error', manager: 'warning', sales: 'info', viewer: 'default' };
+const ROLE_COLORS = { admin: 'error', manager: 'warning', staff: 'primary', sales: 'info', viewer: 'default' };
 
 const theme = createTheme({
   palette: {
-    primary: { main: '#2e7d32', light: '#e8f5e9', dark: '#1b5e20' },
-    background: { default: '#f6faf7' },
+    primary: { main: '#6650a4', light: '#eee8fa', dark: '#433174' },
+    background: { default: '#f7f7fa' },
   },
   shape: { borderRadius: 12 },
   components: {
@@ -70,7 +72,7 @@ const theme = createTheme({
 const ALL_NAV = [
   { key: 'overview',      label: 'Dashboard',     Icon: DashboardIcon,       permission: 'canViewDashboard' },
   { key: 'analytics',     label: 'Analytics',     Icon: BarChartIcon,        permission: 'canViewAnalytics' },
-  { key: 'orders',        label: 'Orders & production', Icon: AttachMoneyIcon, permission: 'canManageProducts' },
+  { key: 'orders',        label: 'Orders & production', Icon: AttachMoneyIcon, permission: 'canManageOrders' },
   { key: 'leads',         label: 'Leads',         Icon: LeaderboardIcon,     permission: 'canManageLeads' },
   { key: 'inbox',         label: 'WA Inbox',      Icon: InboxIcon,           permission: 'canManageWhatsApp' },
   { key: 'calendar', label: 'SK Calendar', Icon: Inventory2Icon, permission: 'canManageUsers' },
@@ -83,29 +85,16 @@ const ALL_NAV = [
   { key: 'videos',        label: 'Videos',        Icon: VideoLibraryIcon,    permission: 'canManageProducts' },
   { key: 'categories',    label: 'Categories',    Icon: CategoryIcon,        permission: 'canManageCategories' },
   { key: 'subcategories', label: 'Subcategories', Icon: AccountTreeIcon,     permission: 'canManageCategories' },
-  { key: 'titles',        label: 'Titles',        Icon: LabelIcon,           permission: 'canManageCategories' },
-  { key: 'prices',        label: 'Prices',        Icon: AttachMoneyIcon,     permission: 'canManageCategories' },
-  { key: 'religions',     label: 'Religions',     Icon: SelfImprovementIcon, permission: 'canManageCategories' },
+  { key: 'titles',        label: 'Titles',        Icon: LabelIcon,           permission: 'canManageProducts' },
+  { key: 'prices',        label: 'Prices',        Icon: AttachMoneyIcon,     permission: 'canManageProducts' },
+  { key: 'religions',     label: 'Religions',     Icon: SelfImprovementIcon, permission: 'canManageProducts' },
   { key: 'banners',       label: 'Banners',       Icon: ImageIcon,           permission: 'canManageBanners' },
   { key: 'whatsapp-bot',  label: 'WhatsApp Bot',  Icon: WhatsAppIcon,        permission: 'canManageWhatsApp' },
   { key: 'users',         label: 'Users',         Icon: PeopleIcon,          permission: 'canManageUsers' },
   { key: 'confis',        label: 'Settings',      Icon: SettingsIcon,        permission: 'canManageSettings' },
 ];
 
-function getPermissions() {
-  try {
-    const stored = localStorage.getItem('userPermissions');
-    if (stored) return JSON.parse(stored);
-  } catch {}
-  // Fallback: admin has all permissions
-  return {
-    canViewDashboard: true, canViewAnalytics: true, canManageProducts: true,
-    canManageCategories: true, canManageBanners: true, canManageLeads: true,
-    canManageUsers: true, canManageSettings: true, canManageWhatsApp: true,
-  };
-}
-
-function Overview({ onNavigate }) {
+function Overview({ onNavigate, permissions, name, role }) {
   const [stats, setStats] = useState({});
   const [leadStats, setLeadStats] = useState({});
 
@@ -122,13 +111,12 @@ function Overview({ onNavigate }) {
       banners:       (Array.isArray(b.data) ? b.data : []).length,
     })).catch(() => {});
 
-    api.get('/api/leads/stats').then((r) => setLeadStats(r.data || {})).catch(() => {});
-  }, []);
-
-  const permissions = getPermissions();
+    if(permissions.canManageLeads) api.get('/api/leads/stats').then((r) => setLeadStats(r.data || {})).catch(() => {});
+  }, [permissions]);
 
   return (
-    <PageContainer title="Dashboard" breadcrumb={['Admin', 'Dashboard']}>
+    <PageContainer title={'Welcome, '+name} breadcrumb={['Workspace', roleLabels[role]||'Team member']}>
+      <Typography color="text.secondary">Your workspace shows only the tools available to your account.</Typography>
       <Grid container spacing={2}>
         {[
           { label: 'Total Products',  value: stats.products,      Icon: Inventory2Icon,  show: permissions.canManageProducts },
@@ -149,6 +137,7 @@ function Overview({ onNavigate }) {
         <Typography variant="subtitle2" fontWeight={600} mb={2}>Quick Actions</Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 1.5 }}>
           {[
+            { label: 'Orders & production',key:'orders',show:permissions.canManageOrders },
             { label: '+ Add Product',  key: 'listings',      show: permissions.canManageProducts },
             { label: '+ Add Video',    key: 'videos',        show: permissions.canManageProducts },
             { label: '+ Add Category', key: 'categories',    show: permissions.canManageCategories },
@@ -175,52 +164,34 @@ export default function AdminDashboard() {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [activeTab, setActiveTab] = useState(() => {
-    const tab = new URLSearchParams(window.location.search).get('tab');
-    return ['overview','listings','templates','users','orders','calendar','wedding-pdfs','einvite'].includes(tab)
-      ? tab
-      : localStorage.getItem('adminTab') || 'overview';
-  });
-
-  const userName = localStorage.getItem('User_name') || 'Admin';
-  const userRole = localStorage.getItem('userRole') || 'admin';
-  const permissions = getPermissions();
-
-  // Filter nav items based on user permissions
-  const workspaceTabs = ['calendar', 'wedding-pdfs', 'einvite'];
-  const NAV = ALL_NAV.filter((item) => (!workspaceTabs.includes(item.key) || userRole === 'admin') && permissions[item.permission] !== false && (item.key!=='calendar'||userRole==='admin'));
-
-  // Auth guard
-  useEffect(() => {
-    const user = localStorage.getItem('User_name');
-    const token = localStorage.getItem('authToken');
-    if (!user || !token) { window.location.replace('/login'); }
-  }, []);
-
-  // If current tab is not accessible, switch to first available
-  useEffect(() => {
-    const accessible = NAV.some((n) => n.key === activeTab);
-    if (!accessible && NAV.length > 0) {
-      setActiveTab(NAV[0].key);
-    }
-  }, []);
-
-  // Prevent browser back from leaving admin
-  useEffect(() => {
-    window.history.pushState(null, '', window.location.href);
-    const prevent = () => window.history.pushState(null, '', window.location.href);
-    window.addEventListener('popstate', prevent);
-    return () => window.removeEventListener('popstate', prevent);
-  }, []);
-
-  const handleTab = (key) => {
-    setActiveTab(key);
-    const url = new URL(window.location.href);
-    if (workspaceTabs.includes(key)) url.searchParams.set('tab', key);
-    else url.searchParams.delete('tab');
-    window.history.replaceState(window.history.state, '', url);
-    localStorage.setItem('adminTab', key);
-    if (isMobile) setMobileOpen(false);
+  const location=useLocation(),navigate=useNavigate();
+  const [session,setSession]=useState(null),[sessionError,setSessionError]=useState(''),[attempt,setAttempt]=useState(0),[search,setSearch]=useState('');
+  const [requestedTab,setRequestedTab]=useState(()=>new URLSearchParams(location.search).get('tab')||localStorage.getItem('adminTab')||'overview');
+  useEffect(()=>{setRequestedTab(new URLSearchParams(location.search).get('tab')||'overview')},[location.search]);
+  useEffect(()=>{
+    let current=true;
+    if(!localStorage.getItem('authToken')){navigate('/login?next='+encodeURIComponent('/admin'+location.search),{replace:true});return}
+    setSession(null);setSessionError('');
+    const controller=new AbortController();
+    api.get('/api/users/session',{signal:controller.signal,timeout:12000}).then(({data})=>{
+      if(!current)return;
+      if(!data?.id||!data?.role||!data?.permissions||!Object.hasOwn(roleLabels,data.role))throw Error('Invalid session');
+      setSession(data);
+    }).catch(error=>{
+      if(!current)return;
+      if(error.response?.status===401){localStorage.removeItem('authToken');navigate('/login?next='+encodeURIComponent('/admin'+location.search),{replace:true});return}
+      setSessionError('Your account permissions could not be verified. Retry or sign in again.');
+    });
+    return()=>{current=false;controller.abort()};
+  },[attempt,navigate]);
+  const userName=session?.name||'Team member',userRole=session?.role||'',permissions=session?.permissions||{};
+  const NAV=visibleNavigation(ALL_NAV,session);
+  const activeTab=NAV.some(n=>n.key===requestedTab)?requestedTab:NAV[0]?.key;
+  const handleTab=key=>{
+    if(!NAV.some(n=>n.key===key))return;
+    setRequestedTab(key);navigate('/admin?tab='+encodeURIComponent(key));
+    localStorage.setItem('adminTab',key);
+    if(isMobile)setMobileOpen(false);
   };
 
   const handleLogout = async () => {
@@ -238,11 +209,11 @@ export default function AdminDashboard() {
   const drawerWidth = isMobile ? DRAWER_WIDTH : (collapsed ? MINI_WIDTH : DRAWER_WIDTH);
 
   const renderContent = () => {
-    if (workspaceTabs.includes(activeTab) && userRole !== 'admin') return null;
+    if(!session||!NAV.some(n=>n.key===activeTab))return null;
     switch (activeTab) {
-      case 'overview':      return <Overview onNavigate={handleTab} />;
+      case 'overview':      return <Overview onNavigate={handleTab} permissions={permissions} name={userName} role={userRole} />;
       case 'analytics':     return <PageContainer title="Analytics" breadcrumb={['Admin', 'Analytics']}><AnalyticsPage /></PageContainer>;
-      case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager /></PageContainer>;
+      case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager canFinance={canManageFinance(session)} /></PageContainer>;
       case 'leads':         return <PageContainer title="Leads" breadcrumb={['Admin', 'Leads']}><LeadsManager /></PageContainer>;
       case 'calendar':      return EMBEDDED_ADMIN ? <AdminWorkspaceFrame key="calendar" workspace="calendar" /> : <CalendarWorkspace />;
       case 'wedding-pdfs':  return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="weddingPdf" workspace="weddingPdf" />;
@@ -264,13 +235,14 @@ export default function AdminDashboard() {
     }
   };
 
+  if(!session)return <ThemeProvider theme={theme}><CssBaseline/><Box sx={{minHeight:'100vh',display:'grid',placeItems:'center',p:3}}>{sessionError?<Alert severity="error" action={<Button onClick={()=>setAttempt(a=>a+1)}>Retry</Button>}>{sessionError} <Button onClick={handleLogout}>Sign in again</Button></Alert>:<CircularProgress aria-label="Verifying workspace access"/>}</Box></ThemeProvider>;
   const title = NAV.find((n) => n.key === activeTab)?.label || 'Dashboard';
 
   const drawerContent = (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', bgcolor: 'white' }}>
       <Toolbar sx={{ justifyContent: collapsed && !isMobile ? 'center' : 'space-between', px: 2 }}>
         {(!collapsed || isMobile) && (
-          <Typography variant="subtitle1" fontWeight={700} color="primary.main">SK Admin</Typography>
+          <Typography variant="subtitle1" fontWeight={700} color="primary.main">SANJU SK · Workspace</Typography>
         )}
         {!isMobile && (
           <IconButton size="small" onClick={() => setCollapsed((p) => !p)} sx={{ color: 'primary.main' }}>
@@ -288,13 +260,14 @@ export default function AdminDashboard() {
           </Avatar>
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="caption" fontWeight={600} noWrap display="block">{userName}</Typography>
-            <Chip label={userRole} size="small" color={ROLE_COLORS[userRole] || 'default'} sx={{ height: 16, fontSize: 10 }} />
+            <Chip label={roleLabels[userRole]||userRole} size="small" color={ROLE_COLORS[userRole] || 'default'} sx={{ height: 16, fontSize: 10 }} />
           </Box>
         </Box>
       )}
 
+      {(!collapsed||isMobile)&&<Box sx={{px:2,pt:2}}><TextField fullWidth size="small" label="Find a section" value={search} onChange={e=>setSearch(e.target.value)}/></Box>}
       <List sx={{ flex: 1, overflow: 'auto', py: 1 }}>
-        {NAV.map(({ key, label, Icon }) => (
+        {groups.map(([group,keys])=>{const entries=keys.map(key=>NAV.find(n=>n.key===key)).filter(Boolean).filter(n=>!search||n.label.toLowerCase().includes(search.toLowerCase()));return entries.length>0&&<Box key={group} sx={{pb:1}}>{(!collapsed||isMobile)&&<Typography variant="overline" color="text.secondary" sx={{px:2,fontWeight:700,letterSpacing:'.06em'}}>{group}</Typography>}{entries.map(({ key, label, Icon }) => (
           <ListItem key={key} disablePadding>
             <Tooltip title={collapsed && !isMobile ? label : ''} placement="right">
               <ListItemButton
@@ -315,7 +288,7 @@ export default function AdminDashboard() {
               </ListItemButton>
             </Tooltip>
           </ListItem>
-        ))}
+        ))}</Box>})}
       </List>
       <Divider />
       <List sx={{ py: 1 }}>
@@ -421,11 +394,11 @@ export default function AdminDashboard() {
           >
             <Toolbar sx={{ justifyContent: 'space-between' }}>
               <Box>
-                <Typography variant="caption" color="text.secondary">Admin Panel</Typography>
+                <Typography variant="caption" color="text.secondary">Business workspace</Typography>
                 <Typography variant="h6" fontWeight={600} lineHeight={1.2}>{title}</Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Chip label={userRole} size="small" color={ROLE_COLORS[userRole] || 'default'} />
+                <Chip label={roleLabels[userRole]||userRole} size="small" color={ROLE_COLORS[userRole] || 'default'} />
                 <Avatar sx={{ bgcolor: 'primary.main', width: 36, height: 36, fontSize: 14 }}>
                   {userName.charAt(0).toUpperCase()}
                 </Avatar>
@@ -440,7 +413,7 @@ export default function AdminDashboard() {
           <Box sx={{ display: { md: 'none' }, height: 56 }} />
 
           <Box sx={{ p: { xs: 2, md: 4 }, flex: 1 }}>
-            {renderContent()}
+            {NAV.length?renderContent():<Alert severity="info">No workspace tools are enabled for this account. Ask your administrator to assign access.</Alert>}
           </Box>
         </Box>
       </Box>
