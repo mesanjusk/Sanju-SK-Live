@@ -1,8 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
-import {isCloudinaryUrl,retainedListingImages} from './resetLegacyMedia.js';
+import {retainedListingImages} from './resetLegacyMedia.js';
 import {stagePrivateCalendarAsset} from './privateCalendarAsset.js';
-const hash=b=>createHash('sha256').update(b).digest('hex');
-const sample=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR2sAAAAASUVORK5CYII=','base64');
+const sample=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNscPjPgA0wYRUdtBIAYFIBz0r5aEkAAAAASUVORK5CYII=','base64');
 export async function probePrivateStorage(cloudinary){
  if(!process.env.CLOUDINARY_CLOUD_NAME||!process.env.CLOUDINARY_API_KEY||!process.env.CLOUDINARY_API_SECRET)throw Error('Cloudinary not configured.');
  const publicId='sk-private-calendar/'+randomUUID();
