@@ -40,13 +40,7 @@ export async function uploadImageBuffer(
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         folder: options.folder,
-        // Auto-optimize: strip to WebP/AVIF as the browser supports, cap
-        // dimensions, and let Cloudinary pick quality — matches the
-        // "compress / WebP / lazy" requirement without a custom pipeline.
-        transformation: [
-          { width: 2000, height: 2000, crop: "limit" },
-          { fetch_format: "auto", quality: "auto" },
-        ],
+        // Preserve the uploaded master; delivery optimization belongs in derived URLs.
       },
       (error, result) => {
         if (error || !result) {
@@ -81,9 +75,7 @@ export async function uploadVideoBuffer(
       {
         folder: options.folder,
         resource_type: "video",
-        // Cap resolution and let Cloudinary pick an efficient codec/bitrate —
-        // guests' phone videos can be huge; this keeps gallery playback light.
-        transformation: [{ width: 1280, height: 1280, crop: "limit", quality: "auto" }],
+        // Preserve the uploaded video master.
       },
       (error, result) => {
         if (error || !result) {

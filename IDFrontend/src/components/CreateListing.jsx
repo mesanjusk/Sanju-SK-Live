@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import api from '../api';
 import { useNavigate, useLocation } from 'react-router-dom';
-import imageCompression from 'browser-image-compression';
+import MediaLibraryPicker from './MediaLibraryPicker';
 import ReplaceProductImages from './ReplaceProductImages';
 import toast, { Toaster } from 'react-hot-toast';
 import {
@@ -148,25 +148,8 @@ const CreateListing = () => {
       return;
     }
 
-    setLoading(true);
-
-    const compressed = [];
-
-    for (const file of valid) {
-      const blob = await imageCompression(file, {
-        maxSizeMB: 1,
-        maxWidthOrHeight: 1920,
-        useWebWorker: true,
-      });
-
-      compressed.push(
-        new File([blob], `${Date.now()}-${file.name}`, {
-          type: blob.type,
-        })
-      );
-    }
-
-    const all = [...images, ...compressed];
+    if(valid.some(file=>!file.size||file.size>10*1024*1024)){toast.error('Choose original images up to 10 MB each.');return;}
+    const all = [...images, ...valid];
 
     setImages(all);
 
@@ -843,6 +826,7 @@ const CreateListing = () => {
                     className="mb-4"
                   />
 
+                  <MediaLibraryPicker disabled={existingImageURLs.length+images.length>=4} onSelect={asset=>setExistingImageURLs(old=>old.includes(asset.originalUrl)?old:[...old,asset.originalUrl].slice(0,4-images.length))}/>
                   <div className="flex flex-wrap gap-3">
                     {existingImageURLs.map(
                       (url, i) => (
