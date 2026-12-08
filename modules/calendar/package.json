@@ -21,6 +21,7 @@
     "sharp": "^0.34.0",
     "jszip": "^3.10.1",
     "fast-xml-parser": "^5.3.0",
-    "csv-parse": "^6.1.0"
+    "csv-parse": "^6.1.0",
+    "cloudinary": "^2.10.0"
   }
 }
