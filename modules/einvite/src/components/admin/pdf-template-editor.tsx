@@ -15,6 +15,7 @@ import {
   type PdfTemplatePage,
 } from "@/lib/validations/pdf-template";
 import { Button } from "@/components/ui/button";
+import { SharedStudioImagePicker } from "@/components/admin/shared-studio-image-picker";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -266,6 +267,11 @@ export function PdfTemplateEditor({
               />
             </label>
           </Button>
+          <SharedStudioImagePicker
+            endpoint="/api/admin/pdf-templates/upload"
+            disabled={uploading || isPending}
+            onSelect={(asset) => updatePage((p) => ({ ...p, backgroundImageUrl: asset.originalUrl }))}
+          />
           <div className="flex items-center gap-1.5">
             <Label className="text-xs">Background color</Label>
             <input

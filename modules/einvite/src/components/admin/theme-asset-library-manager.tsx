@@ -9,6 +9,7 @@ import {
   upsertThemeLibraryAssetAction,
 } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
+import { SharedStudioImagePicker } from "@/components/admin/shared-studio-image-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -149,6 +150,16 @@ export function ThemeAssetLibraryManager({
             <Upload className="size-4" />
             {uploading ? "Uploading…" : "Upload new"}
           </Button>
+          {isImage && (
+            <SharedStudioImagePicker
+              endpoint="/api/admin/theme-assets/upload"
+              disabled={uploading || pending}
+              onSelect={(asset) => {
+                setUrl(asset.originalUrl);
+                if (!name.trim()) setName(asset.name);
+              }}
+            />
+          )}
           <Button type="button" onClick={save} disabled={uploading || pending || !url.trim()}>
             <Plus className="size-4" />
             Add to library

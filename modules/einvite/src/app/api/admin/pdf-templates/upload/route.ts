@@ -1,9 +1,27 @@
 import { NextResponse } from "next/server";
+import { readStudioImageLibrary, registerStudioImage } from "@/lib/media/studio-image-library";
 
 import { canManageWeddingPdfs } from "@/lib/pdf-studio-auth";
 import { isCloudinaryConfigured, uploadImageBuffer } from "@/lib/media/cloudinary";
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10MB
+
+export async function GET(request: Request) {
+  if (!(await canManageWeddingPdfs())) {
+    return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+  }
+
+  const params = new URL(request.url).searchParams;
+  const q = (params.get("q") ?? "").trim().slice(0, 80);
+  const page = Math.min(1000, Math.max(1, Number.parseInt(params.get("page") ?? "", 10) || 1));
+  try {
+    return NextResponse.json(await readStudioImageLibrary(q, page), {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch {
+    return NextResponse.json({ error: "Shared media library unavailable." }, { status: 503 });
+  }
+}
 
 export async function POST(request: Request) {
   // Admin comes from the caller's user group, re-read per request — see
@@ -40,9 +58,11 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const uploaded = await uploadImageBuffer(buffer, {
-    folder: "wedding-studio/pdf-templates",
-  });
-
-  return NextResponse.json({ url: uploaded.url });
+  try {
+    const uploaded = await uploadImageBuffer(buffer, { folder: "wedding-studio/pdf-templates" });
+    const asset = await registerStudioImage(uploaded.metadata, file.name, "wedding-pdf");
+    return NextResponse.json({ url: asset.originalUrl, assetId: asset._id });
+  } catch {
+    return NextResponse.json({ error: "Image storage or shared library registration failed." }, { status: 502 });
+  }
 }
