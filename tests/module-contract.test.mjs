@@ -36,3 +36,47 @@ test('a fresh public build starts without data and refuses to use the old databa
   };
   emptyStore({ method: 'GET', url: '/api/listings?paged=1' }, response);
 });
+
+import { createDatabaseReadiness, sendProductionHealth } from '../unified/production-health.mjs';
+
+async function health(databaseReady, method = 'GET') {
+  const response = {
+    writeHead(status, headers) { this.status = status; this.headers = headers; },
+    end(body) { this.body = body; },
+  };
+  await sendProductionHealth({ method }, response, {
+    databaseReady, mode: 'fresh', env: { RENDER: '1', SK_FRESH_DATABASE_URI: 'private connection string' },
+  });
+  return response;
+}
+
+test('production health requires a successful ping and does not disclose connection data', async () => {
+  const ok = await health(createDatabaseReadiness(async () => ({ ok: 1 })));
+  assert.equal(ok.status, 200);
+  assert.equal(JSON.parse(ok.body).database, 'ready');
+  assert.equal(ok.headers['Cache-Control'], 'no-store, max-age=0');
+  for (const ready of [undefined, createDatabaseReadiness(() => { throw new Error('private driver error'); })]) {
+    const failed = await health(ready);
+    assert.equal(failed.status, 503);
+    assert.equal(JSON.parse(failed.body).database, 'unavailable');
+    assert.doesNotMatch(failed.body, /private/);
+  }
+  const head = await health(undefined, 'HEAD');
+  assert.equal(head.status, 503);
+  assert.equal(head.body, undefined);
+});
+
+test('slow probes fail quickly, share the same driver operation, and recover', async () => {
+  let resolvePing;
+  let calls = 0;
+  const check = createDatabaseReadiness(() => {
+    calls++;
+    return calls === 1 ? new Promise(resolve => { resolvePing = resolve; }) : Promise.resolve();
+  }, 10);
+  assert.deepEqual(await Promise.all([check(), check()]), [false, false]);
+  assert.equal(calls, 1);
+  resolvePing();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(await check(), true);
+  assert.equal(calls, 2);
+});

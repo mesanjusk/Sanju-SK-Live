@@ -96,6 +96,7 @@ write(join(out,'import-print-catalogue.mjs'),read(join(source,'import-print-cata
 write(join(out,'starter-wedding-pdfs.mjs'),read(join(source,'starter-wedding-pdfs.mjs')));
 write(join(out,'starter-invitations.mjs'),read(join(source,'starter-invitations.mjs')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
+write(join(out,'production-health.mjs'),read(join(source,'production-health.mjs')));
 write(join(out,'empty-store.mjs'),read(join(source,'empty-store.mjs')));
 write(join(out,'store-routing.mjs'),read(join(source,'store-routing.mjs')));
 write(join(out,'shared-database.mjs'),read(join(source,'shared-database.mjs')));
