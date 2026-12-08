@@ -36,10 +36,24 @@ export async function uploadImageBuffer(
     publicId: string;
     width: number;
     height: number;
+    metadata: {
+      asset_id: string;
+      public_id: string;
+      secure_url: string;
+      version: number;
+      resource_type: string;
+      type: string;
+      width: number;
+      height: number;
+      bytes: number;
+      format: string;
+    };
   }>((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         folder: options.folder,
+        resource_type: "image",
+        overwrite: false,
         // Preserve the uploaded master; delivery optimization belongs in derived URLs.
       },
       (error, result) => {
@@ -52,6 +66,18 @@ export async function uploadImageBuffer(
           publicId: result.public_id,
           width: result.width,
           height: result.height,
+          metadata: {
+            asset_id: result.asset_id,
+            public_id: result.public_id,
+            secure_url: result.secure_url,
+            version: result.version,
+            resource_type: result.resource_type,
+            type: result.type,
+            width: result.width,
+            height: result.height,
+            bytes: result.bytes,
+            format: result.format,
+          },
         });
       },
     );

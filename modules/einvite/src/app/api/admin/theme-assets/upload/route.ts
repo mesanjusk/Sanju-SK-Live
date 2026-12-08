@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readStudioImageLibrary, registerStudioImage } from "@/lib/media/studio-image-library";
 
 import { getAdmin } from "@/lib/admin-guard";
 import {
@@ -9,6 +10,23 @@ import {
 
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
+
+export async function GET(request: Request) {
+  if (!(await getAdmin())) {
+    return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+  }
+
+  const params = new URL(request.url).searchParams;
+  const q = (params.get("q") ?? "").trim().slice(0, 80);
+  const page = Math.min(1000, Math.max(1, Number.parseInt(params.get("page") ?? "", 10) || 1));
+  try {
+    return NextResponse.json(await readStudioImageLibrary(q, page), {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch {
+    return NextResponse.json({ error: "Shared media library unavailable." }, { status: 503 });
+  }
+}
 
 export async function POST(request: Request) {
   if (!(await getAdmin())) {
@@ -57,8 +75,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Image is larger than 12MB." }, { status: 400 });
   }
 
-  const uploaded = await uploadImageBuffer(buffer, {
-    folder: "wedding-studio/theme-sections",
-  });
-  return NextResponse.json({ type: "image", url: uploaded.url });
+  try {
+    const uploaded = await uploadImageBuffer(buffer, { folder: "wedding-studio/theme-sections" });
+    const asset = await registerStudioImage(uploaded.metadata, file.name, "einvite-theme");
+    return NextResponse.json({ type: "image", url: asset.originalUrl, assetId: asset._id });
+  } catch {
+    return NextResponse.json({ error: "Image storage or shared library registration failed." }, { status: 502 });
+  }
 }
