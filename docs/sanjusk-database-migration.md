@@ -49,3 +49,34 @@ duplicate candidates and changes separately before any production connection
 switch. A deployment rollback reverts code only. If a cutover later needs
 data recovery, preserve writes from the new deployment and reconcile those
 with the verified pre-cutover backups before restoring connections.
+
+## Check Calendar and E-Invite links in the destination
+
+Matching document counts and fingerprints do not prove that the referenced
+documents are present. Run the additional count-only, read-only link audit on
+the rehearsal destination, and separately on the intended live database if
+authorized. Give the audit identity read access only. Set
+`SK_REFERENCE_AUDIT_URI` through the execution environment (never as a
+command-line argument) with an explicit `sanjusk` or `sanjusk_fresh` database
+name, then run:
+
+```sh
+node IDBackend/scripts/auditSharedDatabase.mjs --references-only
+```
+
+The report checks Calendar order references, protected artwork/product/logo
+asset ownership, and E-Invite user/design/RSVP/publish/attachment relationships.
+No credentials, customer fields, URLs or record IDs are printed. Broken active
+references are blocking; Calendar order references to removed centres or
+products are marked for review because historical order snapshots are retained
+even when those records are deliberately removed. Review both counts before
+cutover. Exit 0 means no problems found in the audited rows, exit 2 means at
+least one blocking/review item or no centres or invitations to verify for a
+module, and exit 1 means the audit did not complete.
+
+This is not a live migration certificate: a relationship check in the live `sanjusk_fresh`
+database does not verify the separate intended `sanjusk` cutover. The command does not compare the source collections or fetch
+Cloudinary objects, and it cannot establish preservation of private centre
+links, login parity, print output, or invitation publishing. Reconcile source
+counts separately, run the Cloudinary read-back and signed-in flow checks, and
+keep the rollback path available.

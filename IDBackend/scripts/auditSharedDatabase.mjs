@@ -2,8 +2,9 @@ import mongoose from 'mongoose';
 import { parseArgs } from 'node:util';
 import { copySnapshot, destinationCollection, planCopy } from '../utils/migration-copy.mjs';
 import { auditMigration } from '../utils/migration-audit.mjs';
+import { auditCutoverReferences } from '../utils/migration-references.mjs';
 
-const { MongoClient, BSON } = mongoose.mongo;
+const { MongoClient, BSON, ObjectId } = mongoose.mongo;
 const sources = [
   ['website', 'SK_WEBSITE_SOURCE_URI', 'SK_WEBSITE_SOURCE_DB'],
   ['calendar', 'SK_CALENDAR_SOURCE_URI', 'SK_CALENDAR_SOURCE_DB'],
@@ -21,7 +22,29 @@ async function withDatabase(url, name, action) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { 'copy-snapshot': { type: 'boolean' } } });
+  const { values } = parseArgs({ options: {
+    'copy-snapshot': { type: 'boolean' },
+    'references-only': { type: 'boolean' },
+  } });
+  if (values['references-only']) {
+    if (values['copy-snapshot']) throw new Error('Reference checks cannot be combined with copying.');
+    const uri = process.env.SK_REFERENCE_AUDIT_URI;
+    if (!uri) {
+      console.error('Missing audit configuration: SK_REFERENCE_AUDIT_URI');
+      process.exitCode = 1;
+      return;
+    }
+    const databaseName = new MongoClient(uri).options.dbName;
+    if (!['sanjusk', 'sanjusk_fresh'].includes(databaseName)) {
+      console.error('SK_REFERENCE_AUDIT_URI must explicitly select sanjusk or sanjusk_fresh.');
+      process.exitCode = 1;
+      return;
+    }
+    const report = await withDatabase(uri, databaseName, db => auditCutoverReferences({ db, ObjectId }));
+    console.log(JSON.stringify(report, null, 2));
+    if (report.blocking || report.review || report.unverifiedModules.length) process.exitCode = 2;
+    return;
+  }
   const required = ['SK_MIGRATION_TARGET_URI', ...sources.flatMap(([, uri, name]) => [uri, name])];
   const missing = required.filter(key => !process.env[key]);
   if (missing.length) {
