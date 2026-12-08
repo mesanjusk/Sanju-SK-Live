@@ -2,7 +2,7 @@ import {v2 as cloudinary} from 'cloudinary';
 import {createHash,randomUUID} from 'node:crypto';
 const MAX=12*1024*1024;
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const validRoles=['original','preview','product'];
+const validRoles=['original','preview','product','logo-table','logo-wall'];
 export function legacyBytes(value){
  if(Buffer.isBuffer(value))return value;
  if(value?._bsontype==='Binary'&&typeof value.value==='function')return Buffer.from(value.value());

@@ -45,6 +45,8 @@ import AdminWorkspaceFrame, { EMBEDDED_ADMIN } from './AdminWorkspaceFrame';
 import CalendarWorkspace from './CalendarWorkspace';
 import TemplateStudio from '../pages/admin/TemplateStudio';
 import api from '../api';
+import MediaMaintenance from '../pages/admin/MediaMaintenance';
+import MediaLibraryPicker from './MediaLibraryPicker';
 import { StatCard, SurfaceCard, PageContainer } from './admin/AdminUiKit';
 
 const DRAWER_WIDTH = 256;
@@ -81,6 +83,8 @@ const ALL_NAV = [
     { key: 'einvite', label: 'E‑Invite', Icon: ImageIcon, permission: 'canManageUsers' },
   ] : []),
   { key: 'templates', label: 'Design Templates', Icon: ImageIcon, permission: 'canManageProducts' },
+  { key: 'media-library',label:'Media library',Icon:ImageIcon,permission:'canManageProducts' },
+  { key: 'media-maintenance',label:'Media maintenance',Icon:SettingsIcon,permission:'canManageUsers' },
   { key: 'listings',      label: 'Products',      Icon: Inventory2Icon,      permission: 'canManageProducts' },
   { key: 'videos',        label: 'Videos',        Icon: VideoLibraryIcon,    permission: 'canManageProducts' },
   { key: 'categories',    label: 'Categories',    Icon: CategoryIcon,        permission: 'canManageCategories' },
@@ -219,6 +223,8 @@ export default function AdminDashboard() {
       case 'wedding-pdfs':  return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="weddingPdf" workspace="weddingPdf" />;
       case 'einvite':       return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="einvite" workspace="einvite" />;
       case 'templates':     return <TemplateStudio />;
+      case 'media-library': return <PageContainer title="Shared media library" breadcrumb={['Workspace','Catalogue']}><SurfaceCard><Typography color="text.secondary">Upload reusable original images or inspect a registered asset.</Typography><MediaLibraryPicker onSelect={a=>{navigator.clipboard?.writeText(a.originalUrl).catch(()=>{});}}/></SurfaceCard></PageContainer>;
+      case 'media-maintenance': return <MediaMaintenance/>;
       case 'listings':      return <CreateListing />;
       case 'videos':        return <VideoManager />;
       case 'categories':    return <CategoryManager />;

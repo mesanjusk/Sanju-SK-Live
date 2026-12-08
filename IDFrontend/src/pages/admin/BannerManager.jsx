@@ -7,14 +7,16 @@ import {
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import api from '../../api';
+import MediaLibraryPicker from '../../components/MediaLibraryPicker';
 import { ConfirmDialog, Toast } from '../../components/admin/AdminUiKit';
 
-const MAX_MB = 1;
+const MAX_MB = 10;
 const emptyForm = { name: '', altText: '', ctaUrl: '' };
 
 export default function BannerManager() {
   const [banners, setBanners] = useState([]);
   const [image, setImage] = useState(null);
+  const [asset,setAsset]=useState(null);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -26,29 +28,29 @@ export default function BannerManager() {
   const fetch = async () => { const r = await api.get('/api/banners'); setBanners(Array.isArray(r.data) ? r.data : []); };
   useEffect(() => { fetch(); }, []);
 
-  const openAdd = () => { setForm(emptyForm); setImage(null); setEditId(null); setDialogOpen(true); };
-  const openEdit = (b) => { setForm({ name: b.name || '', altText: b.altText || '', ctaUrl: b.ctaUrl || '' }); setEditId(b._id); setDialogOpen(true); };
+  const openAdd = () => { setForm(emptyForm); setImage(null); setAsset(null); setEditId(null); setDialogOpen(true); };
+  const openEdit = (b) => { setAsset(null);setImage(null);setForm({ name: b.name || '', altText: b.altText || '', ctaUrl: b.ctaUrl || '' }); setEditId(b._id); setDialogOpen(true); };
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
     if (file.size > MAX_MB * 1024 * 1024) { showToast(`Image must be under ${MAX_MB}MB`, 'error'); e.target.value = ''; return; }
-    setImage(file);
+    setAsset(null);setImage(file);
   };
 
   const handleSave = async () => {
     setLoading(true);
     try {
       if (editId) {
-        await api.put(`/api/banners/${editId}`, form);
+        await api.put(`/api/banners/${editId}`, {...form,...(asset?{assetId:asset._id}:{})});
         showToast('Banner updated');
       } else {
-        if (!image) { showToast('Please select an image', 'warning'); setLoading(false); return; }
+        if (!image&&!asset) { showToast('Please select an image', 'warning'); setLoading(false); return; }
         const fd = new FormData();
         fd.append('name', form.name);
         fd.append('altText', form.altText);
         fd.append('ctaUrl', form.ctaUrl);
-        fd.append('image', image);
+        if(asset)fd.append('assetId',asset._id);else fd.append('image', image);
         await api.post('/api/banners', fd);
         showToast('Banner added');
       }
@@ -103,9 +105,11 @@ export default function BannerManager() {
           <TextField label="Banner Name" size="small" fullWidth value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <TextField label="Alt Text" size="small" fullWidth value={form.altText} onChange={(e) => setForm({ ...form, altText: e.target.value })} />
           <TextField label="CTA URL (link)" size="small" fullWidth value={form.ctaUrl} onChange={(e) => setForm({ ...form, ctaUrl: e.target.value })} />
+          <MediaLibraryPicker disabled={loading} onSelect={a=>{setAsset(a);setImage(null)}}/>
+          {asset&&<Box><Typography variant="caption">Selected from library: {asset.name||'Artwork'}</Typography><Box component="img" src={asset.originalUrl} alt="Selected banner" sx={{maxHeight:120,maxWidth:'100%',objectFit:'contain'}}/></Box>}
           {!editId && (
             <Button variant="outlined" component="label" sx={{ textTransform: 'none', alignSelf: 'flex-start' }}>
-              {image ? image.name : 'Choose Image (max 1MB)'}
+              {image ? image.name : 'Choose Image (max 10 MB)'}
               <input type="file" hidden accept="image/*" onChange={handleImageChange} />
             </Button>
           )}
@@ -118,7 +122,7 @@ export default function BannerManager() {
         </DialogActions>
       </Dialog>
 
-      <ConfirmDialog open={confirm.open} title="Delete Banner" message="Delete this banner? This cannot be undone." onConfirm={handleDelete} onCancel={() => setConfirm({ open: false, id: null })} />
+      <ConfirmDialog open={confirm.open} title="Delete Banner" message="Remove this banner from the storefront? Its Cloudinary original remains in the media library." onConfirm={handleDelete} onCancel={() => setConfirm({ open: false, id: null })} />
       <Toast open={toast.open} message={toast.message} severity={toast.severity} onClose={() => setToast((t) => ({ ...t, open: false }))} />
     </Box>
   );

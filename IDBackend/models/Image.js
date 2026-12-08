@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const imageSchema = new mongoose.Schema({
+  assetId: {type:String,default:''},
   url: String,
   public_id: String,
   title: String,

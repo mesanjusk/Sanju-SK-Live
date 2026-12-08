@@ -4,11 +4,12 @@ import {sha256} from './mediaMigrationInventory.js';
 const MAX=12*1024*1024;
 // Storage and verification helper only. The caller must enforce application authorization.
 // Never return the signed delivery URL to a browser or persist it in MongoDB.
-export async function stagePrivateCalendarAsset({cloudinary,bytes,format,scope,role,fetcher=fetch}){
+export async function stagePrivateCalendarAsset({cloudinary,bytes,format,scope,role,fetcher=fetch,publicId:requestedPublicId}){
  if(!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>MAX||!['png','jpg','jpeg','webp'].includes(format)||!['original','preview'].includes(role)||typeof scope!=='string'||!scope)throw Error('Invalid calendar media.');
  const cloudName=cloudinary.config().cloud_name;
  if(!cloudName)throw Error('Cloudinary not configured.');
- const publicId='sk-private-calendar/'+randomUUID();
+ const publicId=requestedPublicId||'sk-private-calendar/'+randomUUID();
+ if(!/^sk-private-calendar\/[a-f0-9-]{36}$/.test(publicId))throw Error('Invalid protected asset key.');
  const checksum=sha256(bytes);
  const uploaded=await new Promise((resolve,reject)=>{
    const stream=cloudinary.uploader.upload_stream({public_id:publicId,resource_type:'image',type:'authenticated',overwrite:false,allowed_formats:['png','jpg','jpeg','webp']},(err,value)=>err?reject(err):resolve(value));

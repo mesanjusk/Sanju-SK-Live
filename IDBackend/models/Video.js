@@ -5,6 +5,7 @@ const videoSchema = new mongoose.Schema({
   youtubeUrl: { type: String, default: '' },
   instagramUrl: { type: String, default: '' },
   platform: { type: String, enum: ['youtube', 'instagram', 'upload'], default: 'youtube' },
+  assetId: {type:String,default:''},
   videoUrl: {type:String,default:''},
   posterUrl: {type:String,default:''},
   cloudinaryPublicId: {type:String,default:''},

@@ -33,4 +33,12 @@ export async function uploadLibraryImage(buffer,name){
  });
  return registerPublicUpload(result,{name,checksum,source:'media-library'});
 }
+export async function registerPublicVideoUpload(upload,{name='',source='video'}={}){
+ if(!upload?.public_id||!upload?.secure_url||!upload?.asset_id||upload.resource_type!=='video'||upload.type!=='upload'||!Number.isSafeInteger(upload.version))throw Error('Invalid video upload metadata.');
+ const url=new URL(upload.secure_url);
+ if(url.protocol!=='https:'||url.hostname!=='res.cloudinary.com'||!/^\/[\w-]+\/video\/upload\//.test(url.pathname)||url.username||url.password)throw Error('Invalid Cloudinary video URL.');
+ const _id=createHash('sha256').update(url.pathname.split('/')[1]+':'+upload.asset_id+':'+String(upload.version)).digest('hex');
+ const asset={_id,provider:'cloudinary',providerAssetId:upload.asset_id,publicId:upload.public_id,version:upload.version,originalUrl:url.href,resourceType:'video',visibility:'public',status:'active',name:String(name).slice(0,180),width:upload.width,height:upload.height,bytes:upload.bytes,format:upload.format,duration:upload.duration,source,createdAt:new Date()};
+ await assetCollection().updateOne({_id},{$setOnInsert:asset},{upsert:true});return asset;
+}
 export function publicAssetView(a){return {_id:a._id,name:a.name,originalUrl:a.originalUrl,width:a.width,height:a.height,bytes:a.bytes,format:a.format,createdAt:a.createdAt};}

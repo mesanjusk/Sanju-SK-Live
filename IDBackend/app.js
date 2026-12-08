@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import imageRoutes from './routes/imageRoutes.js';
 import assetRoutes from './routes/assetRoutes.js';
+import mediaMaintenance from './routes/mediaMaintenance.js';
 import listingRoutes from './routes/listing.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import subcategoryRoutes from './routes/subcategoryRoutes.js';
@@ -78,6 +79,7 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use('/feeds',googleMerchantFeedRoutes);
   app.use('/api/images', imageRoutes);
   app.use('/api/assets', assetRoutes);
+  app.use('/api/media-maintenance',mediaMaintenance);
   app.use('/api/listings', listingRoutes);
   app.use('/api/categories', categoryRoutes);
   app.use('/api/subcategories', subcategoryRoutes);

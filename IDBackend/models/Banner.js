@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const bannerSchema = new mongoose.Schema({
   name: { type: String, default: '' },
+  assetId: {type:String,default:''},
   imageUrl: { type: String, required: true },
   public_id: { type: String, default: '' },
   altText: { type: String, default: '' },
