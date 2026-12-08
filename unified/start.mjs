@@ -6,6 +6,7 @@ import { storeRequestTarget, opensOnlineCheckout } from './store-routing.mjs';
 import { configureSharedDatabase } from './shared-database.mjs';
 import { validateRuntime } from './runtime-mode.mjs';
 import { emptyStore } from './empty-store.mjs';
+import { createDatabaseReadiness, sendProductionHealth } from './production-health.mjs';
 
 const { mode } = JSON.parse(readFileSync(new URL('./sk-build.json', import.meta.url), 'utf8'));
 validateRuntime(mode, process.env);
@@ -43,9 +44,10 @@ async function startEmbedded() {
   process.env.SK_EMBEDDED_PORT = String(port);
   process.env.PUBLIC_ORIGIN ||= 'https://www.sanjusk.in';
   let store = emptyStore;
+  let databaseReady;
   if (hasDatabase) {
     try {
-      store = await connectStore();
+      ({ store, databaseReady } = await connectStore());
     } catch (error) {
       if (!fresh) throw error;
       hasDatabase = false;
@@ -62,6 +64,11 @@ async function startEmbedded() {
   await frontend.prepare();
   const handleNext = frontend.getRequestHandler();
   const server = createServer((req, res) => {
+    if (['GET', 'HEAD'].includes(req.method) &&
+        req.url.split('?', 1)[0].replace(/\/+$/, '') === '/api/health') {
+      void sendProductionHealth(req, res, { databaseReady, mode, env: process.env });
+      return;
+    }
     const target = storeRequestTarget(req.url);
     if (opensOnlineCheckout(target ?? req.url, req.method)) {
       res.writeHead(410, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -142,7 +149,13 @@ async function connectStore() {
     throw error;
   }
   const uploadsDirectory = fileURLToPath(new URL('../IDBackend/uploads/', import.meta.url));
-  return createStoreApp({ uploadsDirectory });
+  return {
+    store: createStoreApp({ uploadsDirectory }),
+    databaseReady: createDatabaseReadiness(() => {
+      if (mongoose.connection.readyState !== 1) throw new Error('Database disconnected');
+      return mongoose.connection.db.command({ ping: 1 }, { maxTimeMS: 1500 });
+    }),
+  };
 }
 
 async function createFirstAdmin(mongoose) {
