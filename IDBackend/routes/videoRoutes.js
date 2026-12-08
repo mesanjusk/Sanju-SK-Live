@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import Video from '../models/Video.js';
 import cloudinary from '../utils/cloudinary.js';
+import {registerPublicVideoUpload} from '../utils/assetLibrary.js';
 import {MAX_VIDEO_BYTES,isSupportedVideo,isSafeVideoLink,hasVideoSignature} from '../utils/videoUploadValidation.js';
 
 const router=express.Router();
@@ -68,18 +69,16 @@ router.post('/upload',(req,res,next)=>{
    secure:true,resource_type:'video',format:'jpg',
    transformation:[{start_offset:'0',width:640,crop:'limit'}]
   });
+  const asset=await registerPublicVideoUpload(uploaded,{name:title,source:'storefront-video'});
   const video=await Video.create({
-   title,description,platform:'upload',videoUrl:uploaded.secure_url,
+   assetId:asset._id,title,description,platform:'upload',videoUrl:uploaded.secure_url,
    posterUrl,cloudinaryPublicId:uploaded.public_id,
    duration:Number(uploaded.duration||0)
   });
   res.status(201).json(video);
  }catch(error){
   console.error('Video upload failed',error);
-  if(uploaded?.public_id){
-   try{await cloudinary.uploader.destroy(uploaded.public_id,{resource_type:'video'});}
-   catch(cleanupError){console.error('Failed to clean orphaned video',cleanupError);}
-  }
+  // Do not destroy a registered master on a database failure; it can be recovered.
   res.status(502).json({message:'Video could not be uploaded or saved'});
  }
 });
@@ -136,10 +135,7 @@ router.delete('/:id',async(req,res)=>{
  try{
   const video=await Video.findByIdAndDelete(req.params.id);
   if(!video)return res.status(404).json({message:'Video not found'});
-  if(video.platform==='upload'&&video.cloudinaryPublicId){
-   try{await cloudinary.uploader.destroy(video.cloudinaryPublicId,{resource_type:'video'});}
-   catch(error){console.error('Video deleted from catalog but CDN cleanup failed',error);}
-  }
+  // A video removal drops its catalogue reference, never the shared original.
   res.json({message:'Video deleted'});
  }catch(error){
   console.error('Error deleting video',error);

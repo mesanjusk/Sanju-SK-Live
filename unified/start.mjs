@@ -90,6 +90,14 @@ async function startEmbedded() {
     server.listen(port, '0.0.0.0', resolve);
   });
   console.log('Unified Next.js server and storefront API listening on port ' + port);
+  if(hasDatabase&&process.env.SK_MEDIA_PREFLIGHT==='1'){
+    // Explicitly enabled read-only inventory + synthetic storage probe, no legacy deletion.
+    void (async()=>{try{
+      const [{default:mongoose},{default:cloudinary},{maintenanceCounts,probePrivateStorage}]=await Promise.all([import('../IDBackend/node_modules/mongoose/index.js'),import('../IDBackend/utils/cloudinary.js'),import('../IDBackend/utils/mediaMaintenance.js')]);
+      const counts=await maintenanceCounts(mongoose.connection.db);console.log('SK media inventory: '+JSON.stringify(counts));
+      const probe=await probePrivateStorage(cloudinary);console.log('SK Cloudinary preflight: '+JSON.stringify(probe));
+    }catch{console.error('SK media preflight failed; no existing media changed.')}})();
+  }
 }
 
 async function connectStore() {

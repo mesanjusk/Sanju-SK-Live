@@ -1,10 +1,10 @@
-export const workspaceTabs=['calendar','wedding-pdfs','einvite','unified'];
+export const workspaceTabs=['calendar','wedding-pdfs','einvite','unified','media-maintenance'];
 export const groups=[
  ['Workspace',['overview','analytics']],
  ['Sales & operations',['orders','leads','inbox']],
- ['Catalogue',['listings','templates','videos','categories','subcategories','titles','prices','religions','banners']],
+ ['Catalogue',['media-library','listings','templates','videos','categories','subcategories','titles','prices','religions','banners']],
  ['Design studios',['calendar','wedding-pdfs','einvite']],
- ['Administration',['users','whatsapp-bot','confis','unified']],
+ ['Administration',['users','whatsapp-bot','confis','unified','media-maintenance']],
 ];
 export const roleLabels={admin:'Administrator',manager:'Manager',staff:'Production staff',sales:'Sales',viewer:'User (read-only)'};
 export function visibleNavigation(items,session){
