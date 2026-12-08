@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import mongoose from 'mongoose';
+import {serialize} from 'node:v8';
 import {buildResetBatch} from '../utils/mediaMaintenance.js';
-const BSON=mongoose.mongo.BSON;
+// CI's pure unit-test phase does not install backend packages. Inject a deterministic serializer.
+const BSON={serialize};
 const cloud='https://res.cloudinary.com/old/image/upload/v1/test.png';
 function db(rows){return {collection(name){return {find(filter){if(name==='calendar_artwork')assert.deepEqual(filter.approved,{$ne:true});return {sort(){return {async *[Symbol.asyncIterator](){yield* (rows[name]||[])}}}}}}}}}
 test('reset preview keeps Cloudinary references, aligns IDs and skips empty changes',async()=>{
