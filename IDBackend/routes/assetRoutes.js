@@ -18,7 +18,7 @@ router.get('/',async(req,res)=>{
   res.json({items:rows.slice(0,40).map(publicAssetView),hasMore:rows.length>40,page});
  }catch{res.status(503).json({message:'Media library unavailable.'})}
 });
-const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024,files:1,fields:0,parts:1}}).single('image');
+const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024,files:1,fields:1,parts:2}}).single('image');
 router.post('/',(req,res,next)=>upload(req,res,e=>e?res.status(400).json({message:'Choose one image under 10 MB.'}):next()),async(req,res)=>{
  if(!req.file||!isSupportedImage(req.file.buffer))return res.status(400).json({message:'Choose a JPG, PNG or WebP image.'});
  try{res.status(201).json(publicAssetView(await uploadLibraryImage(req.file.buffer,req.file.originalname)))}
