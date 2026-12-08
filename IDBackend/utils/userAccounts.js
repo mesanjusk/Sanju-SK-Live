@@ -1,8 +1,9 @@
 export const ROLE_DEFAULTS = {
-  admin:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: true, canManageSettings: true, canManageWhatsApp: true },
-  manager: { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: true },
-  sales:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageCategories: false, canManageBanners: false, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
-  viewer:  { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
+  admin:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: true, canManageSettings: true, canManageWhatsApp: true },
+  manager: { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: true },
+  staff:   { canViewDashboard: true, canViewAnalytics: false, canManageProducts: false, canManageOrders: true, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
+  sales:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
+  viewer:  { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
 };
 
 export function permissionsFor(role, saved) {
@@ -10,7 +11,7 @@ export function permissionsFor(role, saved) {
   const defaults = ROLE_DEFAULTS[role];
   if (role === 'admin') return { ...defaults };
   return Object.fromEntries(Object.keys(defaults).map(key => [
-    key, typeof saved?.[key] === 'boolean' ? saved[key] : defaults[key],
+    key, typeof saved?.[key] === 'boolean' ? saved[key] : key==='canManageOrders'&&role!=='staff'&&saved?.canManageProducts===true ? true : defaults[key],
   ]));
 }
 

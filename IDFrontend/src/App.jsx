@@ -10,6 +10,7 @@ import { checkAndApplyAccessToken } from './components/ScrollGatePopup';
 import CallReminder from './components/mobile/CallReminder';
 import PinterestDesktopRail from './components/mobile/PinterestDesktopRail';
 import Home from './components/Home';
+import {legacyAdminRoutes} from './components/admin/workspaceNavigation.mjs';
 import './styles/public-theme.css';
 import './styles/pinterest-unified-2026.css';
 
@@ -21,24 +22,15 @@ const AllListing     = lazy(() => import('./components/allLisiting'));
 const StoryGallery   = lazy(() => import('./components/StoryGallery'));
 const Upload         = lazy(() => import('./components/Upload'));
 const Insta          = lazy(() => import('./components/Insta'));
-const CreateListing  = lazy(() => import('./components/CreateListing'));
 const Listing        = lazy(() => import('./components/listing'));
 const ListingDetails = lazy(() => import('./components/ListingDetails'));
 const Profile        = lazy(() => import('./components/Profile'));
-const UploadCategory    = lazy(() => import('./pages/UploadCategory'));
-const UploadSubcategory = lazy(() => import('./pages/UploadSubcategory'));
-const AddTitle       = lazy(() => import('./pages/addTitle'));
-const AddPrice       = lazy(() => import('./pages/addPrice'));
-const AddUser        = lazy(() => import('./pages/addUser'));
 const Login          = lazy(() => import('./pages/login'));
 const AddInsta       = lazy(() => import('./pages/addInsta'));
 const AddSize        = lazy(() => import('./pages/addSize'));
-const AddReligion    = lazy(() => import('./pages/addReligion'));
 const AddSEOT        = lazy(() => import('./pages/addSEOT'));
 const AddSEOD        = lazy(() => import('./pages/addSEOD'));
 const AddSEOK        = lazy(() => import('./pages/addSEOK'));
-const UploadBanner   = lazy(() => import('./pages/UploadBanner'));
-const AddConfi       = lazy(() => import('./pages/addConfi'));
 const List           = lazy(() => import('./components/list'));
 const SocialMedia    = lazy(() => import('./components/SocialMedia'));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
@@ -117,7 +109,7 @@ function AppRoutes() {
           <Route path="/contact"       element={<Contact />} />
 
           {/* Legacy listing routes */}
-          <Route path="/listing"       element={<CreateListing />} />
+
           <Route path="/listing/:id"   element={<ListingDetails />} />
           <Route path="/list"          element={<Listing />} />
           <Route path="/list/:itemId"  element={<List />} />
@@ -127,20 +119,16 @@ function AppRoutes() {
           <Route path="/login"         element={<Login />} />
           <Route path="/profile"       element={<Profile />} />
 
-          {/* Admin sub-pages (kept for direct nav, also shown in dashboard) */}
-          <Route path="/UploadCategory"    element={<UploadCategory />} />
-          <Route path="/UploadSubcategory" element={<UploadSubcategory />} />
-          <Route path="/UploadBanner"      element={<UploadBanner />} />
-          <Route path="/addTitle"     element={<AddTitle />} />
-          <Route path="/addPrice"     element={<AddPrice />} />
+          {/* Legacy duplicate admin screens now resolve to one permission-checked workspace. */}
+          {Object.entries(legacyAdminRoutes).map(([path,tab])=><Route key={path} path={path} element={<Navigate to={'/admin?tab='+tab} replace/>}/>)}
+
           <Route path="/addInsta"     element={<AddInsta />} />
           <Route path="/addSize"      element={<AddSize />} />
-          <Route path="/addReligion"  element={<AddReligion />} />
+
           <Route path="/addSEOT"      element={<AddSEOT />} />
           <Route path="/addSEOD"      element={<AddSEOD />} />
           <Route path="/addSEOK"      element={<AddSEOK />} />
-          <Route path="/addUser"      element={<AddUser />} />
-          <Route path="/addConfi"     element={<AddConfi />} />
+
 
           {/* Other */}
           <Route path="/home1"         element={<Navigate to="/" replace />} />
