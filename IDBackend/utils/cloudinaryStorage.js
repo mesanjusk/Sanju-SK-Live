@@ -14,7 +14,7 @@ export class CloudinaryStorage {
       finished = true;
       if (error) return callback(error);
       if (!upload?.secure_url || !upload.public_id) return callback(new Error('Image upload returned incomplete metadata.'));
-      callback(null, { path: upload.secure_url, size: upload.bytes, filename: upload.public_id });
+      callback(null, { path: upload.secure_url, size: upload.bytes, filename: upload.public_id, uploadMetadata: upload });
     };
 
     try {

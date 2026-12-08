@@ -30,6 +30,8 @@ const listingSchema = new mongoose.Schema({
   size: String,
   badge: { type: String, default: '' },
   images: { type: [String], validate: v => v.length <= 4 },
+  // Parallel to legacy URLs; null denotes an unregistered legacy asset.
+  imageAssetIds: { type: [String], default: [] },
   youtubeUrl: { type: String, default: '' },
   instagramUrl: { type: String, default: '' },
   quantityPricing: { type: [quantityPricingSchema], default: [] },
