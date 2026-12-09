@@ -3,7 +3,7 @@ import {useLocation,useNavigate} from 'react-router-dom';
 import {groups,roleLabels,visibleNavigation,canManageFinance} from './admin/workspaceNavigation.mjs';
 import {
   Box, Drawer, AppBar, Toolbar, Typography, IconButton, List, ListItem,
-  ListItemButton, ListItemIcon, ListItemText, Avatar, Divider, Grid,
+  ListItemButton, ListItemIcon, ListItemText, Avatar, Divider,
   Button, useMediaQuery, createTheme, ThemeProvider, CssBaseline, Chip,
   Tooltip, TextField, Alert, CircularProgress,
 } from '@mui/material';
@@ -46,7 +46,8 @@ import CalendarWorkspace from './CalendarWorkspace';
 import TemplateStudio from '../pages/admin/TemplateStudio';
 import api from '../api';
 import MediaMaintenance from '../pages/admin/MediaMaintenance';
-import { StatCard, SurfaceCard, PageContainer } from './admin/AdminUiKit';
+import { PageContainer } from './admin/AdminUiKit';
+import WorkspaceOverview from './admin/WorkspaceOverview';
 
 const MediaLibrary = lazy(() => import('../pages/admin/MediaLibrary'));
 const DRAWER_WIDTH = 256;
@@ -97,72 +98,6 @@ const ALL_NAV = [
   { key: 'users',         label: 'Users',         Icon: PeopleIcon,          permission: 'canManageUsers' },
   { key: 'confis',        label: 'Settings',      Icon: SettingsIcon,        permission: 'canManageSettings' },
 ];
-
-function Overview({ onNavigate, permissions, name, role }) {
-  const [stats, setStats] = useState({});
-  const [leadStats, setLeadStats] = useState({});
-
-  useEffect(() => {
-    Promise.all([
-      api.get('/api/listings'),
-      api.get('/api/categories'),
-      api.get('/api/subcategories'),
-      api.get('/api/banners'),
-    ]).then(([l, c, s, b]) => setStats({
-      products:      (Array.isArray(l.data) ? l.data : []).length,
-      categories:    (Array.isArray(c.data) ? c.data : []).length,
-      subcategories: (Array.isArray(s.data) ? s.data : s.data?.result || []).length,
-      banners:       (Array.isArray(b.data) ? b.data : []).length,
-    })).catch(() => {});
-
-    if(permissions.canManageLeads) api.get('/api/leads/stats').then((r) => setLeadStats(r.data || {})).catch(() => {});
-  }, [permissions]);
-
-  return (
-    <PageContainer title={'Welcome, '+name} breadcrumb={['Workspace', roleLabels[role]||'Team member']}>
-      <Typography color="text.secondary">Your workspace shows only the tools available to your account.</Typography>
-      <Grid container spacing={2}>
-        {[
-          { label: 'Total Products',  value: stats.products,      Icon: Inventory2Icon,  show: permissions.canManageProducts },
-          { label: 'Categories',      value: stats.categories,    Icon: CategoryIcon,    show: permissions.canManageCategories },
-          { label: 'Subcategories',   value: stats.subcategories, Icon: AccountTreeIcon, show: permissions.canManageCategories },
-          { label: 'Banners',         value: stats.banners,       Icon: ImageIcon,       show: permissions.canManageBanners },
-          { label: 'Total Leads',     value: leadStats.total,     Icon: LeaderboardIcon, show: permissions.canManageLeads },
-          { label: "Today's Leads",   value: leadStats.today,     Icon: LeaderboardIcon, show: permissions.canManageLeads },
-          { label: 'New Leads',       value: leadStats.byStatus?.new, Icon: WhatsAppIcon,show: permissions.canManageLeads },
-        ].filter((s) => s.show).map(({ label, value, Icon }) => (
-          <Grid item xs={12} sm={6} xl={3} key={label}>
-            <StatCard label={label} value={value} Icon={Icon} />
-          </Grid>
-        ))}
-      </Grid>
-
-      <SurfaceCard>
-        <Typography variant="subtitle2" fontWeight={600} mb={2}>Quick Actions</Typography>
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 1.5 }}>
-          {[
-            { label: 'Orders & production',key:'orders',show:permissions.canManageOrders },
-            { label: '+ Add Product',  key: 'listings',      show: permissions.canManageProducts },
-            { label: '+ Add Video',    key: 'videos',        show: permissions.canManageProducts },
-            { label: '+ Add Category', key: 'categories',    show: permissions.canManageCategories },
-            { label: '+ Upload Banner',key: 'banners',       show: permissions.canManageBanners },
-            { label: 'View Leads',     key: 'leads',         show: permissions.canManageLeads },
-            { label: 'WA Inbox',       key: 'inbox',         show: permissions.canManageWhatsApp },
-            { label: 'WhatsApp Bot',   key: 'whatsapp-bot',  show: permissions.canManageWhatsApp },
-            { label: 'Users',          key: 'users',         show: permissions.canManageUsers },
-            { label: 'Settings',       key: 'confis',        show: permissions.canManageSettings },
-          ].filter((a) => a.show).map((a) => (
-            <Button key={a.key} variant="outlined" color="primary" size="small"
-              onClick={() => onNavigate(a.key)}
-              sx={{ borderRadius: 2, textTransform: 'none', py: 1.5 }}>
-              {a.label}
-            </Button>
-          ))}
-        </Box>
-      </SurfaceCard>
-    </PageContainer>
-  );
-}
 
 export default function AdminDashboard() {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -215,7 +150,7 @@ export default function AdminDashboard() {
   const renderContent = () => {
     if(!session||!NAV.some(n=>n.key===activeTab))return null;
     switch (activeTab) {
-      case 'overview':      return <Overview onNavigate={handleTab} permissions={permissions} name={userName} role={userRole} />;
+      case 'overview':      return <WorkspaceOverview key={session.id} onNavigate={handleTab} permissions={permissions} name={userName} role={userRole} />;
       case 'analytics':     return <PageContainer title="Analytics" breadcrumb={['Admin', 'Analytics']}><AnalyticsPage /></PageContainer>;
       case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager canFinance={canManageFinance(session)} /></PageContainer>;
       case 'leads':         return <PageContainer title="Leads" breadcrumb={['Admin', 'Leads']}><LeadsManager /></PageContainer>;
