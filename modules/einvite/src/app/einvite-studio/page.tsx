@@ -53,7 +53,9 @@ export default async function WorkspaceInvitationStudio({ searchParams }: Props)
         isPremium: theme.isPremium, sortOrder: theme.sortOrder, colorPalette: theme.colorPalette as never,
         fontPairing: theme.fontPairing as never, content: theme.content as never,
         decorAssets: theme.decorAssets as never,
-        sectionOrder: theme.templates[0]?.sectionOrder as string[] | undefined,
+        sectionOrder: (theme.templates[0]?.sectionOrder as string[] | undefined) ?? [
+          "ENVELOPE", "HERO", "COUNTDOWN", "TIMELINE", "GALLERY", "VENUE", "RSVP", "THANK_YOU",
+        ],
       } : undefined}
       revealVideoLibrary={reveals.map(asset => ({ label: asset.name, url: asset.url, thumbnailUrl: asset.thumbnailUrl }))}
       imageLibrary={images} contentLibrary={content} />;

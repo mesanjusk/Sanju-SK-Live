@@ -122,7 +122,10 @@ export async function upsertThemeAction(input: ThemeFormInput): Promise<ActionRe
   };
 
   const theme = data.id
-    ? await db.theme.update({ where: { id: data.id }, data: themeFields })
+    ? await db.theme.update({
+      where: { id: data.id, ...(session.source === "workspace" ? { type: "WEBSITE" } : {}) },
+      data: themeFields,
+    })
     : await db.theme.create({ data: themeFields });
 
   await db.template.upsert({
@@ -173,7 +176,10 @@ export async function setThemePublicationAction(
     return { success: false, error: "Save a PDF page layout before publishing." };
   }
 
-  await db.theme.update({ where: { id: theme.id }, data: { isPublished } });
+  await db.theme.update({
+    where: { id: theme.id, ...(admin.source === "workspace" ? { type: "WEBSITE" } : {}) },
+    data: { isPublished },
+  });
   revalidatePath("/admin/library/themes");
   if (theme.type === "WEBSITE") revalidatePath("/einvite-studio");
   revalidatePath("/themes");

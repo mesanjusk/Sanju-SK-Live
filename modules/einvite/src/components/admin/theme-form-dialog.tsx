@@ -1010,16 +1010,16 @@ export function ThemeFormDialog({
                   </div>
                 ) : (
                   <div className="grid gap-3">
-                    <div className="flex flex-wrap gap-2">
+                    {!workspaceMode && <div className="flex flex-wrap gap-2">
                       <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-violet-300 bg-white px-3 py-2 text-xs font-semibold text-[#6c4a7d]">
                         <Upload className="size-4" />
                         {assetUploading === "video" ? "Uploading…" : "Upload new reveal"}
                         <input type="file" accept="video/mp4,video/webm,video/*" className="hidden" disabled={assetUploading === "video"} onChange={(e) => handleRevealVideo(e.target.files?.[0])} />
                       </label>
-                      <Link prefetch={false} href={workspaceMode ? "/einvite-studio" : "/admin/library/video-reveals"} className="inline-flex items-center rounded-xl border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-[#76508c]">
+                      <Link prefetch={false} href="/admin/library/video-reveals" className="inline-flex items-center rounded-xl border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-[#76508c]">
                         Manage gallery
                       </Link>
-                    </div>
+                    </div>}
                     {revealVideoLibrary.length > 0 && (
                       <div className="grid grid-cols-2 gap-3">
                         {revealVideoLibrary.map((item) => (
@@ -1898,7 +1898,7 @@ export function ThemeFormDialog({
               ) : (
                 <div className="grid gap-3">
                   <div className="flex flex-wrap gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                    {!workspaceMode && <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
                       <Upload className="size-4" />
                       {assetUploading === "video" ? "Uploading…" : "Upload new video"}
                       <input
@@ -1908,7 +1908,7 @@ export function ThemeFormDialog({
                         disabled={assetUploading === "video"}
                         onChange={(e) => handleRevealVideo(e.target.files?.[0])}
                       />
-                    </label>
+                    </label>}
                     {form.watch("revealVideoUrl") && (
                       <a href={form.watch("revealVideoUrl")} target="_blank" rel="noreferrer" className="text-primary self-center text-xs underline">
                         Preview selected video
@@ -1920,9 +1920,9 @@ export function ThemeFormDialog({
                     <div className="grid gap-2">
                       <div className="flex items-center justify-between">
                         <Label>Reveal Video Gallery</Label>
-                        <Link prefetch={false} href={workspaceMode ? "/einvite-studio" : "/admin/library/video-reveals"} className="text-xs font-semibold text-violet-700">
+                        {!workspaceMode && <Link prefetch={false} href="/admin/library/video-reveals" className="text-xs font-semibold text-violet-700">
                           Manage gallery
-                        </Link>
+                        </Link>}
                       </div>
                       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
                         {revealVideoLibrary.map((item) => (
