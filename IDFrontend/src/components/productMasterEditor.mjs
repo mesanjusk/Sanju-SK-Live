@@ -18,10 +18,10 @@ export function fromPaise(amount){
  return Number.isInteger(amount)&&amount>0?(amount/100).toFixed(2):'';
 }
 
-export function masterDraftPayload({revision,kind,variants}){
+export function masterDraftPayload({revision,kind,variants,showForQuotes}){
  const codes=new Set();
  return {
-  revision,kind,
+  revision,kind,...(typeof showForQuotes==='boolean'?{showForQuotes}:{}),
   variants:variants.map((row,index)=>{
    const label='Variant '+(index+1);
    const code=row.code.trim().toUpperCase(),name=row.name.trim();

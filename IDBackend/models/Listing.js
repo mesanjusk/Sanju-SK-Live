@@ -27,6 +27,7 @@ const productMasterSchema = new mongoose.Schema({
   revision: { type: Number, required: true },
   kind: { type: String, enum: ['physical','digital','hybrid'], required: true },
   variants: [masterVariantSchema],
+  showForQuotes: { type: Boolean, default: false },
 }, { _id: false });
 
 const listingSchema = new mongoose.Schema({

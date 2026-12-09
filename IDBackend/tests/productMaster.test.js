@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {masterRevisionFilter,parseProductMaster,productMasterView,ProductMasterInputError} from '../utils/productMaster.js';
+import {masterRevisionFilter,parseProductMaster,productMasterUpdate,productMasterView,publicQuoteOptions,ProductMasterInputError} from '../utils/productMaster.js';
 
 const source=()=>{
  const variants=[{code:' Ivory-l ',name:' Ivory A5 ',size:'A5',material:'350 GSM',customization:'Foil available',
@@ -37,11 +37,30 @@ test('rejects duplicate codes, overlapped slabs, fractional paise and invalid li
 test('leaves unpublished master absent operationally and protects stale updates',()=>{
  const existing={_id:'existing',slug:'not-changed',price:450,published:false};
  assert.deepEqual(productMasterView(existing),{
-  productId:'existing',revision:0,kind:'physical',variants:[],checkoutUsesVariantPricing:false,
+  productId:'existing',revision:0,kind:'physical',variants:[],showForQuotes:false,checkoutUsesVariantPricing:false,
  });
  assert.equal(existing.price,450);
  assert.equal(existing.slug,'not-changed');
  assert.deepEqual(masterRevisionFilter('existing',0),{_id:'existing',$or:[
   {productMaster:{$exists:false}},{'productMaster.revision':0}]});
  assert.deepEqual(masterRevisionFilter('existing',7),{_id:'existing','productMaster.revision':7});
+});
+
+test('option visibility is explicitly opted in, CAS-versioned and never on digital-only listings',()=>{
+ assert.throws(()=>parseProductMaster({...source(),showForQuotes:'true'}),ProductMasterInputError);
+ assert.throws(()=>parseProductMaster({...source(),kind:'digital',showForQuotes:true}),ProductMasterInputError);
+ assert.equal(productMasterUpdate(parseProductMaster({...source(),showForQuotes:true}))['productMaster.showForQuotes'],true);
+ assert.equal(productMasterUpdate(parseProductMaster({...source(),kind:'digital'}))['productMaster.showForQuotes'],false);
+ assert.equal(Object.hasOwn(productMasterUpdate(parseProductMaster(source())),'productMaster.showForQuotes'),false);
+});
+test('public options never expose planned pricing, internal notes, hidden variants or unlisted products',()=>{
+ const variant={code:'IVORY-A5',name:'Ivory',active:true,size:'A5',material:'350 gsm',
+  customization:'Internal note',pricing:[{minQty:1,unitPricePaise:1500}]};
+ const master={showForQuotes:true,kind:'physical',revision:4,variants:[
+  variant,{...variant,code:'DRAFT',active:false},{...variant,code:'LEGACY',active:undefined},{...variant,code:'<invalid>'}]};
+ assert.deepEqual(publicQuoteOptions({productMaster:master}),[{code:'IVORY-A5',name:'Ivory',size:'A5',material:'350 gsm'}]);
+ for(const listing of [{},{published:false,productMaster:master},{active:false,productMaster:master},
+  {productMaster:{...master,showForQuotes:false}},{productMaster:{...master,showForQuotes:undefined}},{productMaster:{...master,kind:'digital'}}]){
+  assert.deepEqual(publicQuoteOptions(listing),[]);
+ }
 });

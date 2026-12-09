@@ -32,10 +32,10 @@ for an open final slab. Omitting slabs leaves the variant unpriced. Concurrent e
 with a stale revision are rejected rather than replacing newer settings. Clearing all
 variants is an explicit authorized PUT with the current revision and an empty array.
 
-This phase does not expose variants to buyers or use their planned prices at checkout.
-The admin UI, buyer selection, order snapshot and native Calendar/E-Invite/Wedding PDF
-mapping are follow-up phases; existing storefront checkout and all legacy links and
-prices continue to work through their present contracts.
+Configured variant pricing is not used at checkout. The admin UI edits these settings,
+and published listings can opt in to showing limited quote metadata (see below).
+Order snapshots and native-module product identity consolidation remain follow-up work;
+existing storefront checkout, links and prices stay on their present contracts.
 
 ## Native studio product discovery
 
@@ -50,3 +50,18 @@ are changed.
 `GET /api/sk-unified/catalogue?view=native-products&source=calendar&page=1&q=table`
 returns at most 24 safe public references from one studio, with stable sort, a bounded
 offset and a literal search. The default public catalogue response is unchanged.
+
+## Customer quote options
+
+A staff member with product-management permission can explicitly enable **Show active
+options for WhatsApp quotes** in a physical or hybrid product’s variant editor.
+The optional flag defaults to off for existing configuration and is protected by the
+same compare-and-set revision as the rest of the master. No customer data is created
+by enabling it.
+
+The storefront uses only the active option codes, names, sizes and materials from
+published listings. Variant note fields, pricing slabs, revisions and administrative
+metadata are not served. A customer can choose an option and open a WhatsApp quote
+request that identifies the existing product and stable variant code. It does not
+suggest the standard unit price applies to the selected option. No messages are sent
+automatically and cart, checkout, base prices and legacy product URLs are unchanged.

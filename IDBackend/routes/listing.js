@@ -15,7 +15,7 @@ import {CloudinaryStorage} from '../utils/cloudinaryStorage.js';
 import {planImageReplacement,isSupportedImage} from '../utils/imageReplacement.js';
 import {listingImageCompareAndSet,planProductLibraryAttachment} from '../utils/productAssetUsage.js';
 import {verifyToken} from '../utils/authMiddleware.js';
-import {masterRevisionFilter,parseProductMaster,productMasterView,ProductMasterInputError} from '../utils/productMaster.js';
+import {masterRevisionFilter,parseProductMaster,productMasterUpdate,productMasterView,publicQuoteOptions,ProductMasterInputError} from '../utils/productMaster.js';
 
 const router=express.Router();
 const upload=multer({storage:new CloudinaryStorage({cloudinary,params:{
@@ -187,9 +187,9 @@ router.put('/:id/master',requireProductMasterAccess,async(req,res)=>{
  const id=req.params.id;
  if(!/^[a-f0-9]{24}$/i.test(id))return res.status(400).json({error:'Invalid product ID.'});
  try {
-  const {revision,...master}=parseProductMaster(req.body);
-  const product=await Listing.findOneAndUpdate(masterRevisionFilter(id,revision),
-   {$set:{productMaster:{...master,revision:revision+1}}},
+  const master=parseProductMaster(req.body);
+  const product=await Listing.findOneAndUpdate(masterRevisionFilter(id,master.revision),
+   {$set:productMasterUpdate(master)},
    {new:true,runValidators:true,maxTimeMS:5000}).select('+productMaster').lean();
   if(!product){
    if(!(await Listing.exists({_id:id}).maxTimeMS(5000)))return res.status(404).json({error:'Product not found.'});
@@ -199,6 +199,22 @@ router.put('/:id/master',requireProductMasterAccess,async(req,res)=>{
  } catch(error) {
   if(error instanceof ProductMasterInputError)return res.status(400).json({error:error.message});
   return res.status(503).json({error:'Product master temporarily unavailable.'});
+ }
+});
+// Read only public quote metadata here, separate from the cached legacy detail/checkout.
+router.get('/:id/options',async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ const id=req.params.id;
+ if(!/^[a-f0-9]{24}$/i.test(id))return res.status(404).json({error:'Product not found.'});
+ try{
+  const listing=await Listing.findOne({_id:id,...active,published:{$ne:false},
+    'productMaster.showForQuotes':true}).select({active:1,published:1,'productMaster.kind':1,
+      'productMaster.showForQuotes':1,'productMaster.variants.code':1,'productMaster.variants.name':1,
+      'productMaster.variants.size':1,'productMaster.variants.material':1,'productMaster.variants.active':1})
+    .lean().maxTimeMS(4000);
+  return res.json({options:publicQuoteOptions(listing)});
+ }catch{
+  return res.status(503).json({error:'Product options temporarily unavailable.'});
  }
 });
 router.get('/:key',async(req,res)=>{

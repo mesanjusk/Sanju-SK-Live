@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { FaArrowLeft, FaChevronLeft, FaChevronRight, FaHeart, FaRegHeart, FaRegThumbsUp, FaThumbsUp, FaShare, FaWhatsapp, FaYoutube, FaEllipsisH } from 'react-icons/fa';
 import api from '../api';
+import {productQuoteMessage} from './productQuote.mjs';
 import SEO from '../components/SEO';
 import DesignEditor from '../components/print/DesignEditor';
 import { loadDesignDraft } from '../components/print/designDraft.mjs';
@@ -49,8 +50,25 @@ export default function ProductDetail() {
   const [zoomOpen,setZoomOpen] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
   const [design, setDesign] = useState(null);
+  const [optionResult, setOptionResult] = useState(null);
+  const [quoteSelection, setQuoteSelection] = useState(null);
   const listingId = product?._id;
   const currentDesign = design?.listingId === listingId ? design : null;
+
+  useEffect(() => {
+    setOptionResult(null);
+    setQuoteSelection(null);
+    if (!listingId) return;
+    const controller = new AbortController();
+    api.get('/api/listings/' + encodeURIComponent(listingId) + '/options', {
+      signal: controller.signal, timeout: 5000,
+    }).then(({data}) => {
+      if (!controller.signal.aborted && Array.isArray(data.options)) {
+        setOptionResult({listingId,options:data.options});
+      }
+    }).catch(() => { /* The standard product and quotation still work. */ });
+    return () => controller.abort();
+  }, [listingId, reloadKey]);
 
   useEffect(() => {
     if (!listingId) return;
@@ -179,15 +197,17 @@ export default function ProductDetail() {
   const initialQuantity = Math.max(1, Number(firstTier?.minQty)||1);
   const price = getPriceForQty(product,initialQuantity);
   const ytId = getYouTubeId(product.youtubeUrl);
-  const message = 'Hi SANJU SK Digital, please quote for *' + product.title + '*\n' +
-    'Design ID: ' + product._id + '\n' +
-    (price !== null ? 'Indicative unit price: ₹' + price + '\n' : '') +
-    (image ? 'Design photo: ' + image + '\n' : '') +
-    'Design link: ' + productAbsoluteUrl(product);
-  const waHref = 'https://wa.me/919372333633?text=' + encodeURIComponent(message);
-  const enquire = () => {
+  const quoteOptions=optionResult?.listingId===listingId?(optionResult?.options??[]):[];
+  const selectedOption=quoteSelection?.listingId===listingId
+    ? quoteOptions.find(option=>option.code===quoteSelection?.code):null;
+  const quoteInput={title:product.title,id:product._id,price,image,url:productAbsoluteUrl(product)};
+  const message=productQuoteMessage(quoteInput);
+  const optionMessage=selectedOption?productQuoteMessage({...quoteInput,variant:selectedOption}):null;
+  const whatsAppLink=text=>'https://wa.me/919372333633?text='+encodeURIComponent(text);
+  const waHref=whatsAppLink(message);
+  const enquire=(text=message) => {
     trackWhatsAppClick(product._id);
-    saveEnquiryLead({productId:product._id,productName:product.title,message});
+    saveEnquiryLead({productId:product._id,productName:product.title,message:text});
   };
   const buyNow = () => {
     recordDesignInterest(product, 'enquire');
@@ -281,7 +301,7 @@ export default function ProductDetail() {
                     {isSaved?'Remove from saved':'Save this design'}
                   </button>
                   <a href={waHref} target="_blank" rel="noopener noreferrer"
-                    onClick={enquire}>Request a custom quote</a>
+                    onClick={()=>enquire()}>Request a custom quote</a>
                 </div>
               </details>
               <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>
@@ -290,6 +310,21 @@ export default function ProductDetail() {
             </div>
             <ProductCreator category={categoryName || 'Custom made to order'} />
             <h1>{product.title}</h1>
+            {quoteOptions.length>0&&<section aria-label="Product options for a quote" className="my-4 space-y-2 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm">
+              <label className="block font-semibold">Options for a custom quote
+                <select className="mt-1 block w-full rounded-lg border border-violet-200 bg-white p-2" value={selectedOption?.code??''}
+                  onChange={event=>setQuoteSelection({listingId,code:event.target.value})}>
+                  <option value="">Choose an option</option>
+                  {quoteOptions.map(option=><option key={option.code} value={option.code}>
+                    {[option.name,option.size,option.material].filter(Boolean).join(' · ')}
+                  </option>)}
+                </select>
+              </label>
+              <p>Ask us to confirm the price and availability. Online ordering still uses the standard product.</p>
+              {optionMessage&&<a href={whatsAppLink(optionMessage)} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-3 py-2 font-semibold text-white"
+                onClick={()=>enquire(optionMessage)}><FaWhatsapp aria-hidden="true"/> Quote this option on WhatsApp</a>}
+            </section>}
             {ytId && <button type="button" className="sk-pin-detail-video-btn"
               onClick={()=>setShowVideo(true)}><FaYoutube/> Watch design video</button>}
             {(product.model3dUrl||product.modelUrl||product.glbUrl) && (
