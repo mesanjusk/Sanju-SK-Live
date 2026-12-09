@@ -1,15 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FaArrowLeft, FaPen } from 'react-icons/fa';
 import { calendarCard } from '@/lib/sk-catalogue-cards.mjs';
 import { calendarRows, dayLabels, monthLabels } from '@/app/(calendar)/lib/calendar.mjs';
 import { formatLabel, sampleMonths, sideLabels } from '@/app/(calendar)/lib/formats.mjs';
-import { calendarTextAppearance, calendarTextColours, calendarEnquirySection, calendarTextStyles, normalizeCalendarText } from '@/app/(calendar)/lib/text-personalization.mjs';
+import { calendarTextAppearance, calendarTextColours, calendarTextStyles, normalizeCalendarText, publicCalendarReview } from '@/app/(calendar)/lib/text-personalization.mjs';
 
 const sections = ['Header', 'Footer'];
 const blank = { name: '', address: '', phone: '' };
-const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 });
 
 function Branding({ details, placeholder, appearance }) {
   return <><strong style={appearance}>{details.name || placeholder}</strong>
@@ -27,12 +26,15 @@ export default function PublicCalendarEditor({ product, year }) {
   const months = sampleMonths(product.format, page);
   const selected = product.packages.find(item => item.qty === Number(quantity));
   const design = title + ' · ' + formatLabel(product.format);
-  const message = [
-    'Hi SK Digital, I would like to order a personalised calendar.',
-    design + ' · ' + year,
-    selected ? 'Quantity: ' + selected.qty + ' pcs · Package price: ' + rupees.format(selected.price) : 'Please send quantity and pricing options.',
-    ...sections.flatMap(section => calendarEnquirySection(details[section], textStyles, section.toLowerCase())),
-  ].join('\n');
+  const preview = publicCalendarReview({ design, year, selected, details, textStyles });
+  const [reviewedDraft, setReviewedDraft] = useState(null);
+  const reviewHeading = useRef(null);
+  const reviewKey = JSON.stringify([preview, details, textStyles]);
+  const review = reviewedDraft?.key === reviewKey ? reviewedDraft.summary : null;
+  useEffect(() => {
+    if (review) reviewHeading.current?.focus();
+    else if (reviewedDraft) setReviewedDraft(null);
+  }, [review, reviewedDraft]);
 
   return <main className="sk-commerce-checkout sk-commerce-checkout-compact sk-personalise-checkout">
     <header className="sk-checkout-header">
@@ -41,6 +43,12 @@ export default function PublicCalendarEditor({ product, year }) {
       <strong className="sk-public-calendar-year">{year}</strong>
     </header>
     <div className="sk-personalise-stage">
+      {review && <section aria-labelledby="calendar-review-heading" className="sk-public-calendar-fields">
+        <h2 id="calendar-review-heading" ref={reviewHeading} tabIndex={-1}>Review your calendar request</h2>
+        <p>{review.design} · {review.year}</p>
+        <p>{review.package ? `${review.package.qty} pcs · Package price: ${review.package.priceLabel}` : 'Quantity and price to be confirmed by SK Digital.'}</p>
+        <p>Check your header and footer on each side of the sample below. This is not a print proof, placed order or payment.</p>
+      </section>}
       <section className={'sk-public-calendar sk-public-calendar--' + product.type} aria-label="Calendar preview">
         <header><Branding details={details.Header} appearance={calendarTextAppearance(textStyles, 'header')} placeholder="Your name or business" /></header>
         <div className="sk-public-calendar-months" data-months={months.length}>
@@ -63,12 +71,12 @@ export default function PublicCalendarEditor({ product, year }) {
       </div>
       <div className="sk-personalise-dots">{pages.map((label, index) =>
         <button key={label} type="button" aria-label={label} aria-pressed={index === page} onClick={() => setPage(index)} />)}</div>
-      <div className="sk-personalise-groups">{sections.map(section =>
+      {!review && <div className="sk-personalise-groups">{sections.map(section =>
         <button key={section} type="button" aria-expanded={activeSection === section}
           onClick={() => setActiveSection(activeSection === section ? '' : section)}>
           <FaPen aria-hidden="true" /> {section}
-        </button>)}</div>
-      {activeSection && <fieldset className="sk-public-calendar-fields">
+        </button>)}</div>}
+      {!review && activeSection && <fieldset className="sk-public-calendar-fields">
         <legend>{activeSection}</legend>
         {[['name', 'Name', 100], ['address', 'Address', 180], ['phone', 'Phone', 30]].map(([key, label, limit]) =>
           <label key={key}>{label}<input maxLength={limit} type={key === 'phone' ? 'tel' : 'text'} value={details[activeSection][key]}
@@ -86,21 +94,27 @@ export default function PublicCalendarEditor({ product, year }) {
           </select></label>;
         })}
       </fieldset>}
-      <details><summary>Review WhatsApp request</summary>
-        <p>This is a draft. Nothing is sent until you press Send in WhatsApp.</p>
-        <p style={{whiteSpace: 'pre-line', overflowWrap: 'anywhere'}}>{message}</p>
-      </details>
+      {review && <section aria-label="WhatsApp message">
+        <h3>Your WhatsApp message</h3>
+        <p>Opening WhatsApp fills in this message, including any text shown below. Nothing is sent until you press Send there.</p>
+        <p style={{whiteSpace: 'pre-line', overflowWrap: 'anywhere'}}>{review.message}</p>
+      </section>}
     </div>
     <div className="sk-personalise-orderbar">
       <div className="sk-personalise-orderbar-inner">
-        {product.packages.length > 0 && <label className="sk-personalise-quantity">Quantity
+        {!review && product.packages.length > 0 && <label className="sk-personalise-quantity">Quantity
           <select value={quantity} onChange={event => setQuantity(Number(event.target.value))}>
             {product.packages.map(item => <option key={item.qty} value={item.qty}>{item.qty} pcs</option>)}
           </select>
         </label>}
-        <div className="sk-personalise-total" aria-live="polite"><span>Total</span><strong>{selected ? rupees.format(selected.price) : 'Quote'}</strong></div>
-        <a className="sk-checkout-pay" target="_blank" rel="noopener noreferrer"
-          href={'https://wa.me/919372333633?text=' + encodeURIComponent(message)}>Review on WhatsApp</a>
+        {review ? <>
+          <button type="button" className="sk-pin-round-action" aria-label="Back to editing" onClick={() => setReviewedDraft(null)}><FaArrowLeft /></button>
+          <a className="sk-checkout-pay" target="_blank" rel="noopener noreferrer"
+            href={'https://wa.me/919372333633?text=' + encodeURIComponent(review.message)}>Open WhatsApp</a>
+        </> : <>
+          <div className="sk-personalise-total" aria-live="polite"><span>Package</span><strong>{preview.package?.priceLabel ?? 'Quote'}</strong></div>
+          <button className="sk-checkout-pay" type="button" onClick={() => setReviewedDraft({ key: reviewKey, summary: preview })}>Review request</button>
+        </>}
       </div>
     </div>
   </main>;

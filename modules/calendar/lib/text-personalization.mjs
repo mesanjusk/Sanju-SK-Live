@@ -51,3 +51,19 @@ export function calendarCustomerTextUpdate(type,validated,{reset=false,now=new D
  ]));
  return {$set:{...fields,[stamp]:now}};
 }
+
+const reviewRupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 });
+
+// Public quote preview only. It has no order reference and does not call the
+// centre checkout API. The rendered text is exactly what the link will open.
+export function publicCalendarReview({ design, year, selected, details, textStyles }){
+ const pkg=selected ? {qty:selected.qty,priceLabel:reviewRupees.format(selected.price)} : null;
+ const message=[
+  'Hi SK Digital, I would like to order a personalised calendar.',
+  design+' · '+year,
+  pkg ? 'Quantity: '+pkg.qty+' pcs · Package price: '+pkg.priceLabel : 'Please send quantity and pricing options.',
+  ...calendarEnquirySection(details?.Header,textStyles,'header'),
+  ...calendarEnquirySection(details?.Footer,textStyles,'footer'),
+ ].join('\n');
+ return {design,year,package:pkg,message};
+}
