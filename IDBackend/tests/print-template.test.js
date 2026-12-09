@@ -4,7 +4,7 @@ test('snapshot retains version, rejects missing required values and stale templa
 test('reject arbitrary image URLs, geometry outside physical artwork and duplicate fields',()=>{assert.throws(()=>normalizeTemplate({...raw,pages:[{...raw.pages[0],background:'https://example.org/a.png'}]}));const t=structuredClone(raw);t.pages[0].fields[0].x=99;assert.throws(()=>normalizeTemplate(t));t.pages[0].fields[0].x=5;t.pages[0].fields.push(t.pages[0].fields[0]);assert.throws(()=>normalizeTemplate(t));});
 
 import {templateHash} from '../utils/printTemplate.js';
-import {getPrintRevision,listPrintRevisions,PrintRevisionConflict,PrintRevisionPreconditionRequired,savePrintRevision,StalePrintTemplate} from '../utils/printTemplateRevisions.js';
+import {getPrintRevision,isDesignUuid,listPrintRevisions,publishedPrintTemplate,PrintRevisionConflict,PrintRevisionPreconditionRequired,savePrintRevision,StalePrintTemplate} from '../utils/printTemplateRevisions.js';
 
 const productId='aaaaaaaaaaaaaaaaaaaaaaaa';
 const now=new Date('2026-12-09T03:00:00Z');
@@ -104,10 +104,11 @@ test('saving captures the original once and never changes it as later versions p
 
 test('stale edits and failed pointer updates never publish or append a partial revision',async()=>{
  const original=normalizeTemplate(raw),next=normalizeTemplate(raw);
- for(const [expectedVersion,failPointer,error] of [['old',false,StalePrintTemplate],[original.version,true,/pointer write/]]){
+ for(const [expectedVersion,failPointer,error] of [[normalizeTemplate(raw).version,false,StalePrintTemplate],[original.version,true,/pointer write/]]){
   const state=stores({current:{_id:productId,template:original},failPointer});
   await assert.rejects(savePrintRevision({...state,productId,next,expectedVersion,now}),error);
   assert.equal(state.current.template.version,original.version);
+  assert.equal(Object.hasOwn(state.current,'designUuid'),false);
   assert.deepEqual(state.recorded,[]);
   assert.equal(state.sessionEnded,true);
  }
@@ -156,4 +157,43 @@ test('malformed legacy versions are diagnosed without editing or replacing exist
   assert.deepEqual(state.current.template,template);
   assert.deepEqual(state.recorded,[]);
  }
+});
+
+test('server assigns one workspace design UUID across new immutable revisions; hashes and public DTO are unchanged',async()=>{
+ const userSupplied='00000000-0000-4000-8000-000000000001';
+ const prior=normalizeTemplate(raw);
+ const priorRecord={_id:productId+':'+prior.version,template:prior,templateSha256:templateHash(prior)};
+ const state=stores({current:{_id:productId,template:prior},existing:[priorRecord]});
+ const first=normalizeTemplate({...raw,designUuid:userSupplied});
+ const second=normalizeTemplate(raw);
+ const {designUuid}=await savePrintRevision({...state,productId,next:first,expectedVersion:prior.version,now});
+ assert.equal(isDesignUuid(designUuid),true);
+ assert.notEqual(designUuid,userSupplied);
+ assert.notEqual(designUuid,first.version);
+ assert.equal(state.current.designUuid,designUuid);
+ assert.deepEqual(await savePrintRevision({...state,productId,next:second,expectedVersion:first.version,now}),{designUuid});
+ assert.equal(state.current.designUuid,designUuid);
+ assert.notEqual(state.current.template.version,first.version);
+ assert.deepEqual(state.recorded[0],priorRecord);
+ for(const template of [first,second]){
+  const rev=await getPrintRevision({...state,productId,version:template.version});
+  assert.equal(rev.designUuid,designUuid);
+  assert.equal(rev.templateSha256,templateHash(template));
+  assert.equal(Object.hasOwn(rev.template,'designUuid'),false);
+ }
+ const publicTemplate=publishedPrintTemplate(state.current);
+ assert.deepEqual(publicTemplate,second);
+ assert.equal(Object.hasOwn(publicTemplate,'designUuid'),false);
+ assert.equal(publishedPrintTemplate({...state.current,template:{...second,enabled:false}}),null);
+ const inputs={version:second.version,values:{f_name:'Synthetic'}};
+ assert.equal(Object.hasOwn(snapshotTemplate(publicTemplate,inputs).template,'designUuid'),false);
+ assert.throws(()=>snapshotTemplate(publicTemplate,{...inputs,designUuid}));
+});
+
+test('an existing invalid design identity is not replaced by a save',async()=>{
+ const prior=normalizeTemplate(raw);
+ const state=stores({current:{_id:productId,template:prior,designUuid:'corrupt'}});
+ await assert.rejects(savePrintRevision({...state,productId,next:normalizeTemplate(raw),expectedVersion:prior.version,now}),PrintRevisionConflict);
+ assert.equal(state.current.designUuid,'corrupt');
+ assert.deepEqual(state.recorded,[]);
 });
