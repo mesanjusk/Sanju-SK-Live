@@ -10,7 +10,8 @@ import {isPaymentSignatureValid,secureEqualHex} from '../utils/commerce.js';
 import {verifyToken} from '../utils/authMiddleware.js';
 import {getPricingPolicy,calculateFinalPricing} from '../utils/orderPricing.js';
 import {canEditOrderDesign,canMoveOrder,cleanCustomer,cleanCustomization,cleanInput,
-  decideOrderProof,hashTrackingToken,makeTrackingToken,orderProofRevision,publicOrderStatus,setOrderProof} from '../utils/orderLifecycle.js';
+  decideOrderProof,hashTrackingToken,hasCurrentApprovedProof,makeTrackingToken,orderCanPrintArtwork,
+  orderProofRevision,publicOrderStatus,requiresCurrentPrintApproval,revokeProofForDesign,setOrderProof} from '../utils/orderLifecycle.js';
 import {syncCommerceOrder} from '../utils/orderSync.js';
 import {canManageOrders,canPerformOrderAction} from '../utils/workspaceAccess.js';
 import {applyOrderTask,canAssignOrderTasks,orderTaskProjection,orderTaskScope,
@@ -55,6 +56,11 @@ async function notifyMIS(order,event){
 function history(order,event,note='',who='system',visible=true,proofRevision){
   order.history.push({event,note:cleanInput(note,300),by:who,public:visible,
     ...(proofRevision===undefined?{}:{proofRevision})});
+}
+const printApprovalConflict='The current artwork proof must be approved before printing. Send a new proof if approval is missing.';
+function productionOrderView(order,user){
+  return {...orderTaskProjection(order,user),currentProofApproved:hasCurrentApprovedProof(order),
+    printArtworkAllowed:orderCanPrintArtwork(order)};
 }
 const proofConflict='That artwork is no longer awaiting approval or has changed. Check the latest proof and review it again.';
 const reqOrder=(productId,quantity)=>validId(productId)&&validQuantity(quantity);
@@ -298,7 +304,7 @@ router.get('/',staff,async(req,res)=>{
       Order.countDocuments(filters)
     ]);
     res.set('Cache-Control','no-store');
-    res.json({result:orders.map(order=>orderTaskProjection(order,req.user)),total,page,limit,
+    res.json({result:orders.map(order=>productionOrderView(order,req.user)),total,page,limit,
       taskAccess:taskAccessFor(req.user)});
   }catch{res.status(503).json({message:'Order records are temporarily unavailable.'});}
 });
@@ -326,12 +332,16 @@ router.patch('/:id',staff,async(req,res)=>{
       const entry=applyOrderTask(order,task,assignee?.User_name,req.user);
       if(entry){order.history.push(entry);await order.save();}
       // Internal planning must not emit a customer or MIS event.
-      return res.json({order:orderTaskProjection(order,req.user)});
+      return res.json({order:productionOrderView(order,req.user)});
     }else if(action==='workflow'){
+      if(requiresCurrentPrintApproval(value)&&!hasCurrentApprovedProof(order))
+        return res.status(409).json({message:printApprovalConflict});
       if(!canMoveOrder(order.workflowStatus,value,order.artworkStatus))
-        return res.status(409).json({message:'Invalid next step or customer artwork approval is still required.'});
+        return res.status(409).json({message:'Invalid next production step.'});
+      const reopened=revokeProofForDesign(order,value);
       order.workflowStatus=value;
-      history(order,'workflow_'+value,'Moved by studio',by);
+      history(order,'workflow_'+value,reopened?'Reopened for design; previous proof is no longer approved':'Moved by studio',
+        by,true,requiresCurrentPrintApproval(value)?orderProofRevision(order):undefined);
     }else if(action==='submit_template'){
       if(!setOrderProof(order,'template'))
         return res.status(409).json({message:'No editable design or artwork approval is closed at this stage.'});
@@ -373,7 +383,7 @@ router.patch('/:id',staff,async(req,res)=>{
     }else return res.status(400).json({message:'Unsupported order update.'});
     await order.save();
     await notifyMIS(order,'order.updated');
-    res.json({order:orderTaskProjection(order,req.user)});
+    res.json({order:productionOrderView(order,req.user)});
   }catch(e){
     if(e.name==='VersionError')return res.status(409).json({message:'The order changed. Check its current status and try again.'});
     console.error('Order update failed',cleanInput(e.message,100));

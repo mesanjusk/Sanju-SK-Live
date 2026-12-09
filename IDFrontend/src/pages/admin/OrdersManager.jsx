@@ -65,7 +65,7 @@ export default function OrdersManager({canFinance=false}){
       }});
       const rows=Array.isArray(response.data?.result)?response.data.result:[];
       setOrders(rows);
-      setSelected(previous=>previous&&rows.some(row=>row._id===previous._id)?previous:null);
+      setSelected(previous=>previous?(rows.find(row=>row._id===previous._id)??null):null);
       setTaskAccess(response.data?.taskAccess??{ownOnly:false,manage:false});
       setTotal(response.data?.total??0);
     }catch(e){setError(e.response?.status===404?
@@ -254,17 +254,21 @@ export default function OrdersManager({canFinance=false}){
           <MenuItem value="" disabled>Select next step</MenuItem>
           {(allowed[selected.workflowStatus]||allowed.new_order).filter(stage=>canFinance||stage!=='cancelled').map(stage=>
             <MenuItem key={stage} value={stage}
-              disabled={stage==='ready_for_print'&&selected.artworkStatus!=='approved'}>
+              disabled={['ready_for_print','in_print'].includes(stage)&&!selected.currentProofApproved}>
               {stageMap[stage]}</MenuItem>)}
         </TextField>
         <Chip label={'Artwork: '+(selected.artworkStatus||'not_submitted').replaceAll('_',' ')}/>
-        <Button variant="outlined" disabled={selected.artworkStatus!=='approved'} onClick={()=>{if(!printJobSheet(selected))setError('Allow popups to open the production job sheet.');}}>Print production job sheet</Button>
+        <Button variant="outlined" disabled={!selected.printArtworkAllowed} onClick={()=>{if(!printJobSheet(selected))setError('Allow popups to open the production job sheet.');}}>Print production job sheet</Button>
         {contact&&<Button href={contact} rel="noopener noreferrer" target="_blank" variant="outlined">
           WhatsApp customer update
         </Button>}
       </Stack>
+      {selected.artworkStatus==='approved'&&!selected.currentProofApproved&&
+        <Alert severity="warning" sx={{mb:2}}>
+          Approval for this proof cannot be verified. Return the order to design and send a new proof.
+        </Alert>}
       <Stack spacing={2}>
-        {selected.printDesign&&<Box><Typography variant="subtitle2">Saved personalised artwork</Typography><DesignPreview template={selected.printDesign.template} values={selected.printDesign.values}/><Stack direction="row" gap={1} flexWrap="wrap" sx={{mt:1}}><Button variant="outlined" disabled={actionBusy||!canSubmitProof(selected)} onClick={()=>apply('submit_template',null)}>Request approval of this design</Button><Button variant="contained" disabled={selected.artworkStatus!=='approved'||selected.approvalSource!=='template'} onClick={()=>{if(!printDesign(selected.printDesign))setError('Allow popups to print artwork.')}}>Print artwork / Save PDF</Button></Stack></Box>}
+        {selected.printDesign&&<Box><Typography variant="subtitle2">Saved personalised artwork</Typography><DesignPreview template={selected.printDesign.template} values={selected.printDesign.values}/><Stack direction="row" gap={1} flexWrap="wrap" sx={{mt:1}}><Button variant="outlined" disabled={actionBusy||!canSubmitProof(selected)} onClick={()=>apply('submit_template',null)}>Request approval of this design</Button><Button variant="contained" disabled={!selected.printArtworkAllowed||selected.approvalSource!=='template'} onClick={()=>{if(!printDesign(selected.printDesign))setError('Allow popups to print artwork.')}}>Print artwork / Save PDF</Button></Stack></Box>}
         {selected.printDesign&&<SheetStudio key={selected._id} order={selected}/>}
         <Box><Typography variant="subtitle2" mb={1}>Artwork proof for customer approval</Typography>
           <Stack direction={{xs:'column',md:'row'}} gap={1}>
