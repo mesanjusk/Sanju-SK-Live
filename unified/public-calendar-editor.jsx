@@ -5,14 +5,15 @@ import { FaArrowLeft, FaPen } from 'react-icons/fa';
 import { calendarCard } from '@/lib/sk-catalogue-cards.mjs';
 import { calendarRows, dayLabels, monthLabels } from '@/app/(calendar)/lib/calendar.mjs';
 import { formatLabel, sampleMonths, sideLabels } from '@/app/(calendar)/lib/formats.mjs';
+import { calendarTextAppearance, calendarTextColours, calendarEnquirySection, calendarTextStyles, normalizeCalendarText } from '@/app/(calendar)/lib/text-personalization.mjs';
 
 const sections = ['Header', 'Footer'];
 const blank = { name: '', address: '', phone: '' };
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 });
 
-function Branding({ details, placeholder }) {
-  return <><strong>{details.name || placeholder}</strong>
-    <small>{[details.address, details.phone].filter(Boolean).join(' · ')}</small></>;
+function Branding({ details, placeholder, appearance }) {
+  return <><strong style={appearance}>{details.name || placeholder}</strong>
+    <small style={appearance}>{[details.address, details.phone].filter(Boolean).join(' · ')}</small></>;
 }
 
 export default function PublicCalendarEditor({ product, year }) {
@@ -21,7 +22,7 @@ export default function PublicCalendarEditor({ product, year }) {
   const [quantity, setQuantity] = useState(product.packages[0]?.qty ?? '');
   const [activeSection, setActiveSection] = useState('');
   const [details, setDetails] = useState({ Header: blank, Footer: blank });
-  const [language, setLanguage] = useState('en');
+  const [textStyles, setTextStyles] = useState(() => normalizeCalendarText());
   const pages = sideLabels(product.format);
   const months = sampleMonths(product.format, page);
   const selected = product.packages.find(item => item.qty === Number(quantity));
@@ -30,12 +31,7 @@ export default function PublicCalendarEditor({ product, year }) {
     'Hi SK Digital, I would like to order a personalised calendar.',
     design + ' · ' + year,
     selected ? 'Quantity: ' + selected.qty + ' pcs · Package price: ' + rupees.format(selected.price) : 'Please send quantity and pricing options.',
-    'Calendar language: ' + ({ en: 'English', hi: 'Hindi', mr: 'Marathi' })[language],
-    ...sections.flatMap(section => {
-      const entry = details[section];
-      const lines = [entry.name, entry.address, entry.phone].map(value => value.trim()).filter(Boolean);
-      return lines.length ? [section + ': ' + lines.join(' · ')] : [];
-    }),
+    ...sections.flatMap(section => calendarEnquirySection(details[section], textStyles, section.toLowerCase())),
   ].join('\n');
 
   return <main className="sk-commerce-checkout sk-commerce-checkout-compact sk-personalise-checkout">
@@ -46,17 +42,17 @@ export default function PublicCalendarEditor({ product, year }) {
     </header>
     <div className="sk-personalise-stage">
       <section className={'sk-public-calendar sk-public-calendar--' + product.type} aria-label="Calendar preview">
-        <header><Branding details={details.Header} placeholder="Your name or business" /></header>
+        <header><Branding details={details.Header} appearance={calendarTextAppearance(textStyles, 'header')} placeholder="Your name or business" /></header>
         <div className="sk-public-calendar-months" data-months={months.length}>
           {months.map(month => <table key={month}>
-            <caption>{monthLabels(language)[month]} {year}</caption>
-            <thead><tr>{dayLabels(language).map(day => <th key={day} scope="col">{day.slice(0, 3)}</th>)}</tr></thead>
+            <caption>{monthLabels('en')[month]} {year}</caption>
+            <thead><tr>{dayLabels('en').map(day => <th key={day} scope="col">{day.slice(0, 3)}</th>)}</tr></thead>
             <tbody>{calendarRows(year, month).map((week, index) => <tr key={index}>
               {week.map((day, weekday) => <td key={weekday}>{day}</td>)}
             </tr>)}</tbody>
           </table>)}
         </div>
-        {(details.Footer.name || details.Footer.address || details.Footer.phone) && <footer><Branding details={details.Footer} /></footer>}
+        {(details.Footer.name || details.Footer.address || details.Footer.phone) && <footer><Branding details={details.Footer} appearance={calendarTextAppearance(textStyles, 'footer')} /></footer>}
       </section>
       <div className="sk-personalise-nav">
         <button type="button" aria-label="Previous calendar page" onClick={() => setPage((page + pages.length - 1) % pages.length)}>‹</button>
@@ -80,12 +76,20 @@ export default function PublicCalendarEditor({ product, year }) {
               const value = event.target.value;
               setDetails(previous => ({ ...previous, [activeSection]: { ...previous[activeSection], [key]: value } }));
             }} /></label>)}
+        {[['colour', 'Text colour', calendarTextColours], ['style', 'Text style', calendarTextStyles]].map(([key, label, options]) => {
+          const zone = activeSection.toLowerCase();
+          return <label key={key}>{label}<select value={textStyles[zone][key]}
+            onChange={event => setTextStyles(previous => normalizeCalendarText({
+              ...previous, [zone]: { ...previous[zone], [key]: event.target.value },
+            }))}>
+            {options.map(([value, title]) => <option key={value} value={value}>{title}</option>)}
+          </select></label>;
+        })}
       </fieldset>}
-      <label className="sk-public-calendar-language">Calendar language
-        <select value={language} onChange={event => setLanguage(event.target.value)}>
-          <option value="en">English</option><option value="hi">Hindi</option><option value="mr">Marathi</option>
-        </select>
-      </label>
+      <details><summary>Review WhatsApp request</summary>
+        <p>This is a draft. Nothing is sent until you press Send in WhatsApp.</p>
+        <p style={{whiteSpace: 'pre-line', overflowWrap: 'anywhere'}}>{message}</p>
+      </details>
     </div>
     <div className="sk-personalise-orderbar">
       <div className="sk-personalise-orderbar-inner">
@@ -96,7 +100,7 @@ export default function PublicCalendarEditor({ product, year }) {
         </label>}
         <div className="sk-personalise-total" aria-live="polite"><span>Total</span><strong>{selected ? rupees.format(selected.price) : 'Quote'}</strong></div>
         <a className="sk-checkout-pay" target="_blank" rel="noopener noreferrer"
-          href={'https://wa.me/919372333633?text=' + encodeURIComponent(message)}>Order on WhatsApp</a>
+          href={'https://wa.me/919372333633?text=' + encodeURIComponent(message)}>Review on WhatsApp</a>
       </div>
     </div>
   </main>;

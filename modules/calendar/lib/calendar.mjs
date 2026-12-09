@@ -1,3 +1,5 @@
+import {normalizeCalendarText} from './text-personalization.mjs';
+
 export const months = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
 export function calendarRows(year, month) {
  const start = new Date(Date.UTC(year, month, 1)).getUTCDay();
@@ -26,7 +28,7 @@ export function normalizeDetails(input={}){
  const selection=rest.schoolSelection==='all'?'all':String(Math.min(Math.max(0,Number.parseInt(rest.schoolSelection,10)||0),Math.max(0,schools.length-1)));
  const headers=Array.isArray(rest.headers)?rest.headers.slice(0,MAX_HEADERS).map(h=>({...emptyHeader,...h})):[];
  const headerSelection=rest.headerSelection==='all'?'all':String(Math.min(Math.max(0,Number.parseInt(rest.headerSelection,10)||0),Math.max(0,headers.length-1)));
- return {...emptyDetails,...rest,headers,headerSelection,headerMode:['center','custom','blank'].includes(rest.headerMode)?rest.headerMode:'center',schools,schoolSelection:selection,footerMode:['center','school','blank'].includes(rest.footerMode)?rest.footerMode:'center',language:languageOf(rest.language),headerLanguage:languageOf(rest.headerLanguage??rest.language),footerLanguage:languageOf(rest.footerLanguage??rest.language)};
+ return {...emptyDetails,...rest,headers,headerSelection,headerMode:['center','custom','blank'].includes(rest.headerMode)?rest.headerMode:'center',schools,schoolSelection:selection,footerMode:['center','school','blank'].includes(rest.footerMode)?rest.footerMode:'center',language:languageOf(rest.language),headerLanguage:languageOf(rest.headerLanguage??rest.language),footerLanguage:languageOf(rest.footerLanguage??rest.language),textStyles:normalizeCalendarText(rest.textStyles)};
 }
 export function footerEntries(input){
  const d=normalizeDetails(input);
