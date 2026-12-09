@@ -24,6 +24,7 @@ const allowed={
   ready:['delivered','on_hold'],delivered:[],
   on_hold:['design_in_progress','awaiting_approval','ready_for_print','cancelled'],cancelled:[]
 };
+const canSubmitProof=order=>['new_order','design_in_progress','awaiting_approval'].includes(order.workflowStatus||'new_order');
 const money=paise=>'₹'+(Number(paise||0)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const waPhone=n=>/^\d{10}$/.test(String(n||''))?'91'+n:'';
 function downloadCsv(orders){
@@ -176,13 +177,13 @@ export default function OrdersManager({canFinance=false}){
         </Button>}
       </Stack>
       <Stack spacing={2}>
-        {selected.printDesign&&<Box><Typography variant="subtitle2">Saved personalised artwork</Typography><DesignPreview template={selected.printDesign.template} values={selected.printDesign.values}/><Stack direction="row" gap={1} flexWrap="wrap" sx={{mt:1}}><Button variant="outlined" disabled={actionBusy||['delivered','cancelled','ready_for_print','in_print','post_print','ready'].includes(selected.workflowStatus)} onClick={()=>apply('submit_template',null)}>Request approval of this design</Button><Button variant="contained" disabled={selected.artworkStatus!=='approved'||selected.approvalSource!=='template'} onClick={()=>{if(!printDesign(selected.printDesign))setError('Allow popups to print artwork.')}}>Print artwork / Save PDF</Button></Stack></Box>}
+        {selected.printDesign&&<Box><Typography variant="subtitle2">Saved personalised artwork</Typography><DesignPreview template={selected.printDesign.template} values={selected.printDesign.values}/><Stack direction="row" gap={1} flexWrap="wrap" sx={{mt:1}}><Button variant="outlined" disabled={actionBusy||!canSubmitProof(selected)} onClick={()=>apply('submit_template',null)}>Request approval of this design</Button><Button variant="contained" disabled={selected.artworkStatus!=='approved'||selected.approvalSource!=='template'} onClick={()=>{if(!printDesign(selected.printDesign))setError('Allow popups to print artwork.')}}>Print artwork / Save PDF</Button></Stack></Box>}
         {selected.printDesign&&<SheetStudio key={selected._id} order={selected}/>}
         <Box><Typography variant="subtitle2" mb={1}>Artwork proof for customer approval</Typography>
           <Stack direction={{xs:'column',md:'row'}} gap={1}>
             <TextField fullWidth size="small" label="Cloudinary image preview URL"
               value={proof} onChange={e=>setProof(e.target.value)}/>
-            <Button variant="contained" disabled={actionBusy||!proof} onClick={()=>apply('submit_artwork',proof)}>
+            <Button variant="contained" disabled={actionBusy||!proof||!canSubmitProof(selected)} onClick={()=>apply('submit_artwork',proof)}>
               Send for approval
             </Button>
           </Stack>
