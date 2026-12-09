@@ -99,3 +99,13 @@ test('customer live-edit links only advertise the restricted text editor', () =>
   assert.match(read('unified/calendar-entry.jsx'), /href=\{current.href \+ '&edit=1'\}>Live edit text<\/a>/);
   assert.match(read('unified/calendar-page.jsx'), /edit === '1' && catalogue\) return <PublicCalendarEditor/);
 });
+
+test('public Calendar requires a current review before exposing the explicit WhatsApp handoff',()=>{
+ const source=read('unified/public-calendar-editor.jsx');
+ assert.equal((source.match(/https:\/\/wa\.me/g)||[]).length,1);
+ assert.match(source, /reviewedDraft\?\.key === reviewKey \? reviewedDraft\.summary : null/);
+ assert.match(source,/\{review \? <>[\s\S]*?encodeURIComponent\(review\.message\)[\s\S]*?Open WhatsApp[\s\S]*?<\/\> : <>[\s\S]*?setReviewedDraft\(\{ key: reviewKey, summary: preview \}\)\}>Review request/);
+ assert.match(source,/Back to editing[\s\S]*?setReviewedDraft\(null\)/);
+ assert.match(source,/aria-label="Calendar page"/);
+ assert.doesNotMatch(source,/customer\/order|window\.location|fetch\(/);
+});

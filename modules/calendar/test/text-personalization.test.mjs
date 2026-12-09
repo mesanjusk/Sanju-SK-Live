@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {calendarCustomerTextUpdate,calendarEnquirySection,calendarTextAppearance,normalizeCalendarText} from '../lib/text-personalization.mjs';
+import {calendarCustomerTextUpdate,calendarEnquirySection,calendarTextAppearance,normalizeCalendarText,publicCalendarReview} from '../lib/text-personalization.mjs';
 import {normalizeDetails} from '../lib/calendar.mjs';
 import {schoolRuns} from '../lib/print.mjs';
 
@@ -43,4 +43,28 @@ test('guest WhatsApp draft includes only supplied text and selected style labels
   ['Header: Demo Centre · Demo address','Header text colour: Maroon, text style: Bold']);
  assert.deepEqual(calendarEnquirySection({},textStyles,'footer'),[]);
  assert.deepEqual(calendarEnquirySection({name:'Example'},undefined,'footer'),['Footer: Example']);
+});
+
+test('public Calendar review shows the exact WhatsApp draft without an order or artwork reference',()=>{
+ const details={Header:{name:'Synthetic\nSchool',address:'Example road',token:'fixture-secret'},Footer:{name:'Example footer',artwork:'https://secret.invalid'}};
+ const textStyles=normalizeCalendarText({header:{colour:'navy',style:'bold'},footer:{colour:'javascript:alert(1)'}});
+ const payload={design:'Table calendar · 6-page',year:2027,selected:{qty:19,price:1999},details,textStyles};
+ const review=publicCalendarReview(payload);
+ assert.deepEqual(review.package,{qty:19,priceLabel:'₹1,999'});
+ assert.deepEqual(review.message.split('\n'),[
+  'Hi SK Digital, I would like to order a personalised calendar.',
+  'Table calendar · 6-page · 2027',
+  'Quantity: 19 pcs · Package price: ₹1,999',
+  'Header: Synthetic School · Example road',
+  'Header text colour: Navy, text style: Bold',
+  'Footer: Example footer',
+ ]);
+ assert.equal(new URL('https://example.test/?text='+encodeURIComponent(review.message)).searchParams.get('text'),review.message);
+ assert.equal(publicCalendarReview({...payload,selected:null}).package,null);
+ assert.match(publicCalendarReview({...payload,selected:null}).message,/Please send quantity and pricing options/);
+ const edited=publicCalendarReview({...payload,details:{...details,Header:{name:'Changed text'}},selected:{qty:25,price:2499}});
+ assert.match(edited.message,/25 pcs/);
+ assert.match(edited.message,/Changed text/);
+ assert.match(review.message,/19 pcs/);
+ assert.doesNotMatch(review.message,/secret|artwork|Order reference/);
 });
