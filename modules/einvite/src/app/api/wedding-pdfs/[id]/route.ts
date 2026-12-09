@@ -4,9 +4,11 @@ import { canManageWeddingPdfs } from "@/lib/pdf-studio-auth";
 import { buildInvitationPdf } from "@/lib/pdf/build-invitation-pdf";
 import { fetchPdfImage } from "@/lib/pdf/images";
 import { weddingPdfMaxDownloadBytes } from "@/lib/wedding-pdf-download";
-import { draftPagesSchema, draftValuesSchema, readWeddingPages, resolveDraft } from "@/lib/wedding-pdf";
+import { draftPagesSchema, draftStylesSchema, draftValuesSchema, matchesCustomerLayout, readWeddingPages, resolveDraft } from "@/lib/wedding-pdf";
 
-const requestSchema = z.object({ pages: draftPagesSchema, values: draftValuesSchema });
+const requestSchema = z.object({
+  pages: draftPagesSchema, values: draftValuesSchema, styles: draftStylesSchema.optional(), adminPreview: z.boolean().optional(),
+}).strict();
 const headers = { "Cache-Control": "private, no-store" };
 export const runtime = "nodejs";
 let activeExports = 0;
@@ -43,8 +45,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     where: { id, type: "PDF" },
     select: { slug: true, isPublished: true, templates: { select: { pages: true }, orderBy: { createdAt: "asc" }, take: 1 } },
   });
-  if (!theme || (!theme.isPublished && !await canManageWeddingPdfs())) return new Response(null, { status: 404, headers });
+  if (!theme) return new Response(null, { status: 404, headers });
+  const staff = (!theme.isPublished || input.adminPreview === true) && await canManageWeddingPdfs();
+  if (!theme.isPublished && !staff) return new Response(null, { status: 404, headers });
+  if (input.adminPreview && !staff) return new Response(null, { status: 403, headers });
   const pages = readWeddingPages(theme.templates[0]?.pages);
+  if (!pages.length) return new Response(null, { status: 404, headers });
+  if (!input.adminPreview && !matchesCustomerLayout(pages, input.pages)) {
+    return Response.json({ error: "The selected page layout is fixed for customer downloads. Refresh the editor and try again." }, { status: 422, headers });
+  }
   if (activeExports >= 2) return Response.json({ error: "The PDF studio is busy. Try again shortly." },
     { status: 503, headers: { ...headers, "Retry-After": "5" } });
   activeExports++;
@@ -56,7 +65,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     : Response.json({ error: "PDF preparation timed out. Try again." }, { status: 503, headers });
   try {
     if (deadline.aborted) return interrupted();
-    const resolved = resolveDraft(pages, input.pages, input.values);
+    const resolved = resolveDraft(pages, input.pages, input.values, input.styles);
     const artwork = new Map<string, string>();
     let imageSize = 0;
     for (const page of resolved) {

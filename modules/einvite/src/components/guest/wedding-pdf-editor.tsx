@@ -3,23 +3,26 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { draftPagesSchema, draftValuesSchema, editable, fieldText, initialDraft, maxPdfPages, pageSize, resolveDraft, valueKey } from "@/lib/wedding-pdf";
+import { appearanceKey, customerDraftEdits, customerTextColors, draftStylesSchema, draftValuesSchema, editable, fieldAppearance, fieldText, initialDraft, maxPdfPages, pageSize, resolveDraft, valueKey, type DraftStyles } from "@/lib/wedding-pdf";
 import type { PdfTemplatePage } from "@/lib/validations/pdf-template";
 import { fetchWeddingPdf, WeddingPdfDownloadError, weddingPdfDownloadTimeoutMs, type WeddingPdfTransfer } from "@/lib/wedding-pdf-download";
 
-export function WeddingPdfPreview({ page, instance = page.id, values = {} }: {
-  page: PdfTemplatePage; instance?: string; values?: Record<string, string>;
+export function WeddingPdfPreview({ page, instance = page.id, values = {}, styles = {} }: {
+  page: PdfTemplatePage; instance?: string; values?: Record<string, string>; styles?: DraftStyles;
 }) {
   const {width, height} = pageSize(page);
   return <div aria-label={page.name || "PDF page preview"} className="relative w-full overflow-hidden rounded-lg shadow-sm"
     style={{ aspectRatio: width / height, containerType: "inline-size", backgroundColor: page.backgroundColor,
       backgroundImage: page.backgroundImageUrl ? `url("${page.backgroundImageUrl}")` : undefined, backgroundSize: "100% 100%" }}>
-    {page.placeholders.map(field => <span key={field.id} className="absolute whitespace-pre-wrap break-words"
-      style={{ left: field.x + "%", top: field.y + "%", width: field.width + "%",
-        fontSize: (100 * field.fontSize / width) + "cqw", color: field.color, lineHeight: 1.2,
-        textAlign: field.align, fontWeight: field.bold ? 700 : 400,
-        fontFamily: field.fontFamily === "Times-Roman" ? "Times New Roman, serif" : "Arial, sans-serif" }}>
-      {fieldText(instance, field, values)}</span>)}
+    {page.placeholders.map(field => {
+      const appearance = fieldAppearance(page, field, instance, styles);
+      return <span key={field.id} className="absolute whitespace-pre-wrap break-words"
+        style={{ left: field.x + "%", top: field.y + "%", width: field.width + "%",
+          fontSize: (100 * field.fontSize / width) + "cqw", color: appearance.color, lineHeight: 1.2,
+          textAlign: field.align, fontWeight: appearance.bold ? 700 : 400,
+          fontFamily: field.fontFamily === "Times-Roman" ? "Times New Roman, serif" : "Arial, sans-serif" }}>
+        {fieldText(instance, field, values)}</span>;
+    })}
   </div>;
 }
 
@@ -56,8 +59,10 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
   themeId: string; pages: PdfTemplatePage[]; adminPreview?: boolean;
 }) {
   const key = "sk-wedding-pdf:" + themeId;
-  const [draft, setDraft] = useState(() => initialDraft(pages));
+  const [staffDraft, setDraft] = useState(() => initialDraft(pages));
+  const draft = adminPreview ? staffDraft : initialDraft(pages);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [styles, setStyles] = useState<DraftStyles>({});
   const [selected, setSelected] = useState(pages[0].id);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<"idle" | "checking" | "preparing" | "transfer" | "cancelled" | "requested">("idle");
@@ -84,12 +89,13 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
     if (!adminPreview) {
       try {
         const saved = JSON.parse(localStorage.getItem(key) ?? "null");
-        const savedDraft = draftPagesSchema.safeParse(saved?.draft);
         const savedValues = draftValuesSchema.safeParse(saved?.values);
-        if (savedDraft.success && savedValues.success && savedDraft.data.every(row => pages.some(page => page.id === row.source)) &&
-          pages.every(page => savedDraft.data.some(row => row.id === page.id))) {
-          setDraft(savedDraft.data); setValues(savedValues.data);
-        }
+        const savedStyles = draftStylesSchema.safeParse(saved?.styles);
+        // Legacy local drafts may contain customer rearrangements. Keep permitted
+        // text on its original pages; never restore old unapproved geometry.
+        const restored = customerDraftEdits(pages, savedValues.success ? savedValues.data : {}, savedStyles.success ? savedStyles.data : {});
+        setValues(restored.values);
+        setStyles(restored.styles);
       } catch {}
     }
     setReady(true);
@@ -97,9 +103,9 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
 
   useEffect(() => {
     if (ready && !adminPreview) {
-      try { localStorage.setItem(key, JSON.stringify({ draft, values })); } catch {}
+      try { localStorage.setItem(key, JSON.stringify({ values, styles })); } catch {}
     }
-  }, [adminPreview, draft, key, ready, values]);
+  }, [adminPreview, key, ready, values, styles]);
 
   function move(index: number, distance: number) {
     const reordered = draft.slice();
@@ -119,7 +125,7 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
     const timer = setTimeout(() => operation.abort("timeout"), weddingPdfDownloadTimeoutMs);
     try {
       let resolved;
-      try { resolved = resolveDraft(pages, draft, values); }
+      try { resolved = resolveDraft(pages, draft, values, styles); }
       catch (problem) {
         if (problem instanceof Error) throw new WeddingPdfDownloadError(problem.message, false);
         throw new WeddingPdfDownloadError("Check the selected pages and required text.", false);
@@ -128,7 +134,7 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
       if (overflow) throw new WeddingPdfDownloadError("Shorten " + overflow + " to fit its text box.", false);
       setPhase("preparing");
       const { blob, filename } = await fetchWeddingPdf({
-        themeId, pages: draft, values, signal: operation.signal,
+        themeId, pages: draft, values, styles, adminPreview, signal: operation.signal,
         onTransfer: (current) => {
           if (!isCurrent()) return;
           setTransfer(current);
@@ -165,7 +171,7 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
 
   return <section id="personalise" className="grid gap-6 rounded-2xl border border-[#eadde4] bg-[#fffdfb] p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:p-6">
     <div className="mx-auto w-full max-w-sm">
-      <WeddingPdfPreview page={page} instance={active.id} values={values} />
+      <WeddingPdfPreview page={page} instance={active.id} values={values} styles={styles} />
     </div>
     <div className="min-w-0 space-y-4">
       <h2 className="text-xl font-semibold">{adminPreview ? "Test PDF" : "Personalise your PDF"}</h2>
@@ -175,14 +181,43 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
         </select>
       </label>
       <div className="grid gap-3">
-        {page.placeholders.filter(editable).map(field => <label key={field.id} className="grid gap-1 text-sm">
-          <span>{field.label || field.field}{field.required ? " *" : ""}</span>
-          <textarea rows={2} maxLength={500} className="rounded-lg border bg-white p-2"
-            value={fieldText(active.id, field, values)}
-            onChange={event => setValues({ ...values, [valueKey(active.id, field)]: event.target.value })} />
-        </label>)}
+        {page.placeholders.filter(editable).map(field => {
+          const label = field.label || field.field;
+          const key = appearanceKey(active.id, field);
+          const current = styles[key] ?? {};
+          const currentColor = current.color?.toLowerCase() ?? "";
+          const colors = customerTextColors(page, field);
+          return <div key={field.id} className="space-y-2 rounded-lg border bg-white p-3">
+            <label className="grid gap-1 text-sm">
+              <span>{label}{field.required ? " *" : ""}</span>
+              <textarea rows={2} maxLength={500} className="rounded-lg border bg-white p-2"
+                value={fieldText(active.id, field, values)}
+                onChange={event => setValues({ ...values, [valueKey(active.id, field)]: event.target.value })} />
+            </label>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm">Text colour for {label}
+                <select className="rounded-lg border bg-white p-2" value={colors.includes(currentColor) ? currentColor : ""}
+                  onChange={event => { const color = event.target.value; setStyles(previous => ({
+                    ...previous, [key]: { ...previous[key], color: color || undefined },
+                  })); }}>
+                  <option value="">Design default</option>
+                  {colors.map(color => <option key={color} value={color}>{color.toUpperCase()}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">Text style for {label}
+                <select className="rounded-lg border bg-white p-2" value={current.emphasis ?? ""}
+                  onChange={event => { const value = event.target.value; setStyles(previous => ({
+                    ...previous, [key]: { ...previous[key], emphasis: value === "bold" || value === "regular" ? value : undefined },
+                  })); }}>
+                  <option value="">Design default</option><option value="regular">Regular</option><option value="bold">Bold</option>
+                </select>
+              </label>
+            </div>
+          </div>;
+        })}
       </div>
-      <details className="rounded-lg border bg-white p-3">
+      {!page.placeholders.some(editable) && <p className="text-sm text-[#635363]">This page has no editable text.</p>}
+      {adminPreview && <details className="rounded-lg border bg-white p-3">
         <summary className="cursor-pointer font-medium">Manage pages</summary>
         <ol className="mt-3 space-y-2">{draft.map((row, index) => {
           const source = byId.get(row.source)!;
@@ -196,6 +231,11 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
               const clean = { ...values };
               source.placeholders.filter(field => !field.sharedKey).forEach(field => delete clean[valueKey(row.id, field)]);
               setValues(clean);
+              setStyles(previous => {
+                const cleanStyles = { ...previous };
+                source.placeholders.forEach(field => delete cleanStyles[appearanceKey(row.id, field)]);
+                return cleanStyles;
+              });
               setDraft(draft.filter(item => item.id !== row.id));
             }}>Remove copy</Button>}
             {source.repeatable && <Button variant="outline" disabled={draft.length >= maxPdfPages} onClick={() => {
@@ -204,7 +244,7 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
             }}><Plus /> Add {label}</Button>}
           </li>;
         })}</ol>
-      </details>
+      </details>}
       {error && <p role="alert" className="text-sm text-red-800">{error.message}</p>}
       <div role="status" aria-live="polite" className="text-sm text-[#635363]">
         {phase === "checking" && "Checking your draft…"}
