@@ -15,6 +15,9 @@ const allowed={
   delivered:[],on_hold:['design_in_progress','awaiting_approval','ready_for_print','cancelled'],
   cancelled:[]
 };
+export function requiresCurrentPrintApproval(nextStage){
+  return nextStage==='ready_for_print'||nextStage==='in_print';
+}
 export function canMoveOrder(from,to,artworkStatus){
   if(!allowed[from]?.includes(to))return false;
   return to!=='ready_for_print'||artworkStatus==='approved';
@@ -51,6 +54,33 @@ export function canEditOrderDesign(order) {
 // Revision zero identifies a proof that was issued before revision tracking.
 export function orderProofRevision(order){
   return order.proofRevision??0;
+}
+const proofHistoryEvents=new Set([
+  'artwork_approved','artwork_changes_requested','artwork_proof_sent','template_proof_sent',
+]);
+export function hasCurrentApprovedProof(order){
+  if(order.artworkStatus!=='approved')return false;
+  const revision=orderProofRevision(order);
+  // Preserve approvals issued before we could audit proof revisions.
+  if(revision===0)return true;
+  if(!Number.isSafeInteger(revision)||revision<1)return false;
+  const history=order.history??[];
+  for(let i=history.length-1;i>=0;i--){
+    const entry=history[i];
+    if(proofHistoryEvents.has(entry?.event))
+      return entry.event==='artwork_approved'&&entry.proofRevision===revision;
+  }
+  return false;
+}
+export function orderCanPrintArtwork(order){
+  return ['ready_for_print','in_print','post_print','ready','delivered'].includes(order.workflowStatus) &&
+    hasCurrentApprovedProof(order);
+}
+export function revokeProofForDesign(order,nextStage){
+  if(nextStage!=='design_in_progress'||!['awaiting_approval','approved'].includes(order.artworkStatus))
+    return false;
+  order.artworkStatus='revision_requested';
+  return true;
 }
 export function canSubmitOrderProof(order) {
   const stage=order.workflowStatus||'new_order';
