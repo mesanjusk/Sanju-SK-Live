@@ -43,6 +43,31 @@ function DependencyInventory(){
  </Stack></Paper>
 }
 
+function ProductUuidReadiness(){
+ const [busy,setBusy]=useState(false),[report,setReport]=useState(null),[error,setError]=useState('');
+ async function check(){
+  setBusy(true);setError('');setReport(null);
+  try{
+   const result=await api.get('/api/media-maintenance/product-uuid-readiness',{timeout:10000});
+   setReport(result.data);
+  }catch(e){
+   setError(e.response?.data?.target==='unverified'?'The configured catalogue database could not be verified.':'Could not verify catalogue ID readiness.');
+  }finally{setBusy(false)}
+ }
+ const ready=report?.index==='ready'&&report?.runtimeRead==='verified';
+ const outcome=ready?'The catalogue database and required unique index are verified.':
+  report?.runtimeRead==='denied'?'The application cannot read the catalogue index metadata.':
+  report?.runtimeRead==='unavailable'?'The application could not finish checking the catalogue indexes.':
+  'The required unique catalogue index is missing or does not match.';
+ return <Paper variant="outlined" sx={{p:2}}><Stack spacing={1} alignItems="flex-start">
+  <Typography fontWeight={700}>Catalogue ID readiness</Typography>
+  <Typography color="text.secondary">Checks the connected database and the product ID index. Does not edit products or create the index.</Typography>
+  <Button variant="outlined" disabled={busy} onClick={check}>{busy?'Checking…':'Check catalogue ID readiness'}</Button>
+  {error&&<Alert severity="error">{error}</Alert>}
+  {report&&<Alert severity={ready?'success':'warning'}>{outcome}</Alert>}
+ </Stack></Paper>
+}
+
 export default function MediaMaintenance(){
  const [data,setData]=useState(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[confirmation,setConfirmation]=useState('');
  async function run(action){
@@ -59,6 +84,7 @@ export default function MediaMaintenance(){
   <Typography variant="h5" fontWeight={700}>Media maintenance</Typography>
   <Typography color="text.secondary">Cloudinary stores originals. MongoDB stores references and business records.</Typography>
   <DependencyInventory/>
+  <ProductUuidReadiness/>
   <Typography variant="h6">Existing maintenance actions</Typography>
   {error&&<Alert severity="error">{error}</Alert>}{status&&<Alert severity="success">{status}</Alert>}
   <Stack direction={{xs:'column',sm:'row'}} spacing={1}><Button variant="outlined" disabled={busy} onClick={()=>run('preview')}>Review reset inventory</Button><Button variant="contained" disabled={busy} onClick={()=>run('probe')}>Verify live Cloudinary</Button></Stack>
