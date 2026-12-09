@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { weddingPdfs } from "@/lib/public-wedding-pdfs";
+import { hasWeddingPdfEdits } from "@/lib/wedding-pdf";
 import { WeddingPdfEditor, WeddingPdfPreview } from "@/components/guest/wedding-pdf-editor";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export default async function WeddingPdfDetail({ params }: { params: Promise<{ i
         <p>Wedding PDF · {template.pages.length} pages</p>
         <h1 className="font-display text-4xl font-semibold">{template.name}</h1>
         <p>{template.description}</p>
-        <a href="#personalise" className="inline-flex rounded-full bg-[#652844] px-5 py-3 text-white">Personalise / download</a>
+        <a href="#personalise" className="inline-flex rounded-full bg-[#652844] px-5 py-3 text-white">{hasWeddingPdfEdits(template.pages) ? "Live edit PDF" : "View and download PDF"}</a>
       </div>
     </div>
     <WeddingPdfEditor key={template.id} themeId={template.id} pages={template.pages} />

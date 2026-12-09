@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { draftPagesSchema, draftValuesSchema, editable, fieldText, initialDraft, maxPdfPages, pageSize, resolveDraft, valueKey } from "@/lib/wedding-pdf";
+import { draftPagesSchema, draftValuesSchema, editable, fieldText, hasWeddingPdfEdits, initialDraft, maxPdfPages, pageSize, resolveDraft, valueKey } from "@/lib/wedding-pdf";
 import type { PdfTemplatePage } from "@/lib/validations/pdf-template";
 import { fetchWeddingPdf, WeddingPdfDownloadError, weddingPdfDownloadTimeoutMs, type WeddingPdfTransfer } from "@/lib/wedding-pdf-download";
 
@@ -163,12 +163,12 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
     }
   }
 
-  return <section id="personalise" className="grid gap-6 rounded-2xl border border-[#eadde4] bg-[#fffdfb] p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:p-6">
+  return <section id="personalise" tabIndex={-1} aria-label="Wedding PDF editor" className="grid gap-6 rounded-2xl border border-[#eadde4] bg-[#fffdfb] p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:p-6">
     <div className="mx-auto w-full max-w-sm">
       <WeddingPdfPreview page={page} instance={active.id} values={values} />
     </div>
     <div className="min-w-0 space-y-4">
-      <h2 className="text-xl font-semibold">{adminPreview ? "Test PDF" : "Personalise your PDF"}</h2>
+      <h2 className="text-xl font-semibold">{adminPreview ? "Test PDF" : hasWeddingPdfEdits(pages) ? "Personalise your PDF" : "Your PDF"}</h2>
       <label className="grid gap-1">Preview page
         <select className="rounded-lg border bg-white p-2" value={active.id} onChange={event => setSelected(event.target.value)}>
           {draft.map((row, index) => <option key={row.id} value={row.id}>{index + 1}. {byId.get(row.source)?.name || "Page"}{row.included ? "" : " (hidden)"}</option>)}

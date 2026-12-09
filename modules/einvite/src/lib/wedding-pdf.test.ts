@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialDraft, readWeddingPages, resolveDraft, valueKey } from "@/lib/wedding-pdf";
+import { hasWeddingPdfEdits, initialDraft, readWeddingPages, resolveDraft, valueKey } from "@/lib/wedding-pdf";
 
 const pages = readWeddingPages([
   { id: "cover", size: "PORTRAIT", placeholders: [{ id: "names", field: "STATIC", x: 10, y: 20,
@@ -30,4 +30,16 @@ describe("wedding PDF draft", () => {
   it("does not expose unsupported background URLs", () => {
     expect(readWeddingPages([{ id: "cover", backgroundImageUrl: "http://localhost/private" }])[0].backgroundImageUrl).toBeUndefined();
   });
+});
+
+
+it("does not offer live editing for a static, fixed one-page PDF", () => {
+  const fixed = readWeddingPages([{ id: "cover", placeholders: [
+    { id: "heading", field: "STATIC", x: 10, y: 20, width: 80 },
+  ] }]);
+  expect(fixed).toHaveLength(1);
+  expect(hasWeddingPdfEdits(fixed)).toBe(false);
+  expect(hasWeddingPdfEdits(pages)).toBe(true);
+  expect(hasWeddingPdfEdits([{ ...fixed[0], repeatable: true }])).toBe(true);
+  expect(hasWeddingPdfEdits([fixed[0], { ...fixed[0], id: "second" }])).toBe(true);
 });

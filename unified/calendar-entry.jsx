@@ -26,7 +26,7 @@ export default function CalendarCatalogueProduct({ product, formats, unavailable
       <h1>{current.title} · {formatLabel(product.format)}</h1>
       {unavailable && <p role="status">Calendar details are temporarily unavailable.</p>}
       {!unavailable && <div className="sk-pin-commerce-actions">
-        <a className="sk-pin-buy-primary" href={current.href + '&edit=1'}>Personalise / order</a>
+        <a className="sk-pin-buy-primary" href={current.href + '&edit=1'}>Live edit calendar</a>
       </div>}
     </>}>
       {related.length > 0 && <RelatedDesigns>

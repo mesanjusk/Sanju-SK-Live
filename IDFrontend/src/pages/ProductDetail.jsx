@@ -1,11 +1,12 @@
 import { ProductCreator, ProductDetailLayout, RelatedDesignJump, RelatedDesigns } from '../components/mobile/ProductDetailLayout';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { FaArrowLeft, FaChevronLeft, FaChevronRight, FaHeart, FaRegHeart, FaRegThumbsUp, FaThumbsUp, FaShare, FaWhatsapp, FaYoutube, FaEllipsisH } from 'react-icons/fa';
 import api from '../api';
 import {productQuoteMessage} from './productQuote.mjs';
 import SEO from '../components/SEO';
 import DesignEditor from '../components/print/DesignEditor';
+import { hasLivePrintEditor } from './livePrintEditor.mjs';
 import { loadDesignDraft } from '../components/print/designDraft.mjs';
 import {productPath,productAbsoluteUrl} from '../utils/productUrl';
 import ProductStructuredData from '../components/ProductStructuredData';
@@ -50,6 +51,7 @@ export default function ProductDetail() {
   const [zoomOpen,setZoomOpen] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
   const [design, setDesign] = useState(null);
+  const liveEditorSection = useRef(null);
   const [optionResult, setOptionResult] = useState(null);
   const [quoteSelection, setQuoteSelection] = useState(null);
   const listingId = product?._id;
@@ -76,7 +78,7 @@ export default function ProductDetail() {
     api.get('/api/print-templates/' + encodeURIComponent(listingId), {
       signal: controller.signal, timeout: 18000,
     }).then(({ data }) => {
-      if (!controller.signal.aborted && data.template?.pages?.length) {
+      if (!controller.signal.aborted && hasLivePrintEditor(data.template)) {
         setDesign({ listingId, template: data.template, values: loadDesignDraft(listingId, data.template) });
       }
     }).catch(() => { /* Checkout can retry template retrieval before submitting. */ });
@@ -210,6 +212,12 @@ export default function ProductDetail() {
     trackWhatsAppClick(product._id);
     saveEnquiryLead({productId:product._id,productName:product.title,message:text});
   };
+  const openLiveEditor = () => {
+    const target=liveEditorSection.current;
+    if(!target)return;
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'start'});
+  };
   const buyNow = () => {
     recordDesignInterest(product, 'enquire');
     navigate('/checkout?product=' + encodeURIComponent(product._id),
@@ -306,9 +314,9 @@ export default function ProductDetail() {
                     onClick={()=>enquire()}>Request a custom quote</a>
                 </div>
               </details>
-              <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>
-                Personalise / order
-              </button>
+              {currentDesign
+                ? <button type="button" className="sk-pin-buy-primary" aria-controls="sk-live-print-editor" onClick={openLiveEditor}>Live edit</button>
+                : <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>Order or request a quote</button>}
             </div>
             <ProductCreator category={categoryName || 'Custom made to order'} />
             <h1>{product.title}</h1>
@@ -340,7 +348,8 @@ export default function ProductDetail() {
         }
       >
         {currentDesign && (
-          <section className="sk-pin-detail-related">
+          <section id="sk-live-print-editor" ref={liveEditorSection} tabIndex={-1}
+            aria-label="Live print design editor" className="sk-pin-detail-related scroll-mt-24">
             <DesignEditor
               key={currentDesign.template.version}
               productId={listingId}
@@ -348,7 +357,7 @@ export default function ProductDetail() {
               values={currentDesign.values}
               onChange={values => setDesign(previous => ({ ...previous, values }))}
             />
-            <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>Continue to order</button>
+            <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>Continue to order details</button>
           </section>
         )}
         {related.length > 0 && <RelatedDesigns>

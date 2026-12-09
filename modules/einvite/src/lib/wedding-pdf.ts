@@ -38,6 +38,10 @@ export function editable(field: PdfPlaceholder) {
   return field.editable ?? field.field !== "STATIC";
 }
 
+export function hasWeddingPdfEdits(pages: PdfTemplatePage[]) {
+  return pages.length > 1 || pages.some(page => page.optional || page.repeatable || page.placeholders.some(editable));
+}
+
 export function valueKey(instance: string, field: PdfPlaceholder) {
   return field.sharedKey ? "shared:" + field.sharedKey : JSON.stringify([instance, field.id]);
 }

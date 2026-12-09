@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { db } from "@/lib/db";
@@ -57,22 +58,29 @@ export default async function Page({
     })),
     invite.events,
   );
+  const backToDesign = ["embedded", "fresh"].includes(process.env.SK_STORE_RUNTIME ?? "") &&
+    /^[a-f0-9]{24}$/i.test(theme.id)
+    ? "/invitations/design/" + encodeURIComponent(theme.id)
+    : null;
   return (
     <div
       className="relative mx-auto max-w-[430px] overflow-x-hidden"
       style={buildInviteThemeStyle(draft.colorPalette, draft.fontPairing)}
     >
+      {backToDesign && <Link href={backToDesign} className="no-print inline-block px-4 py-3 text-sm font-semibold text-violet-800">
+        ← Back to design
+      </Link>}
       <InviteExperience invite={invite} sectionConfig={sections} />
       <div className="no-print pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[70] flex justify-center">
         <StartLiveInvitationButton
-          ariaLabel="Create with this design"
+          ariaLabel="Live edit this invitation"
           themeSlug={theme.slug}
           category={theme.eventCategory}
           loadingVideoUrl={theme.revealVideoUrl}
           className="pointer-events-auto flex min-h-12 items-center gap-2 rounded-full bg-violet-700 px-5 text-sm font-semibold text-white shadow-xl"
         >
           <Pencil className="size-4" />
-          <span>Create with this design</span>
+          <span>Live edit</span>
         </StartLiveInvitationButton>
       </div>
     </div>

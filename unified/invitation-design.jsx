@@ -47,9 +47,12 @@ export default async function InvitationDesignPage({ params }) {
       <ProductCreator category={invitationCard(theme).subtitle} />
       <h1>{theme.name}</h1>
       {theme.description && <p className="sk-pin-design-description">{theme.description}</p>}
-      {editorPath && <div className="sk-pin-commerce-actions">
-        <Link href={editorPath} className="sk-pin-buy-primary">Preview and customize</Link>
-      </div>}
+      {editorPath && <>
+        <div className="sk-pin-commerce-actions">
+          <Link href={editorPath} className="sk-pin-buy-primary">View full preview</Link>
+        </div>
+        <p>Choose Live edit in the preview to personalise this invitation.</p>
+      </>}
     </> : <p role="status">This design is temporarily unavailable.</p>}>
       {related.length > 0 && <RelatedDesigns>
         {related.map((card, index) => <NativeDesignPin key={card.key} card={card} index={index} />)}
