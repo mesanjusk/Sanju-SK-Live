@@ -6,6 +6,7 @@ import { authorizeInvitationAccess } from "@/lib/invitation-access";
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10MB
 const MAX_PHOTOS_PER_INVITATION = 30;
+const PRIVATE_RESPONSE = { headers: { "Cache-Control": "private, no-store" } };
 
 export async function POST(request: Request) {
   if (!isCloudinaryConfigured()) {
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
       where: { id: invitationId },
       data: slot === "bride" ? { bridePhoto: uploaded.url } : { groomPhoto: uploaded.url },
     });
-    return NextResponse.json({ url: uploaded.url, slot });
+    return NextResponse.json({ url: uploaded.url, slot }, PRIVATE_RESPONSE);
   }
 
   const media = await db.media.create({
@@ -73,5 +74,6 @@ export async function POST(request: Request) {
     },
   });
 
-  return NextResponse.json(media);
+  const { id, url, width, height, type, caption } = media;
+  return NextResponse.json({ id, url, width, height, type, caption }, PRIVATE_RESPONSE);
 }

@@ -13,7 +13,7 @@ const INVITATION_INCLUDE = {
   music: true,
   events: { orderBy: { order: "asc" as const } },
   familyMembers: { orderBy: { order: "asc" as const } },
-  media: { orderBy: { order: "asc" as const } },
+  media: { orderBy: { order: "asc" as const }, select: { id: true, url: true, caption: true, type: true } },
 };
 
 export type SectionConfigEntry = {
@@ -126,7 +126,8 @@ export function toInviteRenderData(invitation: InvitationWithRelations) {
     } as InviteData["copy"],
     events: invitation.events,
     familyMembers: invitation.familyMembers,
-    media: invitation.media,
+    // Do not serialize provider IDs, private scope keys or storage metadata.
+    media: invitation.media.map(({ id, url, caption, type }) => ({ id, url, caption, type })),
     isDemo: invitation.isDemo,
     themeSlug: invitation.theme?.slug ?? null,
     revealVideoUrl:
