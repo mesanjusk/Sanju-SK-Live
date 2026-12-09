@@ -3,13 +3,20 @@ import mongoose from 'mongoose';
 import {verifyToken} from '../utils/authMiddleware.js';
 import Users from '../models/User.js';
 import {createDependencyInventoryHandler,findActiveInventoryAdmin} from '../utils/mediaMaintenanceDependencies.js';
+import {createProductUuidReadinessHandler} from '../utils/productUuidReadiness.js';
 import cloudinary from '../utils/cloudinary.js';
 import {maintenanceCounts,buildResetBatch,applyResetBatch,probePrivateStorage} from '../utils/mediaMaintenance.js';
 const router=express.Router();
 router.use(verifyToken,(req,res,next)=>{res.set('Cache-Control','private, no-store');if(req.user?.role!=='admin')return res.sendStatus(403);next()});
+const lookupActiveAdmin=(id,db)=>findActiveInventoryAdmin(db.collection(Users.collection.collectionName),new mongoose.Types.ObjectId(id));
+router.get('/product-uuid-readiness',createProductUuidReadinessHandler({
+ connection:mongoose.connection,
+ lookupAdmin:lookupActiveAdmin,
+ runtime:()=>({mode:process.env.SK_STORE_RUNTIME,database:process.env.MONGODB_DB}),
+}));
 router.get('/dependencies',createDependencyInventoryHandler({
  connection:mongoose.connection,
- lookupAdmin:(id,db)=>findActiveInventoryAdmin(db.collection(Users.collection.collectionName),new mongoose.Types.ObjectId(id)),
+ lookupAdmin:lookupActiveAdmin,
  expectedDatabase:()=>process.env.MONGODB_DB,
  cloudName:()=>process.env.CLOUDINARY_CLOUD_NAME,
 }));
