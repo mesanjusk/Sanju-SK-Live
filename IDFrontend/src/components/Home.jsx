@@ -99,7 +99,7 @@ export default function Home() {
   const [showVideos, setShowVideos] = useState(false);
   const [showBottomNav, setShowBottomNav] = useState(true);
   const deferredSearch = useDeferredValue(searchTerm);
-  const supplementalCatalogue = useSupplementalCatalogue();
+  const supplementalCatalogue = useSupplementalCatalogue(catalogRetry);
   const nativeCategory = Boolean(selectedCategory?.catalogueSource);
   const supplementalCards = filterSupplementalCards(supplementalCatalogue.cards, selectedCategory, deferredSearch);
   // All public enquiry links use the verified Gondia business WhatsApp number.
@@ -488,7 +488,9 @@ export default function Home() {
         {(nativeCategory || catalogReady || supplementalCards.length > 0) && (
           <div className="sk-pin-feed-heading">
             <h2>{selectedCategory ? selectedCategory.name : deferredSearch.trim() ? 'Search results' : interests.length ? 'Inspired by your selections' : 'Discover designs'}</h2>
-            <span>{(nativeCategory ? 0 : Number(feedMeta.total || 0)) + supplementalCards.length} designs</span>
+            {(!nativeCategory || supplementalCatalogue.status === 'ready') && (
+              <span>{(nativeCategory ? 0 : Number(feedMeta.total || 0)) + supplementalCards.length} designs</span>
+            )}
           </div>
         )}
         {(supplementalCards.length > 0 || (!nativeCategory && catalogLoaded && distinctProducts.length > 0)) && (
@@ -503,7 +505,9 @@ export default function Home() {
             hasMore={!nativeCategory && catalogLoaded && feedMeta.hasMore} loadingMore={loadingMore}
             loadError={moreFailed} onLoadMore={loadMore} />
         )}
-        {!nativeCategory && !catalogLoaded ? (
+        {nativeCategory && ['loading','error'].includes(supplementalCatalogue.status) ? (
+          <PinterestFeedLoading error={supplementalCatalogue.status === 'error'} onRetry={retryCatalog} />
+        ) : !nativeCategory && !catalogLoaded ? (
           <PinterestFeedLoading error={catalogFailed && !catalogPending} onRetry={retryCatalog} />
         ) : !supplementalCards.length && (nativeCategory || !distinctProducts.length) ? (
           <div className="sk-pin-end-note">

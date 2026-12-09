@@ -121,3 +121,40 @@ export function nativeProductSearch(query) {
   const slash=String.fromCharCode(92);
   return {literal:Array.from(query,char=>('.*+?^${}()|[]'+slash).includes(char)?slash+char:char).join('')};
 }
+
+export const gallerySourceLabels = Object.freeze({
+  calendar: 'Calendar', 'wedding-pdf': 'Wedding PDF', invitation: 'E‑Invite',
+});
+
+// This small public card is derived only from the source publication queries.
+// Native namespaces are not product UUIDs. The destination owns all editor
+// availability, access checks, and download-only behavior.
+export function nativeGalleryCards(catalogue) {
+  const {products} = nativeProductDiscovery(catalogue);
+  const sourceRows = {
+    calendar: new Map((catalogue.calendars ?? []).filter(Boolean).map(row => [row.type+':'+row.format, row])),
+    'wedding-pdf': new Map((catalogue.weddingPdfs ?? []).filter(Boolean).map(row => [row.id, row])),
+    invitation: new Map((catalogue.themes ?? []).filter(Boolean).map(row => [row.id, row])),
+  };
+  return products.map(({reference,source,nativeId,title,href,details}) => {
+    const row = sourceRows[source]?.get(nativeId);
+    return {
+      key: reference, reference, source, title, href, subtitle: details,
+      image: publishedGalleryImage(source === 'calendar' ? null : row?.image, source),
+      ...(source === 'calendar' && Number.isFinite(row?.packages?.[0]?.price) ? { price: row.packages[0].price } : {}),
+      keywords: source === 'invitation' ? 'e-invite e invite invitation ' + (typeof row?.category==='string' ? row.category.slice(0,60) : '') : gallerySourceLabels[source],
+      actionLabel: 'View product',
+    };
+  });
+}
+
+function publishedGalleryImage(value, source) {
+  if (source === 'wedding-pdf' && typeof value === 'string' && /^\/wedding-pdfs\/covers\/(floral|royal)\.svg$/.test(value)) return value;
+  try {
+    const url = new URL(value);
+    if (url.username || url.password) return null;
+    if (url.origin === 'https://res.cloudinary.com' && /^\/[\w-]+\/image\/upload\//.test(url.pathname)) return url.href;
+    if (url.origin === 'https://images.unsplash.com' && /^\/photo-[a-f0-9-]+$/.test(url.pathname)) return url.href;
+  } catch {}
+  return null;
+}

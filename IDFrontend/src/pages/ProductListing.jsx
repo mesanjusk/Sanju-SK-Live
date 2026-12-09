@@ -67,13 +67,15 @@ export default function ProductListing() {
   );
 
   const [currentPage, setCurrentPage] = useState(1);
-  const supplemental = useSupplementalCatalogue();
+  const supplemental = useSupplementalCatalogue(retryTick);
   const nativeCategory = supplemental.categories.find(category => category._id === filters.category);
   const nativeCards = filters.subcategory || filters.religion ? [] : filterSupplementalCards(
     supplemental.cards, nativeCategory || (filters.category ? {} : null), filters.search,
   );
   const visibleNativeCards = currentPage === 1 ? nativeCards : [];
   const visibleStoreProducts = nativeCategory ? [] : products;
+  const nativeError = nativeCategory && supplemental.status === 'error';
+  const catalogueLoading = loading || (nativeCategory && supplemental.status === 'loading');
 
   /* ---------------------------------- */
   /* Debounced Search */
@@ -421,7 +423,7 @@ export default function ProductListing() {
           <span>THE SANJU SK COLLECTION</span>
           <h1>Made to be remembered.</h1>
           <p>Discover print, signage, invitations and corporate gifts with immersive photo previews. Tap any product to see every available angle.</p>
-          <p aria-live="polite">{loading ? 'Exploring our collection…' : `${(nativeCategory ? 0 : totalProducts) + nativeCards.length} products to explore`}</p>
+          <p aria-live="polite">{catalogueLoading ? 'Exploring our collection…' : `${(nativeCategory ? 0 : totalProducts) + nativeCards.length} products to explore`}</p>
         </section>
       </div>
 
@@ -553,7 +555,7 @@ export default function ProductListing() {
 
           {/* Products */}
           <main className="min-w-0 flex-1">
-            {loading ? (
+            {catalogueLoading ? (
               <div role="status" aria-live="polite" aria-label="Loading product page">
                 <div className="sk-catalog-grid">
                   {[...Array(6)].map((_, i) => (
@@ -564,6 +566,11 @@ export default function ProductListing() {
                   <span className="sk-pin-spinner" aria-hidden="true"/>
                   <span>Finding your designs…</span>
                 </div>
+              </div>
+            ) : nativeError ? (
+              <div role="alert" className="rounded-xl bg-white p-8 text-center">
+                <p>This category is temporarily unavailable. Other product categories are still available.</p>
+                <button type="button" className="sk-order-button mt-3" onClick={() => setRetryTick(n => n + 1)}>Retry this category</button>
               </div>
             ) : error ? (
               <p className="rounded-xl bg-white p-8 text-center text-sm text-[#536656]">Products will be displayed here when the catalog server is back online.</p>

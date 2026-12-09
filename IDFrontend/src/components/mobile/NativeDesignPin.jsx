@@ -21,7 +21,7 @@ export function NativeDesignPin({card,index}){
           <small>{card.subtitle}</small>
         </div>
         <a href={card.href} className="sk-pin-card-unit-price" aria-label={'View design '+card.title}>
-          <strong className="sk-pin-ask-price">View</strong>
+          <strong className="sk-pin-ask-price">{card.actionLabel || 'View'}</strong>
         </a>
       </div>
     </article>

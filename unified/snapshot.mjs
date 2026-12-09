@@ -2,7 +2,7 @@ import 'server-only';
 import {MongoClient,ObjectId} from 'mongodb';
 import {withSeoSlug} from './sk-product-seo.mjs';
 import {defaultPrices} from '../app/(calendar)/lib/orders.mjs';
-import {nativeProductPage,nativeProductSearch,printDesignManifest} from './sk-catalogue-cards.mjs';
+import {nativeGalleryCards,nativeProductPage,nativeProductSearch,printDesignManifest} from './sk-catalogue-cards.mjs';
 const uri=()=>process.env.SK_SNAPSHOT_URI;
 export async function snapshotDb(){
  if(!uri())throw Error('Snapshot connection not configured');
@@ -91,7 +91,10 @@ async function publicWeddingPdfs(db, options) {
 
 export async function publicCatalogue(db) {
  const [themes, calendars, weddingPdfs] = await Promise.all([publicThemes(db), publicCalendars(db), publicWeddingPdfs(db)]);
- return { themes, calendars, weddingPdfs };
+ return {themes, calendars, weddingPdfs};
+}
+export async function publicGallery(db){
+ return {version:1,galleryCards:nativeGalleryCards(await publicCatalogue(db))};
 }
 export async function publicNativeProductPage(db,options){
  const {source,query,offset,limit}=options;
