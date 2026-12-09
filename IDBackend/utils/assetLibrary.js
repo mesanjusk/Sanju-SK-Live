@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import {createHash} from 'node:crypto';
 import cloudinary from './cloudinary.js';
+import {libraryMetadataView} from './assetMetadata.js';
 
 export function assetRecord(upload, {name='',checksum=null,source='catalogue'}={}) {
   if (!upload?.public_id || !upload?.secure_url || !upload?.asset_id || upload.resource_type!=='image' || upload.type!=='upload') throw Error('Invalid public image upload metadata.');
@@ -41,4 +42,4 @@ export async function registerPublicVideoUpload(upload,{name='',source='video'}=
  const asset={_id,provider:'cloudinary',providerAssetId:upload.asset_id,publicId:upload.public_id,version:upload.version,originalUrl:url.href,resourceType:'video',visibility:'public',status:'active',name:String(name).slice(0,180),width:upload.width,height:upload.height,bytes:upload.bytes,format:upload.format,duration:upload.duration,source,createdAt:new Date()};
  await assetCollection().updateOne({_id},{$setOnInsert:asset},{upsert:true});return asset;
 }
-export function publicAssetView(a){return {_id:a._id,name:a.name,originalUrl:a.originalUrl,width:a.width,height:a.height,bytes:a.bytes,format:a.format,createdAt:a.createdAt};}
+export function publicAssetView(a){return {_id:a._id,name:a.name,originalUrl:a.originalUrl,width:a.width,height:a.height,bytes:a.bytes,format:a.format,createdAt:a.createdAt,...libraryMetadataView(a)};}
