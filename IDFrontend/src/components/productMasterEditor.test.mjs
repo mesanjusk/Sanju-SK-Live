@@ -27,3 +27,10 @@ test('disallows overlapping ranges, decimals for quantity and duplicate normaliz
  const data=draft();data.variants.push({...data.variants[0],code:'ivory-A5'});
  assert.throws(()=>masterDraftPayload(data),/unique code/);
 });
+
+test('quote visibility is included only when explicitly configured',()=>{
+ const data=draft();
+ assert.equal(Object.hasOwn(masterDraftPayload(data),'showForQuotes'),false);
+ assert.equal(masterDraftPayload({...data,showForQuotes:true}).showForQuotes,true);
+ assert.equal(masterDraftPayload({...data,showForQuotes:false}).showForQuotes,false);
+});

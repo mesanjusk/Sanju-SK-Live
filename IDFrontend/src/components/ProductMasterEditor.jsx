@@ -22,7 +22,7 @@ export default function ProductMasterEditor({product,onClose}){
  const url='/api/listings/'+encodeURIComponent(product._id)+'/master';
  const keyed=row=>({...row,key:++serial.current});
  const toDraft=data=>({
-  revision:data.revision, kind:data.kind,
+  revision:data.revision, kind:data.kind, showForQuotes:data.showForQuotes===true,
   variants:data.variants.map(row=>keyed({...row,pricing:row.pricing.map(tier=>keyed({
     minQty:String(tier.minQty), maxQty:tier.maxQty===null?'':String(tier.maxQty), rupees:fromPaise(tier.unitPricePaise)
   }))})),
@@ -75,7 +75,7 @@ export default function ProductMasterEditor({product,onClose}){
   <DialogTitle id={heading}>Manage product variants</DialogTitle>
   <DialogContent dividers>
    <p className="font-semibold break-words">{product.title}</p>
-   <p id={summary} className="mb-4 mt-2 text-sm text-gray-700">Internal configuration only. These variants and prices are not yet shown to customers or used at checkout. The existing product link, price and published status stay unchanged.</p>
+   <p id={summary} className="mb-4 mt-2 text-sm text-gray-700">Variants are private unless you enable WhatsApp quote options. Variant prices and customization notes stay private. Standard checkout, the product link and published status stay unchanged.</p>
    {loading&&<p role="status">Loading variants…</p>}
    {error&&<Alert className="my-3" severity="error">{error}</Alert>}
    {status&&<Alert className="my-3" role="status" severity="success">{status}</Alert>}
@@ -85,9 +85,15 @@ export default function ProductMasterEditor({product,onClose}){
    {draft&&!loading&&<form id={formId} onSubmit={save}>
     <fieldset disabled={saving||conflict} className="space-y-4">
      <label className={labelClass}>Product type
-      <select value={draft.kind} onChange={e=>{const kind=e.target.value;patch(current=>({...current,kind}));}} className={'max-w-xs '+inputClass}>
+      <select value={draft.kind} onChange={e=>{const kind=e.target.value;patch(current=>({...current,kind,showForQuotes:kind==='digital'?false:current.showForQuotes}));}} className={'max-w-xs '+inputClass}>
        <option value="physical">Physical</option><option value="digital">Digital</option><option value="hybrid">Physical and digital</option>
       </select>
+     </label>
+     <label className="flex items-start gap-2 rounded-lg border border-violet-100 bg-violet-50 p-3 text-sm">
+      <input className="mt-1" type="checkbox" checked={draft.showForQuotes} disabled={draft.kind==='digital'}
+       onChange={e=>{const showForQuotes=e.target.checked;patch(current=>({...current,showForQuotes}));}}/>
+      <span><strong>Show active options for WhatsApp quotes</strong><br/>
+       Customers can see each active option’s code, name, size and material for a published physical product. This does not make variants available at checkout.</span>
      </label>
      <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold">Variants ({draft.variants.length}/32)</h3>

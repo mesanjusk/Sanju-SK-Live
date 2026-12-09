@@ -34,9 +34,11 @@ function tiersOf(rows) {
   return tiers;
 }
 export function parseProductMaster(value) {
-  safeKeys(value,['revision','kind','variants'],'Product master');
+  safeKeys(value,['revision','kind','variants','showForQuotes'],'Product master');
   const revision=int(value.revision,Number.MAX_SAFE_INTEGER-1,'Revision',0);
   if (!kinds.has(value.kind)) invalid('Choose physical, digital or hybrid.');
+  if (value.showForQuotes !== undefined && typeof value.showForQuotes !== 'boolean') invalid('Public quote visibility must be true or false.');
+  if (value.kind === 'digital' && value.showForQuotes === true) invalid('Only physical products can offer these quote options.');
   if (!Array.isArray(value.variants) || value.variants.length > 32) invalid('Use up to 32 variants.');
   const seen = new Set();
   const variants=value.variants.map(row=>{
@@ -51,7 +53,7 @@ export function parseProductMaster(value) {
       active:row.active ?? true,pricing:tiersOf(row.pricing)
     };
   });
-  return {revision,kind:value.kind,variants};
+  return {revision,kind:value.kind,variants,...(value.showForQuotes===undefined?{}:{showForQuotes:value.showForQuotes})};
 }
 
 export function masterRevisionFilter(id,revision){
@@ -66,8 +68,34 @@ export function productMasterView(listing){
     revision:listing.productMaster?.revision ?? 0,
     kind:listing.productMaster?.kind ?? 'physical',
     variants:listing.productMaster?.variants ?? [],
+    showForQuotes:listing.productMaster?.showForQuotes === true,
     // A separate explicit field so consumers cannot mistake planned variant
     // prices for the price used today by public checkout.
     checkoutUsesVariantPricing:false,
   };
+}
+
+export function productMasterUpdate({revision,kind,variants,showForQuotes}){
+  return {
+    'productMaster.revision':revision+1,
+    'productMaster.kind':kind,
+    'productMaster.variants':variants,
+    ...(kind==='digital'||showForQuotes!==undefined
+      ? {'productMaster.showForQuotes':kind==='digital'?false:showForQuotes}
+      : {}),
+  };
+}
+
+export function publicQuoteOptions(listing){
+  const master=listing?.productMaster;
+  if(listing?.active===false||listing?.published===false||master?.showForQuotes!==true||
+    !['physical','hybrid'].includes(master.kind)||!Array.isArray(master.variants))return [];
+  const seen=new Set();
+  const field=(value,n)=>typeof value==='string'?value.replace(/[\r\n]+/g,' ').trim().slice(0,n):'';
+  return master.variants.slice(0,32).flatMap(row=>{
+    const name=field(row?.name,100);
+    if(row?.active!==true||!sku.test(row.code||'')||typeof row.code!=='string'||seen.has(row.code)||!name)return [];
+    seen.add(row.code);
+    return [{code:row.code,name,size:field(row.size,80),material:field(row.material,100)}];
+  });
 }
