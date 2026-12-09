@@ -44,7 +44,7 @@ export default async function InvitePage({
   const session = await auth();
   const isOwner = Boolean(
     (session?.user && invitation.userId === session.user.id) ||
-      (await authorizeInvitationAccess(invitation.id)),
+      (await authorizeInvitationAccess(invitation.id, "owner")),
   );
   if (invitation.status !== "PUBLISHED" && !isOwner) notFound();
 

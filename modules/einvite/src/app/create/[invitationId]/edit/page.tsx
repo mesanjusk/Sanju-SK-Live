@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 
 import { db } from "@/lib/db";
-import { authorizeInvitationAccess } from "@/lib/invitation-access";
+import { authorizeInvitationAccess, canUseLegacyInvitationDesign } from "@/lib/invitation-access";
 import { SiteLogo } from "@/components/brand/site-logo";
 import { GuestInvitationWizard } from "@/components/guest/guest-invitation-wizard";
 import { loadEventCategory } from "@/lib/event-category-loader";
@@ -25,8 +25,9 @@ export default async function EditGuestInvitationPage({
 }) {
   const { invitationId } = await params;
 
-  const invitation = await authorizeInvitationAccess(invitationId);
+  const invitation = await authorizeInvitationAccess(invitationId, "owner");
   if (!invitation) notFound();
+  if (!await canUseLegacyInvitationDesign(invitation)) redirect("/design/" + invitation.id);
 
   const savedColorway = invitation.colorwayId
     ? await db.themeColorway.findUnique({

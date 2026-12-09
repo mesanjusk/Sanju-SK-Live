@@ -57,7 +57,10 @@ export function StartLiveInvitationButton({
         toast.error(result.error);
         return;
       }
-      router.push(`/design/${result.data.invitationId}?edit=1`);
+      // The published design preview is a text-only personalization entry.
+      // Remix links keep the existing full setup flow for event details.
+      const query = themeSlug && !fromSlug ? "text=1" : "edit=1";
+      router.push(`/design/${result.data.invitationId}?${query}`);
     });
   }
 

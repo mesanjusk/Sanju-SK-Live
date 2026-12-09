@@ -21,20 +21,9 @@ import { normalizePhone } from "@/lib/phone";
 import { generateToken, hashToken } from "@/lib/otp";
 import { sendWhatsAppText, editLinkMessage } from "@/lib/whatsapp";
 import { issueDraftSecret, issueOwnerCookie } from "@/lib/guest-session";
-import { authorizeInvitationAccess } from "@/lib/invitation-access";
+import { authorizeInvitationAccess, hasCustomerDesignRestriction } from "@/lib/invitation-access";
 import { pickStockPhotos } from "@/lib/media/stock-photos";
 import { DEFAULT_PHOTO_COUNT } from "@/lib/media/constants";
-
-/**
- * Shared by both the anonymous "Get started" flow and the signed-in
- * dashboard flow — the same wizard, actions, and section layout serve
- * both, so an invitation created here is authorized either by a
- * session (dashboard) or a draft/owner cookie (guest). See
- * authorizeInvitationAccess for the actual check.
- */
-async function loadInvitation(invitationId: string) {
-  return authorizeInvitationAccess(invitationId);
-}
 
 export async function createDraftInvitationAction(): Promise<
   ActionResult<{ invitationId: string; isOwnerSession: boolean }>
@@ -77,7 +66,7 @@ export async function updateGuestInvitationAction(
   invitationId: string,
   input: InvitationWizardFormValues,
 ): Promise<ActionResult<{ invitationId: string; slug: string }>> {
-  const invitation = await loadInvitation(invitationId);
+  const invitation = await authorizeInvitationAccess(invitationId);
   if (!invitation) return { success: false, error: "Invitation not found." };
 
   const parsed = invitationWizardSchema.safeParse(input);
@@ -263,7 +252,7 @@ export async function publishGuestInvitationAction(input: {
     };
   }
 
-  const invitation = await loadInvitation(parsed.data.invitationId);
+  const invitation = await authorizeInvitationAccess(parsed.data.invitationId, "owner");
   if (!invitation) return { success: false, error: "Invitation not found." };
   if (invitation.userId) {
     return {
@@ -272,6 +261,9 @@ export async function publishGuestInvitationAction(input: {
     };
   }
 
+  if (hasCustomerDesignRestriction(invitation) && !invitation.customerEventDateConfirmedAt) {
+    return { success: false, error: "Confirm your event date before publishing." };
+  }
   if (!invitation.brideName || !invitation.groomName) {
     return { success: false, error: "Finish the couple details step first." };
   }
@@ -389,7 +381,7 @@ export async function attachPhoneToInvitationAction(input: {
   invitationId: string;
   phone: string;
 }): Promise<ActionResult<{ editUrl: string }>> {
-  const invitation = await authorizeInvitationAccess(input.invitationId);
+  const invitation = await authorizeInvitationAccess(input.invitationId, "owner");
   if (!invitation) return { success: false, error: "Invitation not found." };
 
   const phone = normalizePhone(input.phone);

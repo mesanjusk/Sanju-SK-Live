@@ -9,7 +9,7 @@ import { Prisma } from "@prisma/client";
 
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { authorizeInvitationAccess } from "@/lib/invitation-access";
+import { authorizeInvitationAccess, storefrontCustomerEditorMode } from "@/lib/invitation-access";
 import { issueDraftSecret } from "@/lib/guest-session";
 import { DEFAULT_SECTION_ORDER, uniqueSlug } from "@/lib/invitation-helpers";
 import {
@@ -606,6 +606,9 @@ export async function startLiveInvitationAction(input: {
       slug,
       eventCategory: category.slug,
       acquisitionSource: normalizeAcquisitionSource(input.acquisitionSource),
+      // Derive the restriction from a verified, selected public theme.
+      // URL query parameters control only presentation, never permissions.
+      customerEditorMode: storefrontCustomerEditorMode(input, theme),
       referredFromInvitationId: source && !source.isDemo ? source.id : null,
       brideName: "",
       groomName: "",

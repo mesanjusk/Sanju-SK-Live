@@ -362,6 +362,9 @@ model Invitation {
   userId String?          @db.ObjectId
   slug   String           @unique
   status InvitationStatus @default(DRAFT)
+  // Server-assigned for storefront text-only drafts. Absent means legacy.
+  customerEditorMode String?
+  customerEventDateConfirmedAt DateTime?
 
   // Which kind of celebration this is — "wedding", "birthday", "naming"...
   // Decides what the two name slots below mean, what copy is written, and

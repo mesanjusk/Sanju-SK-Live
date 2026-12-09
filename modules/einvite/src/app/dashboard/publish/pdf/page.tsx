@@ -1,6 +1,8 @@
 import { storefrontPdfSlugPrefix } from "@/lib/wedding-pdf";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { canUseLegacyInvitationDesign } from "@/lib/invitation-access";
 
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -51,6 +53,7 @@ export default async function PublishPdfPage({
     include: { pdfTheme: true, theme: true },
   });
   if (!invitation) return null;
+  if (!await canUseLegacyInvitationDesign(invitation)) redirect("/design/" + invitation.id);
 
   return (
     <div className="flex flex-col gap-6">
