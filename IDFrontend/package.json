@@ -15,14 +15,12 @@
     "@mui/icons-material": "^9.0.1",
     "@mui/material": "^9.0.1",
     "axios": "^1.22.0",
-    "browser-image-compression": "^2.0.2",
     "framer-motion": "^11.18.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-hot-toast": "^2.5.2",
     "react-icons": "^5.5.0",
     "react-router-dom": "^7.18.7",
-    "swiper": "^14.5.0",
     "tailwind-scrollbar-hide": "^2.0.0"
   },
   "devDependencies": {
