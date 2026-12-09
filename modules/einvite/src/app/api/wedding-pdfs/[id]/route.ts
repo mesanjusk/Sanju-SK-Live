@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { canManageWeddingPdfs } from "@/lib/pdf-studio-auth";
 import { buildInvitationPdf } from "@/lib/pdf/build-invitation-pdf";
 import { fetchPdfImage } from "@/lib/pdf/images";
+import { weddingPdfMaxDownloadBytes } from "@/lib/wedding-pdf-download";
 import { draftPagesSchema, draftValuesSchema, readWeddingPages, resolveDraft } from "@/lib/wedding-pdf";
 
 const requestSchema = z.object({ pages: draftPagesSchema, values: draftValuesSchema });
@@ -18,15 +19,21 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!stream) return new Response(null, { status: 400, headers });
   let size = 0, json = "";
   const decoder = new TextDecoder();
-  for (;;) {
-    const { done, value } = await stream.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > maxBody) {
-      await stream.cancel();
-      return new Response(null, { status: 413, headers });
+  try {
+    for (;;) {
+      const { done, value } = await stream.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBody) {
+        void stream.cancel().catch(() => {});
+        return new Response(null, { status: 413, headers });
+      }
+      json += decoder.decode(value, { stream: true });
     }
-    json += decoder.decode(value, { stream: true });
+  } catch {
+    return new Response(null, { status: request.signal.aborted ? 499 : 400, headers });
+  } finally {
+    stream.releaseLock();
   }
   let input;
   try { input = requestSchema.parse(JSON.parse(json + decoder.decode())); }
@@ -41,26 +48,42 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (activeExports >= 2) return Response.json({ error: "The PDF studio is busy. Try again shortly." },
     { status: 503, headers: { ...headers, "Retry-After": "5" } });
   activeExports++;
+  // Cumulative background wait is bounded. CPU rendering already in progress
+  // cannot be interrupted by the browser and retains its concurrency slot.
+  const deadline = AbortSignal.any([request.signal, AbortSignal.timeout(35_000)]);
+  const interrupted = () => request.signal.aborted
+    ? new Response(null, { status: 499, headers })
+    : Response.json({ error: "PDF preparation timed out. Try again." }, { status: 503, headers });
   try {
+    if (deadline.aborted) return interrupted();
     const resolved = resolveDraft(pages, input.pages, input.values);
     const artwork = new Map<string, string>();
     let imageSize = 0;
     for (const page of resolved) {
       if (!page.backgroundImageUrl || artwork.has(page.backgroundImageUrl)) continue;
-      const image = await fetchPdfImage(page.backgroundImageUrl, "error");
+      if (deadline.aborted) return interrupted();
+      const image = await fetchPdfImage(page.backgroundImageUrl, "error", deadline);
+      if (deadline.aborted) return interrupted();
       if (!image) return Response.json({ error: "A page background is temporarily unavailable." }, { status: 503, headers });
       imageSize += image.length;
       if (imageSize > 16 * 1024 * 1024) return Response.json({ error: "This template has too much background artwork for one PDF." }, { status: 422, headers });
       artwork.set(page.backgroundImageUrl, image);
     }
+    if (deadline.aborted) return interrupted();
     const pdf = await buildInvitationPdf(resolved.map(page => ({ ...page,
       backgroundImageUrl: page.backgroundImageUrl ? artwork.get(page.backgroundImageUrl) : undefined,
     })), { brideName: "", groomName: "", coupleNames: "", weddingDateDisplay: "" });
+    if (deadline.aborted) return interrupted();
+    if (pdf.byteLength > weddingPdfMaxDownloadBytes) return Response.json({
+      error: "This template has too much background artwork for one PDF.",
+    }, { status: 422, headers });
     const slug = theme.slug.replace(/[^a-z0-9-]/gi, "-");
-    return new Response(new Uint8Array(pdf), { headers: { ...headers, "Content-Type": "application/pdf",
+    return new Response(new Uint8Array(pdf), { headers: { ...headers, "Content-Type": "application/pdf", "Content-Length": String(pdf.byteLength),
       "Content-Disposition": `attachment; filename="${slug}.pdf"` } });
   } catch (error) {
-    return Response.json({ error: error instanceof Error && ["Fill in ", "Include ", "The selected "].some(prefix => error.message.startsWith(prefix))
-      ? error.message : "The PDF could not be generated." }, { status: 422, headers });
+    if (deadline.aborted) return interrupted();
+    if (error instanceof Error && ["Fill in ", "Include ", "The selected "].some(prefix => error.message.startsWith(prefix)))
+      return Response.json({ error: error.message }, { status: 422, headers });
+    return Response.json({ error: "The PDF could not be generated. Try again." }, { status: 503, headers });
   } finally { activeExports--; }
 }

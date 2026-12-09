@@ -116,3 +116,20 @@ describe("fetchPdfImages", () => {
     expect(results[1]).toContain("image/png");
   });
 });
+
+it("bounds bytes even without Content-Length and combines the parent cancellation signal", async () => {
+  const owner = new AbortController();
+  const cancel = vi.fn();
+  const response = new Response(new ReadableStream({
+    start(stream) { for (let i = 0; i < 7; i++) stream.enqueue(new Uint8Array(1024 * 1024)); },
+    cancel,
+  }), { headers: { "Content-Type": "image/png" } });
+  const requester = vi.fn().mockResolvedValue(response);
+  vi.stubGlobal("fetch", requester);
+  expect(await fetchPdfImage("https://example.com/photo.png", "error", owner.signal)).toBeNull();
+  expect(cancel).toHaveBeenCalledTimes(1);
+  const signal = requester.mock.calls[0][1].signal as AbortSignal;
+  expect(signal.aborted).toBe(false);
+  owner.abort();
+  expect(signal.aborted).toBe(true);
+});
