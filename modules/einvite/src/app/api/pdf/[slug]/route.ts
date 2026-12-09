@@ -9,6 +9,7 @@ import {
 } from "@/lib/pdf/invitation-pdf";
 import { celebrantNames, eventCategoryFor } from "@/lib/event-categories";
 import { resolveInvitationVisibility } from "@/lib/instagram-invitation-visibility";
+import { privateInvitationPhotoForPdf } from "@/lib/media/private-invitation-photo";
 
 // Fetching and embedding photos needs Node's runtime, not the edge one.
 export const runtime = "nodejs";
@@ -91,7 +92,7 @@ export async function GET(
 
   let buffer: Buffer;
   try {
-    buffer = await renderInvitationPdf(data);
+    buffer = await renderInvitationPdf(data, (url) => privateInvitationPhotoForPdf(url, invitation.id));
   } catch (error) {
     console.error("PDF render failed", error);
     return NextResponse.json(

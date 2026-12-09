@@ -1,7 +1,8 @@
 import NextAuth from "next-auth";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 
 import { authConfig } from "@/lib/auth.config";
+import { isPrivatePhotoOptimizerSource } from "@/lib/media/invitation-photo-path";
 
 const { auth } = NextAuth(authConfig);
 
@@ -25,7 +26,7 @@ const PROTECTED_PREFIXES = ["/dashboard", "/admin"];
  * itself. Those checks are both fresher and harder to route around than a
  * cookie inspection.
  */
-export default auth((req) => {
+const protectAccountRoutes = auth((req) => {
   const { pathname } = req.nextUrl;
   if (process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED === "1" && !req.auth?.user) {
     const library = "/admin/library";
@@ -49,6 +50,18 @@ export default auth((req) => {
   return NextResponse.next();
 });
 
+export default function middleware(req: NextRequest) {
+  if (req.nextUrl.pathname === "/_next/image") {
+    // Do not allow Next to cache photos outside the invitation gate. Other
+    // image requests do not need Auth.js and keep their existing cache policy.
+    return isPrivatePhotoOptimizerSource(req.nextUrl.searchParams.get("url"))
+      ? new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } })
+      : NextResponse.next();
+  }
+  // Auth.js exposes this wrapper with the app-route overload; this handler has no route params.
+  return protectAccountRoutes(req, { params: Promise.resolve({}) });
+}
+
 export const config = {
-  matcher: ["/dashboard/:path*", "/admin/:path*"],
+  matcher: ["/dashboard/:path*", "/admin/:path*", "/_next/image"],
 };

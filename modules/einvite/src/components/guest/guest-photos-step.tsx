@@ -8,6 +8,7 @@ import { Sparkles, Trash2, Upload } from "lucide-react";
 import { autoFillPhotosAction } from "@/lib/actions/guest-invitation";
 import { MAX_PHOTO_COUNT } from "@/lib/media/constants";
 import { compressImageFile } from "@/lib/media/compress-image";
+import { privateInvitationPhotoId } from "@/lib/media/invitation-photo-path";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -131,6 +132,7 @@ export function GuestPhotosStep({
             <div className="relative aspect-square">
               <Image
                 src={item.url}
+                unoptimized={Boolean(privateInvitationPhotoId(item.url))}
                 alt=""
                 fill
                 sizes="(max-width: 640px) 50vw, 20vw"
