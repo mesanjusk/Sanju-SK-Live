@@ -17,6 +17,7 @@ import religionRoutes from './routes/religionRoutes.js';
 import bannerRoutes from './routes/bannerRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import workspaceSummaryRoutes from './routes/workspaceSummary.js';
+import workspacePaymentsRoutes from './routes/workspacePayments.js';
 import googleDriveRoutes from './routes/googleDriveRoutes.js';
 import autoReplyRoutes from './routes/autoReplyRoutes.js';
 import webhookRoutes from './routes/webhookRoutes.js';
@@ -93,6 +94,7 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use('/api/banners', bannerRoutes);
   app.use('/api/analytics', analyticsRoutes);
   app.use('/api/workspace', workspaceSummaryRoutes);
+  app.use('/api/workspace/payments', workspacePaymentsRoutes);
   app.use('/api/google-drive', googleDriveRoutes);
   app.use('/api/auto-reply', autoReplyRoutes);
   app.use('/api/webhook', webhookRoutes);
