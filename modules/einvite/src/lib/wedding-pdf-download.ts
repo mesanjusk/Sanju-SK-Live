@@ -1,4 +1,4 @@
-import type { DraftPages } from "@/lib/wedding-pdf";
+import type { DraftPages, DraftStyles } from "@/lib/wedding-pdf";
 
 export const weddingPdfDownloadTimeoutMs = 60_000;
 export const weddingPdfMaxDownloadBytes = 24 * 1024 * 1024;
@@ -31,18 +31,20 @@ async function describeFailure(response: Response) {
 }
 
 export async function fetchWeddingPdf({
-  themeId, pages, values, signal, onTransfer, requester = fetch,
+  themeId, pages, values, styles, adminPreview, signal, onTransfer, requester = fetch,
 }: {
   themeId: string;
   pages: DraftPages;
   values: Record<string, string>;
+  styles?: DraftStyles;
+  adminPreview?: boolean;
   signal: AbortSignal;
   onTransfer: (value: WeddingPdfTransfer) => void;
   requester?: typeof fetch;
 }) {
   const response = await requester("/api/wedding-pdfs/" + encodeURIComponent(themeId), {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pages, values }), signal, cache: "no-store",
+    body: JSON.stringify({ pages, values, styles, ...(adminPreview ? { adminPreview: true } : {}) }), signal, cache: "no-store",
   });
   signal.throwIfAborted();
   if (!response.ok) throw await describeFailure(response);
