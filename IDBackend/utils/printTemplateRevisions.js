@@ -1,0 +1,86 @@
+import { templateHash } from './printTemplate.js';
+
+const VERSION = /^[A-Za-z0-9_-]{1,80}$/;
+const PRODUCT = /^[a-f0-9]{24}$/;
+const PAGE_SIZE = 25;
+export const isTemplateVersion = value => typeof value === 'string' && VERSION.test(value);
+
+export class StalePrintTemplate extends Error {}
+export class PrintRevisionConflict extends Error {}
+
+function prefix(productId) {
+  const id = String(productId);
+  if (!PRODUCT.test(id)) throw new Error('Invalid template product ID.');
+  return id + ':';
+}
+
+function revisionKey(productId, version) {
+  if (!isTemplateVersion(version)) throw new Error('Invalid template version.');
+  return prefix(productId) + version;
+}
+
+export function getPrintRevision({ revisions, productId, version }) {
+  return revisions.findOne({ _id: revisionKey(productId, version) }, {
+    projection: { _id: 0, template: 1, templateSha256: 1, recordedAt: 1, origin: 1 },
+  });
+}
+
+// Range over the existing unique _id index. Old product/version IDs and
+// public routes are untouched, and history listing never fetches full designs.
+export async function listPrintRevisions({ revisions, productId, after }) {
+  const start = prefix(productId);
+  if (after !== undefined && !isTemplateVersion(after)) throw new Error('Invalid revision cursor.');
+  const idRange = { $lt: start.slice(0, -1) + ';', ...(after === undefined ? { $gte: start } : { $gt: start + after }) };
+  const rows = await revisions.find({ _id: idRange }, {
+    projection: { _id: 0, version: 1, schemaVersion: 1, published: 1, recordedAt: 1, origin: 1 },
+  }).sort({ _id: 1 }).limit(PAGE_SIZE + 1).toArray();
+  const items = rows.slice(0, PAGE_SIZE);
+  return { items, nextCursor: rows.length > PAGE_SIZE ? items.at(-1).version : null };
+}
+
+async function preserveRevision({ revisions, session, productId, template, recordedAt, actorId, origin }) {
+  const _id = revisionKey(productId, template.version);
+  const templateSha256 = templateHash(template);
+  try {
+    // Including the hash in the unique-key match makes disagreement fail
+    // closed rather than replacing or silently accepting a historical snapshot.
+    await revisions.updateOne({ _id, templateSha256 }, { $setOnInsert: {
+      productId, template: structuredClone(template), version: template.version,
+      schemaVersion: template.schemaVersion, published: template.enabled === true,
+      recordedAt, actorId, origin,
+    } }, { session, upsert: true });
+  } catch (error) {
+    if (error?.code === 11000 && !error.hasErrorLabel?.('TransientTransactionError'))
+      throw new PrintRevisionConflict('The saved revision conflicted. Reload the template and check history.');
+    throw error;
+  }
+}
+
+export async function savePrintRevision({ templates, revisions, client, productId, next, expectedVersion, actorId, now = new Date() }) {
+  const session = client.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const current = await templates.findOne({ _id: productId }, { session });
+      if (expectedVersion !== undefined && expectedVersion !== current?.template?.version)
+        throw new StalePrintTemplate('This template changed. Reload before saving again.');
+      if (current?.template) await preserveRevision({
+        revisions, session, productId, template: current.template,
+        recordedAt: current.updatedAt instanceof Date ? current.updatedAt : now, actorId: null, origin: 'legacy-capture',
+      });
+      await preserveRevision({
+        revisions, session, productId, template: next, recordedAt: now, actorId, origin: 'editor-save',
+      });
+      // The active pointer and both historical records commit together; no
+      // standalone fallback can publish a template without its revision.
+      try {
+        await templates.updateOne({ _id: productId }, { $set: { template: next, updatedAt: now } }, { session, upsert: true });
+      } catch (error) {
+        if (error?.code === 11000 && !error.hasErrorLabel?.('TransientTransactionError'))
+          throw new StalePrintTemplate('This template changed. Reload before saving again.');
+        throw error;
+      }
+    }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, maxCommitTimeMS: 10000 });
+  } finally {
+    await session.endSession();
+  }
+}
