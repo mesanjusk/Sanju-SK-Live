@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {artworkGeometry,convertArtworkDimension,imagePlacement,sourceDpi,pngWithDpi,rasterPdf} from './artworkExport.mjs';
+import {artworkGeometry,artworkPdfGeometry,convertArtworkDimension,imagePlacement,sourceDpi,pngWithDpi,rasterPdf} from './artworkExport.mjs';
 test('exact requested size and bleed, and large export guard',()=>{
  assert.deepEqual(artworkGeometry(4,6,300),{widthIn:4,heightIn:6,px:1200,py:1800,dpi:300,bleed:0,withinLimit:true});
  assert.equal(artworkGeometry(4,6,300,3).px,1271);
@@ -54,4 +54,37 @@ test('metric A5 produces expected pixel dimensions and PDF trim/bleed boxes',asy
  assert.throws(()=>artworkGeometry(3048.1,150,72,0,'mm'));
  assert.throws(()=>artworkGeometry(148,210,300,3,'pt'));
  assert.throws(()=>artworkGeometry('',210,300,3,'mm'));
+});
+test('PDF crop marks sit outside full bleed and preserve trim, artwork scale and PNG geometry',async()=>{
+ const sample=new Uint8Array([255,216,255,217]);
+ for(const geo of [artworkGeometry(4,6,300),artworkGeometry(148,210,300,3,'mm')]){
+  const plain=artworkPdfGeometry(geo),marked=artworkPdfGeometry(geo,true);
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<0.00003,`${a} vs ${b}`);
+  for(const [i,j] of [[0,2],[1,3]]){
+   for(const k of ['trim','bleed'])close(marked[k][j]-marked[k][i],plain[k][j]-plain[k][i]);
+   close(marked.media[j]-plain.media[j],2*72*8/25.4);
+  }
+  assert.equal(marked.marks.length,8);
+  for(const [x1,y1,x2,y2] of marked.marks){
+   assert.ok(Math.min(x1,x2,y1,y2)>0.125);
+   assert.ok(Math.max(x1,x2)<marked.media[2]-0.125 && Math.max(y1,y2)<marked.media[3]-0.125);
+   if(y1===y2){
+    assert.ok([marked.trim[1],marked.trim[3]].includes(y1));
+    assert.ok(x2<marked.bleed[0]-0.125 || x1>marked.bleed[2]+0.125);
+   }else{
+    assert.equal(x1,x2);
+    assert.ok([marked.trim[0],marked.trim[2]].includes(x1));
+    assert.ok(y2<marked.bleed[1]-0.125 || y1>marked.bleed[3]+0.125);
+   }
+  }
+  assert.deepEqual(await rasterPdf(sample,geo,{cropMarks:false}).arrayBuffer(),await rasterPdf(sample,geo).arrayBuffer());
+  const bytes=Buffer.from(await rasterPdf(sample,geo,{cropMarks:true}).arrayBuffer());
+  const pdf=bytes.toString('latin1');
+  assert.ok(pdf.includes(`/MediaBox [${marked.media.join(' ')}] /BleedBox [${marked.bleed.join(' ')}] /TrimBox [${marked.trim.join(' ')}]`));
+  assert.ok(pdf.includes(`${plain.w} 0 0 ${plain.h} ${marked.margin} ${marked.margin} cm`));
+  assert.match(pdf,/0\.25 w\n/);
+  assert.equal((pdf.match(/ m .* l\n/g)||[]).length,8);
+  assert.match(pdf,new RegExp(`/Width ${geo.px} /Height ${geo.py}`));
+  assert.equal(pdf.slice(Number(pdf.match(/startxref\n(\d+)/)[1])).slice(0,4),'xref');
+ }
 });
