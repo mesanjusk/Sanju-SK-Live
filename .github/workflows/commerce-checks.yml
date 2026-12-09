@@ -43,6 +43,7 @@ jobs:
         run: node --test IDBackend/tests/*.test.js
       - name: Test Wedding-first order, intent ranking and return caching
         run: |
+          node --test IDFrontend/src/components/admin/mediaWorkspace.test.mjs
           node --test IDFrontend/src/pages/admin/productionJobSheet.test.mjs
           node --test IDFrontend/src/components/print/templateRender.test.mjs
           node --test IDFrontend/src/components/print/sheetGeometry.test.mjs
