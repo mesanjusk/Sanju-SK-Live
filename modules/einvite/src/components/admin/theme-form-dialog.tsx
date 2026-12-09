@@ -66,6 +66,8 @@ import { ThemeRealSectionPreview } from "@/components/admin/theme-real-section-p
 import { ThemeDraftPreview } from "@/components/admin/theme-draft-preview";
 import { ThemeAssetReview } from "@/components/admin/theme-asset-review";
 import { SharedRevealPicker, type SharedRevealChoice } from "@/components/admin/shared-reveal-picker";
+import { SharedRevealReadiness } from "@/components/admin/shared-reveal-readiness";
+import { sharedRevealPreviewKey } from "@/lib/media/shared-reveal-readiness";
 import { contentPlacements, PREVIEW_SECTION_TYPES } from "@/lib/theme-preview";
 import {
   ThemeElementInspector,
@@ -328,6 +330,7 @@ export function ThemeFormDialog({
   const aiVersion = useRef(0);
   const [open, setOpen] = useState(standalone);
   const [loading, setLoading] = useState(false);
+  const [readyRevealKey, setReadyRevealKey] = useState<string | null>(null);
   const [thumbUploading, setThumbUploading] = useState(false);
   const [assetUploading, setAssetUploading] = useState<string | null>(null);
   const [previewSection, setPreviewSection] = useState<string>("HERO");
@@ -346,6 +349,8 @@ export function ThemeFormDialog({
 
   const sectionOrder = form.watch("sectionOrder");
   const draft = form.watch();
+  const revealPreviewKey = sharedRevealPreviewKey(draft, theme);
+  const revealPreviewBlocked = revealPreviewKey !== null && revealPreviewKey !== readyRevealKey;
   function displaySectionName(section: string) { return draft.decorAssets?.sectionNames?.[section] ?? sectionDisplayName(section); }
   const history = useDraftHistory(draft, (next) => {
     form.reset(next);
@@ -652,6 +657,7 @@ export function ThemeFormDialog({
   }
 
   function selectSharedReveal(item: SharedRevealChoice) {
+    setReadyRevealKey(null);
     form.setValue("decorAssets.revealAssetId", item.id, { shouldDirty: true });
     form.setValue("revealVideoUrl", item.url, { shouldDirty: true, shouldValidate: true });
     form.setValue("decorAssets.revealVideoWebmUrl", item.webmUrl, { shouldDirty: true });
@@ -898,6 +904,11 @@ export function ThemeFormDialog({
   }
 
   async function onSubmit(values: ThemeFormInput) {
+    const requiredPreview = sharedRevealPreviewKey(values, theme);
+    if (requiredPreview !== null && requiredPreview !== readyRevealKey) {
+      toast.error("Retry the shared video preview or choose a different video before saving.");
+      return;
+    }
     setLoading(true);
     try {
       const result = await upsertThemeAction(values);
@@ -1803,6 +1814,11 @@ export function ThemeFormDialog({
           else if (errors.decorAssets?.musicUrl) chooseTool("music");
           toast.error(errors.name?.message ?? errors.revealVideoUrl?.message ?? "Check the highlighted theme settings before saving.");
         })} id={formId} className={type === "WEBSITE" ? "flex min-h-0 flex-1 flex-col" : "grid min-w-0 gap-6"}>
+          {revealPreviewKey !== null && <SharedRevealReadiness key={revealPreviewKey} url={draft.revealVideoUrl ?? ""}
+            onReady={ready => {
+              if (sharedRevealPreviewKey(form.getValues(), theme) !== revealPreviewKey) return;
+              setReadyRevealKey(ready ? revealPreviewKey : null);
+            }} />}
           {type === "WEBSITE" && <ThemeStudioShell
             canEditText={canEditSectionText}
             tool={mobileTool}
@@ -1812,7 +1828,7 @@ export function ThemeFormDialog({
             panel={toolPanel}
             onAddText={() => { addCustomText(); setMobileTool("content"); }}
             status="Draft preview · save theme to apply changes"
-            actions={<><ThemeDraftPreview draft={draft} /><Button type="submit" disabled={loading || Boolean(assetUploading)}>{loading ? "Saving…" : theme ? "Save changes" : "Create theme"}</Button></>}
+            actions={<><ThemeDraftPreview draft={draft} /><Button type="submit" disabled={loading || Boolean(assetUploading) || revealPreviewBlocked}>{loading ? "Saving…" : theme ? "Save changes" : "Create theme"}</Button></>}
           />}
 
           {Boolean(type === "PDF") && <div className="hidden">
