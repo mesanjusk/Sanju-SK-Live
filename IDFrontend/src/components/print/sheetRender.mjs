@@ -21,7 +21,7 @@ function marks(slot,g) {
 export function sheetSvg(design,g,side,prefix,physical=false) {
  const t=design.template,page=t.pages[side.page];
  const elements=side.slots.map((slot,i)=>{
-  const art=pageSvg(t,page,design.values,'nested',prefix+'-'+i);
+  const art=pageSvg(t,page,design.values,'nested',prefix+'-'+i,design.styles);
   const transform='translate('+slot.x+' '+slot.y+')'+(g.rotate?' translate('+g.iw+' 0) rotate(90)':'');
   return '<g transform="'+transform+'">'+art+'</g>'+(g.crop?marks(slot,g):'');
  }).join('');
