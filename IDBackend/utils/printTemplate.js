@@ -1,5 +1,5 @@
 // Versioned, bounded physical-size template. No arbitrary HTML/SVG, external URLs or customer-supplied font/style values.
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 const bad=()=>{throw Error('Invalid template dimensions, artwork or field settings.')};
 const number=(v,min,max)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)bad();return v};
 const string=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
@@ -26,11 +26,17 @@ export function normalizeTemplate(raw,images=[]){
  if(!count)bad();
  return {version:randomUUID(),schemaVersion:1,width,height,pages,enabled:raw.enabled===true};
 }
+// Version 1 hashes the canonical template only, never customer-entered text.
+export function templateHash(template){
+ const canonical=JSON.stringify(template,(_key,value)=>value&&typeof value==='object'&&!Array.isArray(value)
+   ?Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])):value);
+ return createHash('sha256').update('sk-print-template:v1\n').update(canonical).digest('hex');
+}
 export function snapshotTemplate(template,input){
  if(!template?.enabled){if(input)throw Error('This template is not published. Refresh the product.');return null;}
  if(!input||input.version!==template.version||!input.values||typeof input.values!=='object'||Array.isArray(input.values))throw Error('Please personalise the current design before ordering.');
  const fields=template.pages.flatMap(p=>p.fields),values={};
  if(Object.keys(input.values).some(k=>!fields.some(f=>f.id===k)))throw Error('Unexpected editable field.');
  for(const f of fields){const value=input.values[f.id]??f.defaultValue;if(typeof value!=='string'||value.length>f.maxLength||/[\u0000-\u001f\u007f]/.test(value)||f.required&&!value.trim())throw Error('Check '+f.label);values[f.id]=value.trim();}
- return {template,values};
+ return {template:structuredClone(template),values,templateSha256:templateHash(template)};
 }
