@@ -72,3 +72,19 @@ test('studio grants are separately opt-in, boolean, and limited to Manager and S
   assert.deepEqual(visibleNavigation(items, { role: 'admin' }).map(item => item.key),
     ['wedding-pdfs','einvite','calendar']);
 });
+
+test('Calendar artwork review opt-in never opens the full Calendar admin', async () => {
+  const { visibleNavigation } = await import('../../IDFrontend/src/components/admin/workspaceNavigation.mjs');
+  const items = [
+    { key: 'calendar', permission: 'canManageUsers' },
+    { key: 'calendar-artwork-review', permission: 'canReviewCalendarArtwork' },
+  ];
+  for (const role of ['manager', 'staff', 'sales', 'viewer']) {
+    assert.equal(parseAccount({...credentials, role}).permissions.canReviewCalendarArtwork, false);
+    const account = parseAccount({...credentials, role, permissions:{
+      canReviewCalendarArtwork: true, canManageUsers: true,
+    }});
+    assert.deepEqual(visibleNavigation(items, account).map(v => v.key),
+      ['manager','staff'].includes(role) ? ['calendar-artwork-review'] : []);
+  }
+});

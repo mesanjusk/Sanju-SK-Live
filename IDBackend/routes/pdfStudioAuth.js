@@ -23,5 +23,7 @@ router.post('/invitation/session', verifyToken, handlers.issueInvitation);
 router.delete('/session', handlers.clear);
 router.post('/verify', handlers.verifyPdf);
 router.post('/invitation/verify', handlers.verifyInvitation);
+router.post('/calendar-review/session', verifyToken, handlers.issueCalendarReview);
+router.post('/calendar-review/verify', handlers.verifyCalendarReview);
 
 export default router;

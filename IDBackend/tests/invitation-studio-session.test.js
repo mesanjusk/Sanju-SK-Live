@@ -38,7 +38,7 @@ test('studio sessions check active accounts and scoped grants, expire, are scope
       return claims;
     },
   };
-  const { issueInvitation, verifyInvitation, issuePdf, verifyPdf, clear } = createStudioSessionHandlers({
+  const { issueInvitation, verifyInvitation, issuePdf, verifyPdf, issueCalendarReview, verifyCalendarReview, clear } = createStudioSessionHandlers({
     jwt, getSecret: () => 'test-secret', isAccountId: value => value === id,
     readAccount: async () => account, secure: true, nowSeconds: () => now,
   });
@@ -83,7 +83,22 @@ test('studio sessions check active accounts and scoped grants, expire, are scope
   now += 300;
   assert.equal((await verifyInvitation(bearerRequest(token), response())).status, 401);
   assert.equal((await issueInvitation(request, response())).status, 401);
+  account = { role: 'staff', permissions: { canReviewCalendarArtwork: true } };
+  const freshStaff = { user: { id, role: 'staff', exp: now + 300 } };
+  const calendarIssued = await issueCalendarReview(freshStaff, response());
+  assert.equal(calendarIssued.status, 204);
+  const calendarCookie = calendarIssued.cookies.sk_calendar_artwork_review.token;
+  assert.deepEqual((await verifyCalendarReview(bearerRequest(calendarCookie), response())).body, { ok: true });
+  assert.equal((await issueInvitation(freshStaff, response())).status, 403);
+  assert.equal((await issuePdf(freshStaff, response())).status, 403);
+  // Prove the fresh scoped token cannot authorize either other studio.
+  assert.equal((await verifyInvitation(bearerRequest(calendarCookie), response())).status, 401);
+  assert.equal((await verifyPdf(bearerRequest(calendarCookie), response())).status, 401);
+  assert.equal(tokens.get(calendarCookie).aud, 'calendar-artwork-review');
+  assert.notEqual(tokens.get(calendarCookie).aud, 'sk-calendar');
+  account.permissions = {};
+  assert.equal((await verifyCalendarReview(bearerRequest(calendarCookie), response())).status, 403);
   const signedOut = clear({}, response());
   assert.equal(signedOut.status, 204);
-  assert.deepEqual(signedOut.cleared, ['sk_pdf_studio', 'sk_invite_admin']);
+  assert.deepEqual(signedOut.cleared, ['sk_pdf_studio', 'sk_invite_admin', 'sk_calendar_artwork_review']);
 });

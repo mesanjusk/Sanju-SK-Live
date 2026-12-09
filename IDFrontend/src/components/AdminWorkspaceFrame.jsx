@@ -5,6 +5,7 @@ import api from '../api';
 export const EMBEDDED_ADMIN = import.meta.env.VITE_SK_STORE_EMBEDDED === '1';
 const workspaces = {
   calendar: { title: 'SK Calendar', path: '/calendar/admin' },
+  calendarReview: { title: 'Calendar artwork review', path: '/calendar/artwork-review' },
   weddingPdf: { title: 'Wedding PDF Studio', path: '/wedding-pdf-admin' },
   einvite: { title: 'E‑Invite', path: '/einvite-studio' },
 };
@@ -38,6 +39,7 @@ export default function AdminWorkspaceFrame({ workspace }) {
           document.body.append(form);
           try { form.submit(); } finally { form.remove(); }
         } else {
+          if (workspace === 'calendarReview') await api.post('/api/pdf-studio-auth/calendar-review/session', {}, config);
           if (workspace === 'weddingPdf') await api.post('/api/pdf-studio-auth/session', {}, config);
           if (workspace === 'einvite') await api.post('/api/pdf-studio-auth/invitation/session', {}, config);
           if (!controller.signal.aborted && frame.current) frame.current.src = path;
