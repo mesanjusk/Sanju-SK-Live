@@ -39,6 +39,7 @@ export default function AdminWorkspaceFrame({ workspace }) {
           try { form.submit(); } finally { form.remove(); }
         } else {
           if (workspace === 'weddingPdf') await api.post('/api/pdf-studio-auth/session', {}, config);
+          if (workspace === 'einvite') await api.post('/api/pdf-studio-auth/invitation/session', {}, config);
           if (!controller.signal.aborted && frame.current) frame.current.src = path;
         }
       } catch {

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getAdmin } from "@/lib/admin-guard";
+import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
 import { parseReportParams } from "@/lib/report-params";
 import {
   dominantCurrency,
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
   // The reports show the business's own margins. This route is a plain URL,
   // so it does its own check rather than relying on the admin layout that
   // guards the page the download button sits on.
-  if (!(await getAdmin())) {
+  if (!(await getInvitationAdmin())) {
     return NextResponse.json({ error: "Not authorised" }, { status: 403 });
   }
 

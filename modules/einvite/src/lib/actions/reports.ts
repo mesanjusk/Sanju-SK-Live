@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/lib/db";
-import { getAdmin } from "@/lib/admin-guard";
+import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
 import { fromDateInputValue } from "@/lib/reports";
 import { slugify, randomSuffix } from "@/lib/utils/slug";
 import type { ActionResult } from "@/lib/actions/auth";
@@ -69,7 +69,7 @@ function orNull(value: string | undefined): string | null {
 export async function upsertVendorAction(
   input: VendorFormInput,
 ): Promise<ActionResult> {
-  if (!(await getAdmin())) return DENIED;
+  if (!(await getInvitationAdmin())) return DENIED;
 
   const parsed = vendorFormSchema.safeParse(input);
   if (!parsed.success) {
@@ -112,7 +112,7 @@ export async function upsertVendorAction(
 }
 
 export async function deleteVendorAction(vendorId: string): Promise<ActionResult> {
-  if (!(await getAdmin())) return DENIED;
+  if (!(await getInvitationAdmin())) return DENIED;
 
   const lineCount = await db.orderItem.count({ where: { vendorId } });
   if (lineCount > 0) {
@@ -136,7 +136,7 @@ export async function deleteVendorAction(vendorId: string): Promise<ActionResult
 export async function upsertEmployeeAction(
   input: EmployeeFormInput,
 ): Promise<ActionResult> {
-  if (!(await getAdmin())) return DENIED;
+  if (!(await getInvitationAdmin())) return DENIED;
 
   const parsed = employeeFormSchema.safeParse(input);
   if (!parsed.success) {
@@ -190,7 +190,7 @@ export async function upsertEmployeeAction(
 }
 
 export async function deleteEmployeeAction(employeeId: string): Promise<ActionResult> {
-  if (!(await getAdmin())) return DENIED;
+  if (!(await getInvitationAdmin())) return DENIED;
 
   const lineCount = await db.orderItem.count({ where: { employeeId } });
   if (lineCount > 0) {
@@ -212,7 +212,7 @@ export async function deleteEmployeeAction(employeeId: string): Promise<ActionRe
 export async function upsertOrderItemAction(
   input: OrderItemFormInput,
 ): Promise<ActionResult> {
-  if (!(await getAdmin())) return DENIED;
+  if (!(await getInvitationAdmin())) return DENIED;
 
   const parsed = orderItemFormSchema.safeParse(input);
   if (!parsed.success) {
@@ -278,7 +278,7 @@ export async function upsertOrderItemAction(
 export async function deleteOrderItemAction(
   orderItemId: string,
 ): Promise<ActionResult> {
-  if (!(await getAdmin())) return DENIED;
+  if (!(await getInvitationAdmin())) return DENIED;
 
   const line = await db.orderItem.findUnique({
     where: { id: orderItemId },

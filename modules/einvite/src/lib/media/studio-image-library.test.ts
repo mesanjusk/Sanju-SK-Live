@@ -8,7 +8,7 @@ const { command, weddingAdmin, inviteAdmin, upload, configured } = vi.hoisted(()
 }));
 vi.mock("@/lib/db", () => ({ db: { $runCommandRaw: command } }));
 vi.mock("@/lib/pdf-studio-auth", () => ({ canManageWeddingPdfs: weddingAdmin }));
-vi.mock("@/lib/admin-guard", () => ({ getAdmin: inviteAdmin }));
+vi.mock("@/lib/invitation-admin-auth", () => ({ getInvitationAdmin: inviteAdmin }));
 vi.mock("@/lib/media/cloudinary", () => ({
   isCloudinaryConfigured: configured, uploadImageBuffer: upload, uploadIntroVideoBuffer: vi.fn(),
 }));

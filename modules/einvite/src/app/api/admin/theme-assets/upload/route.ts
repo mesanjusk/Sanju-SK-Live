@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { readStudioImageLibrary, registerStudioImage } from "@/lib/media/studio-image-library";
 
-import { getAdmin } from "@/lib/admin-guard";
+import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
 import {
   isCloudinaryConfigured,
   uploadImageBuffer,
@@ -12,7 +12,7 @@ const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
 
 export async function GET(request: Request) {
-  if (!(await getAdmin())) {
+  if (!(await getInvitationAdmin())) {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
 
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await getAdmin())) {
+  if (!(await getInvitationAdmin())) {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
 

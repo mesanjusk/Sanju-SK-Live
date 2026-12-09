@@ -5,7 +5,7 @@ import { backgroundUrl, readWeddingPages } from "@/lib/wedding-pdf";
 
 import { revalidatePath } from "next/cache";
 
-import { auth } from "@/lib/auth";
+import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
 import { getAdmin } from "@/lib/admin-guard";
 import { isAdminGroup } from "@/lib/user-groups";
 import { db } from "@/lib/db";
@@ -49,17 +49,8 @@ import {
   type PdfTemplatePage,
 } from "@/lib/validations/pdf-template";
 
-/**
- * The session, only if it still belongs to an active admin.
- *
- * Delegates the decision to `getAdmin()`, which reads the caller's user group
- * from their record on every call — see `admin-guard.ts` for why the role in
- * the session is not consulted. The session itself is still returned, because
- * several actions below need the signed-in user's own id.
- */
 async function requireAdmin() {
-  if (!(await getAdmin())) return null;
-  return auth();
+  return getInvitationAdmin();
 }
 
 export async function upsertThemeAction(input: ThemeFormInput): Promise<ActionResult> {
@@ -342,7 +333,7 @@ export async function updateUserGroupAction(input: {
   userId: string;
   group: string;
 }): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const parsed = updateUserGroupSchema.safeParse(input);
@@ -355,7 +346,7 @@ export async function updateUserGroupAction(input: {
   const { userId, group } = parsed.data;
 
   const grantsAdmin = isAdminGroup(group);
-  if (userId === session.user.id && !grantsAdmin) {
+  if (userId === session.id && !grantsAdmin) {
     return { success: false, error: "You can't remove your own admin access." };
   }
 
@@ -384,10 +375,10 @@ export async function setUserActiveAction(input: {
   userId: string;
   isActive: boolean;
 }): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
-  if (input.userId === session.user.id && !input.isActive) {
+  if (input.userId === session.id && !input.isActive) {
     return { success: false, error: "You can't deactivate yourself." };
   }
 
@@ -401,10 +392,10 @@ export async function setUserActiveAction(input: {
 }
 
 export async function deleteUserAction(userId: string): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
-  if (userId === session.user.id) {
+  if (userId === session.id) {
     return { success: false, error: "You can't delete your own account." };
   }
 
@@ -570,7 +561,7 @@ export async function deleteThemeContentItemAction(itemId: string): Promise<Acti
 }
 
 export async function adminDeleteMediaAction(mediaId: string): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const media = await db.media.findUnique({ where: { id: mediaId } });
@@ -592,7 +583,7 @@ export async function adminDeleteMediaAction(mediaId: string): Promise<ActionRes
 export async function adminRegenerateEditLinkAction(
   invitationId: string,
 ): Promise<ActionResult<{ editUrl: string }>> {
-  const session = await requireAdmin();
+  const session = await getAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const invitation = await db.invitation.findUnique({
@@ -844,7 +835,7 @@ export async function resetInstagramLeadAction(leadId: string): Promise<ActionRe
 export async function adminDeleteInvitationAction(
   invitationId: string,
 ): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const invitation = await db.invitation.findUnique({ where: { id: invitationId } });
@@ -863,7 +854,7 @@ export async function setInvitationDemoAction(
   invitationId: string,
   isDemo: boolean,
 ): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const invitation = await db.invitation.findUnique({ where: { id: invitationId } });
@@ -1025,7 +1016,7 @@ export async function resetEventCategoryConfigAction(
 export async function resetUserDataAction(
   input: AdminResetInput,
 ): Promise<ActionResult<ResetSummary>> {
-  const session = await requireAdmin();
+  const session = await getAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const parsed = adminResetSchema.safeParse(input);
