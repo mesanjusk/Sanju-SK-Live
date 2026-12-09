@@ -15,6 +15,7 @@ const permissionsSchema = new mongoose.Schema({
   canManageWhatsApp:   { type: Boolean, default: false },
   canManageWeddingPdfStudio: { type: Boolean },
   canManageInvitationStudio: { type: Boolean },
+  canReviewCalendarArtwork: { type: Boolean },
 }, { _id: false });
 
 const UsersSchema = new mongoose.Schema({

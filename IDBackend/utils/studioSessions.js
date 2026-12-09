@@ -2,6 +2,7 @@ import { canAccessWorkspaceStudio } from './userAccounts.js';
 
 const pdf = { cookie: 'sk_pdf_studio', purpose: 'wedding-pdf-studio', permission: 'canManageWeddingPdfStudio' };
 const invite = { cookie: 'sk_invite_admin', purpose: 'einvite-admin-workspace', permission: 'canManageInvitationStudio' };
+const calendarReview = { cookie: 'sk_calendar_artwork_review', purpose: 'calendar-artwork-review', permission: 'canReviewCalendarArtwork' };
 const issuer = 'sk-digital-admin';
 
 export function createStudioSessionHandlers({
@@ -44,7 +45,7 @@ export function createStudioSessionHandlers({
       try {
         const account = await activeStudioAccount(claims.sub, scope);
         if (!account) return res.sendStatus(403);
-        return res.json(scope === invite ? { id: claims.sub, name: account.User_name } : { name: account.User_name });
+        return res.json(scope === invite ? { id: claims.sub, name: account.User_name } : scope === calendarReview ? { ok: true } : { name: account.User_name });
       } catch { return res.sendStatus(503); }
     };
   }
@@ -53,6 +54,9 @@ export function createStudioSessionHandlers({
     issueInvitation: issueSession(invite),
     verifyPdf: verifySession(pdf),
     verifyInvitation: verifySession(invite),
-    clear: (_req, res) => res.clearCookie(pdf.cookie, options).clearCookie(invite.cookie, options).sendStatus(204),
+    issueCalendarReview: issueSession(calendarReview),
+    verifyCalendarReview: verifySession(calendarReview),
+    clear: (_req, res) => res.clearCookie(pdf.cookie, options).clearCookie(invite.cookie, options)
+      .clearCookie(calendarReview.cookie, options).sendStatus(204),
   };
 }

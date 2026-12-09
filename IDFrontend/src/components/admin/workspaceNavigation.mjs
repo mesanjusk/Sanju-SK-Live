@@ -1,9 +1,9 @@
-export const workspaceTabs=['calendar','wedding-pdfs','einvite','unified','media-maintenance'];
+export const workspaceTabs=['calendar','calendar-artwork-review','wedding-pdfs','einvite','unified','media-maintenance'];
 export const groups=[
  ['Workspace',['overview','analytics']],
  ['Sales & operations',['orders','leads','inbox']],
  ['Catalogue',['media-library','listings','templates','videos','categories','subcategories','titles','prices','religions','banners']],
- ['Design studios',['calendar','wedding-pdfs','einvite']],
+ ['Design studios',['calendar','calendar-artwork-review','wedding-pdfs','einvite']],
  ['Administration',['users','whatsapp-bot','confis','unified','media-maintenance']],
 ];
 export const roleLabels={admin:'Administrator',manager:'Manager',staff:'Production staff',sales:'Sales',viewer:'User (read-only)'};
@@ -11,7 +11,7 @@ export function visibleNavigation(items,session){
  if(!session||!Object.hasOwn(roleLabels,session.role))return [];
  return items.filter(item=>{
   if(session.role==='admin')return true;
-  if(item.key==='wedding-pdfs'||item.key==='einvite'){
+  if(item.key==='wedding-pdfs'||item.key==='einvite'||item.key==='calendar-artwork-review'){
    return ['manager','staff'].includes(session.role)&&session.permissions?.[item.permission]===true;
   }
   return !workspaceTabs.includes(item.key)&&session.permissions?.[item.permission]===true;
