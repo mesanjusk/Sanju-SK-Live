@@ -16,6 +16,7 @@ import {syncCommerceOrder} from '../utils/orderSync.js';
 import {canManageOrders,canPerformOrderAction} from '../utils/workspaceAccess.js';
 import {applyOrderTask,canAssignOrderTasks,orderTaskProjection,orderTaskScope,
   taskAccessFor,validateOrderTask} from '../utils/orderTasks.js';
+import {canViewCalendarOrderSummary,readCalendarOrderSummary} from '../utils/calendarOrderSummary.js';
 
 const router=express.Router();
 const configured=()=>getPricingPolicy().configured;
@@ -274,6 +275,15 @@ router.post('/webhook',async(req,res)=>{
   }catch(e){console.error('Order webhook error',cleanInput(e.message,100));res.sendStatus(500);}
 });
 
+// Calendar WhatsApp requests are counted separately, not financial/fulfilled orders.
+router.get('/calendar-summary',staff,async(req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  if(!canViewCalendarOrderSummary(req.user))return res.sendStatus(403);
+  try{
+    const summary=await readCalendarOrderSummary(mongoose.connection);
+    res.json(summary??{available:false});
+  }catch{res.status(503).json({message:'Calendar request counts are temporarily unavailable.'});}
+});
 const eligibleStaff={role:'staff',isActive:{$ne:false},'permissions.canManageOrders':{$ne:false}};
 router.get('/assignees',staff,async(req,res)=>{
   res.set('Cache-Control','no-store');

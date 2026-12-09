@@ -51,6 +51,8 @@ export default function OrdersManager({canFinance=false}){
   const [task,setTask]=useState({staffId:'',priority:'normal',dueDate:''});
   const [staffQuery,setStaffQuery]=useState(''),[staffList,setStaffList]=useState([]);
   const [staffPageHint,setStaffPageHint]=useState('');
+  const [calendarSummary,setCalendarSummary]=useState(null);
+  const [calendarRefresh,setCalendarRefresh]=useState(0);
   const [selected,setSelected]=useState(null),[actionBusy,setActionBusy]=useState(false);
   const [proof,setProof]=useState(''),[quote,setQuote]=useState(''),
     [amount,setAmount]=useState(''),[bankRef,setBankRef]=useState(''),
@@ -74,6 +76,15 @@ export default function OrdersManager({canFinance=false}){
     finally{setLoading(false);}
   },[page,filter,taskScope]);
   useEffect(()=>{refresh();},[refresh]);
+  useEffect(()=>{
+    if(!taskAccess.manage){setCalendarSummary(null);return;}
+    const controller=new AbortController();
+    setCalendarSummary(null);
+    api.get('/api/orders/calendar-summary',{signal:controller.signal,timeout:6000})
+      .then(({data})=>{if(!controller.signal.aborted)setCalendarSummary(data);})
+      .catch(()=>{if(!controller.signal.aborted)setCalendarSummary({available:false});});
+    return ()=>controller.abort();
+  },[taskAccess.manage,calendarRefresh]);
   const selectedId=selected?._id;
   useEffect(()=>{
     if(!taskAccess.manage||!selectedId)return;
@@ -154,7 +165,8 @@ export default function OrdersManager({canFinance=false}){
         </Typography></Box>
       <Stack direction="row" spacing={1}>
         {canFinance&&<Button variant="outlined" disabled={!orders.length} onClick={()=>downloadCsv(orders)}>Export page CSV</Button>}
-        <Button variant="contained" onClick={refresh} disabled={loading}>Refresh</Button>
+        <Button variant="contained" onClick={()=>{refresh();setCalendarRefresh(value=>value+1);}}
+          disabled={loading}>Refresh</Button>
       </Stack>
     </Stack>
     {error&&<Alert severity="warning" sx={{mb:2}} onClose={()=>setError('')}>{error}</Alert>}
@@ -163,6 +175,24 @@ export default function OrdersManager({canFinance=false}){
       <Chip label={'Total: '+total}/>
       {canFinance&&<><Chip color="success" label={'Gateway paid (page): '+paid.length}/><Chip label={'Verified online collection (page): '+money(onlineTotal)}/><Chip color="warning" label={'Recorded offline (unverified): '+money(offlineTotal)}/></>}
     </Stack>
+    {taskAccess.manage&&<Paper variant="outlined" sx={{p:2,mb:2,borderRadius:3}}>
+      <Typography variant="subtitle2" fontWeight={750}>Calendar and centre-product requests</Typography>
+      <Typography variant="body2" color="text.secondary">
+        Native WhatsApp requests only. These are not confirmed orders, payments, or part of the production totals above.
+      </Typography>
+      {!calendarSummary?<Typography variant="body2" role="status">Checking Calendar requests…</Typography>:
+        !calendarSummary.available?<Typography variant="body2">Calendar request summary unavailable.</Typography>:
+        <Stack direction="row" gap={1} flexWrap="wrap" mt={1}>
+          <Chip size="small" label={'Recorded: '+calendarSummary.count+(calendarSummary.capped?'+':'')}/>
+          {calendarSummary.byType&&<>
+            <Chip size="small" label={'Table calendars: '+calendarSummary.byType.table}/>
+            <Chip size="small" label={'Wall calendars: '+calendarSummary.byType.wall}/>
+            <Chip size="small" label={'Centre products: '+calendarSummary.byType.product}/>
+            {calendarSummary.byType.other>0&&
+              <Chip size="small" label={'Other: '+calendarSummary.byType.other}/>}
+          </>}
+        </Stack>}
+    </Paper>}
     <Stack direction={{xs:'column',sm:'row'}} spacing={1} mb={2}>
       {taskAccess.manage&&<TextField size="small" select label="Task queue" value={taskScope}
         onChange={e=>{setTaskScope(e.target.value);setPage(1);}} sx={{minWidth:180}}>
