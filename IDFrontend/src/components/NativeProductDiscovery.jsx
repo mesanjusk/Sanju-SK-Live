@@ -1,5 +1,6 @@
 import {useEffect,useId,useState} from 'react';
 import {Alert,Button,Dialog,DialogActions,DialogContent,DialogTitle} from '@mui/material';
+import DesignManifestSummary from './DesignManifestSummary';
 
 const labels={calendar:'Calendar','wedding-pdf':'Wedding PDF',invitation:'E‑Invite'};
 const route='/api/sk-unified/catalogue?view=native-products';
@@ -48,6 +49,10 @@ export default function NativeProductDiscovery({onClose}){
          <p className="font-semibold">{row.title}</p>
          <p className="text-xs text-gray-700">{labels[row.source]} · {row.details}</p>
          <p className="break-all font-mono text-xs text-gray-600">{row.reference}</p>
+         {row.manifest&&<details className="mt-2 text-xs">
+          <summary className="cursor-pointer font-medium text-violet-900">Design reference</summary>
+          <div className="mt-1"><DesignManifestSummary manifest={row.manifest}/></div>
+         </details>}
         </div>
         <a aria-label={'Open '+row.title+' on storefront'} href={row.href} target="_blank" rel="noopener noreferrer"
          className="rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm font-medium text-violet-900">Open storefront</a>

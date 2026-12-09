@@ -35,27 +35,53 @@ export function weddingPdfCard(template) {
 
 const themeId=/^[a-f0-9]{24}$/i;
 
+const manifestVersion=1;
+const versionToken=/^[A-Za-z0-9_-]{1,80}$/;
+const currentPublished={kind:'current-published'};
+const designManifest=({reference,renderer,href,revision,layout})=>({
+  version:manifestVersion, reference, renderer, href, revision, layout,
+});
+
+function nativeManifest({reference,source,href,calendar,pageCount}){
+  const renderer=source==='invitation'?'e-invite':source;
+  const layout=source==='calendar'
+    ? {kind:'calendar',format:calendar.format,edition:calendar.type,sides:'front-back'}
+    : source==='wedding-pdf' ? {kind:'paged',pageCount} : {kind:'web'};
+  return designManifest({reference,renderer,href,revision:{...currentPublished},layout});
+}
+
+export function printDesignManifest({id,slug,revision}={}){
+  if(typeof id!=='string'||!themeId.test(id)||
+    typeof revision?.version!=='string'||!versionToken.test(revision.version)||revision.schemaVersion!==1||
+    !Number.isInteger(revision.pageCount)||revision.pageCount<1||revision.pageCount>12||
+    ![revision.width,revision.height].every(value=>typeof value==='number'&&Number.isFinite(value)&&value>=10&&value<=2500))return null;
+  const key=typeof slug==='string'&&slug.length<=150&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)?slug:id;
+  return designManifest({reference:'print:'+id,renderer:'print-template',href:'/products/'+encodeURIComponent(key),
+    revision:{kind:'immutable',id:revision.version,schemaVersion:revision.schemaVersion},
+    layout:{kind:'paged',pageCount:revision.pageCount,trimMm:{width:revision.width,height:revision.height}}});
+}
+
 // Normalized references to real published products, not new product records.
 // A reference is scoped to its native renderer and keeps its original URL.
 export function nativeProductDiscovery({calendars=[],themes=[],weddingPdfs=[]}={}){
   const rows = [];
   const seen = new Set();
-  const add=({reference,source,nativeId,title,href,details})=>{
+  const add=({reference,source,nativeId,title,href,details,calendar,pageCount})=>{
     if(seen.has(reference))return;
     seen.add(reference);
-    rows.push({reference,source,nativeId,title,href,details});
+    rows.push({reference,source,nativeId,title,href,details,manifest:nativeManifest({reference,source,href,calendar,pageCount})});
   };
   for(const calendar of calendars){
     if(!['table','wall'].includes(calendar?.type)||!['3','6'].includes(calendar?.format))continue;
     const nativeId=calendar.type+':'+calendar.format;
     const {title,href,subtitle}=calendarCard({...calendar,packages:[]});
-    add({reference:'calendar:'+nativeId,source:'calendar',nativeId,title,href,details:subtitle});
+    add({reference:'calendar:'+nativeId,source:'calendar',nativeId,title,href,details:subtitle,calendar});
   }
   for(const template of weddingPdfs){
     if(typeof template?.id!=='string'||!themeId.test(template.id)||typeof template.name!=='string'||!template.name.trim()||
       !Number.isInteger(template.pageCount)||template.pageCount<1)continue;
     const {title,href,subtitle}=weddingPdfCard(template);
-    add({reference:'wedding-pdf:'+template.id,source:'wedding-pdf',nativeId:template.id,title,href,details:subtitle});
+    add({reference:'wedding-pdf:'+template.id,source:'wedding-pdf',nativeId:template.id,title,href,details:subtitle,pageCount:template.pageCount});
   }
   for(const theme of themes){
     if(typeof theme?.id!=='string'||!themeId.test(theme.id)||typeof theme.name!=='string'||!theme.name.trim())continue;

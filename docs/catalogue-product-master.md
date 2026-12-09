@@ -65,3 +65,24 @@ metadata are not served. A customer can choose an option and open a WhatsApp quo
 request that identifies the existing product and stable variant code. It does not
 suggest the standard unit price applies to the selected option. No messages are sent
 automatically and cart, checkout, base prices and legacy product URLs are unchanged.
+
+## Read-only design manifests (version 1)
+
+**Products → Studio products → Design reference** describes real published Calendar,
+Wedding PDF, and E‑Invite designs through one manifest shape. Calendar gives its native
+format code and front/back convention, Wedding PDF gives the configured page count,
+and E‑Invite identifies a web layout. No immutable native revision or physical trim is
+inferred where the source does not supply it.
+
+**Products → Design reference** on a physical item follows its current enabled print
+template to the published immutable revision record. Only that matching revision
+supplies the version, schema version, configured page count and exact trim in millimetres.
+An old template without a corresponding revision returns no manifest. Both views use
+existing product links; they never return artwork, renderable fields, buyer data,
+order snapshots, pricing, or archive/history records.
+
+The read-only physical request is
+`GET /api/sk-unified/catalogue?view=design-manifest&source=print&id=<listing-id>`.
+The Studio Products view returns native manifests additively alongside its existing rows.
+The default catalogue response remains unchanged. This contract supports discovery,
+not cross-editor import or modification.
