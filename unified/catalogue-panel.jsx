@@ -1,4 +1,3 @@
-import { calendarCard, invitationCard, weddingPdfCard } from '@/lib/sk-catalogue-cards.mjs';
 import { useEffect, useState } from 'react';
 
 const categories = [
@@ -7,29 +6,24 @@ const categories = [
   { _id: 'sk-native-digital-invitations', name: 'Digital invitations', catalogueSource: 'invitation' },
 ];
 
-const sectionCards = [
-  { key: 'wedding-pdf-section', source: 'wedding-pdf', title: 'Wedding PDFs', subtitle: 'Personalise and download', href: '/wedding-pdfs' },
-  { key: 'calendar-section', source: 'calendar', title: 'Personalised calendars', subtitle: 'Table and wall calendars', href: '/calendar' },
-  { key: 'invitation-section', source: 'invitation', title: 'Digital invitations', subtitle: 'Browse templates and create an invitation', href: '/invitations' },
-];
-
-function formatCatalogue({ calendars, themes, weddingPdfs = [] }) {
-  const cards = [...calendars.map(calendarCard), ...themes.map(invitationCard), ...weddingPdfs.map(weddingPdfCard)];
-  return {
-    categories,
-    cards: [...cards, ...sectionCards.filter(section => !cards.some(card => card.source === section.source))],
-  };
+function formatCatalogue(data = {}, status = 'loading') {
+  return { categories, cards: data.galleryCards ?? [], status };
 }
 
-export function useSupplementalCatalogue() {
-  const [catalogue, setCatalogue] = useState(() => formatCatalogue({ calendars: [], themes: [] }));
+export function useSupplementalCatalogue(retry = 0) {
+  const [catalogue, setCatalogue] = useState(() => formatCatalogue());
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/sk-unified/catalogue', { cache: 'no-store', signal: controller.signal })
-      .then(response => response.ok ? response.json() : null)
-      .then(data => { if (data && !controller.signal.aborted) setCatalogue(formatCatalogue(data)); })
-      .catch(() => {});
+    setCatalogue(formatCatalogue());
+    fetch('/api/sk-unified/catalogue?view=gallery', { cache: 'no-store', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (data.version !== 1 || !Array.isArray(data.galleryCards)) throw new Error();
+        if (!controller.signal.aborted) setCatalogue(formatCatalogue(data, 'ready'));
+      })
+      .catch(() => { if (!controller.signal.aborted) setCatalogue(formatCatalogue({}, 'error')); });
     return () => controller.abort();
-  }, []);
+  }, [retry]);
   return catalogue;
 }

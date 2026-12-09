@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { snapshotDb, publicCatalogue, publicNativeProductPage, publicPrintDesignManifest } from '@/lib/sk-snapshot.mjs';
+import { snapshotDb, publicCatalogue, publicGallery, publicNativeProductPage, publicPrintDesignManifest } from '@/lib/sk-snapshot.mjs';
 import { nativeProductPage, parseNativeProductQuery } from '@/lib/sk-catalogue-cards.mjs';
 
 export const dynamic = 'force-dynamic';
@@ -20,6 +20,16 @@ export async function GET(request) {
       return NextResponse.json({manifest:await publicPrintDesignManifest(await snapshotDb(),id)},{headers});
     }catch{
       return NextResponse.json({error:'Design reference temporarily unavailable.'},{status:503,headers});
+    }
+  }
+  if(params.get('view') === 'gallery'){
+    if(process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.SK_FRESH_DATABASE_URI) {
+      return NextResponse.json({version:1,galleryCards:[]},{headers});
+    }
+    try {
+      return NextResponse.json(await publicGallery(await snapshotDb()),{headers});
+    } catch {
+      return NextResponse.json({error:'Studio catalogue temporarily unavailable.'},{status:503,headers});
     }
   }
   const discovery = params.get('view') === 'native-products';
