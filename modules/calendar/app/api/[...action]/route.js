@@ -11,6 +11,7 @@ import {formatOf,sideLabels,designKey,formatKeys,artworkId,validSlot,artworkKeys
 
 import {centers,database,customer,linkToken,adminCookie,isAdmin,equal,publicOrigin,year} from '../../../lib/server.mjs';
 import {emptyDetails,normalizeDetails,MAX_SCHOOLS,MAX_HEADERS,calendarType,languageOf} from '../../../lib/calendar.mjs';
+import {calendarCustomerTextUpdate} from '../../../lib/text-personalization.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const reply=(data,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
@@ -67,7 +68,7 @@ function validated(body){
  if(d.schools.some(s=>!s.name))throw Error('Enter a name for every school or remove empty school entries.');
  d.schoolSelection=input.schoolSelection;
  if(d.footerMode==='school'&&!d.schools.length)throw Error('Add a school or select blank footer.');
- if(body.logo){if(typeof body.logo!=='string'||body.logo.length>700000||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(body.logo))throw Error('Invalid logo or logo too large.');d.logo=body.logo}
+ if(Object.hasOwn(body,'textStyles'))d.textStyles=body.textStyles;
  return d;
 }
 function rowText(cell){return String(cell?.text??'').trim()}
@@ -129,7 +130,38 @@ async function handler(req,context){const {action}=await context.params;const pa
  const result=await fetch('https://translation.googleapis.com/language/translate/v2?key='+encodeURIComponent(process.env.GOOGLE_TRANSLATE_API_KEY),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:texts,source:'en',target,format:'text'}),signal:AbortSignal.timeout(20000)});
  if(!result.ok)return fail('Translation service unavailable. Enter the spelling manually.',502);const data=await result.json();const translations=data.data?.translations?.map(x=>x.translatedText);if(!Array.isArray(translations)||translations.length!==texts.length)return fail('Translation failed.',502);return reply({translations});
  }
- if(path==='customer'){const doc=await customer(req.headers.get('authorization')?.replace(/^Bearer /,''));if(!doc)return fail('This private link is invalid or has been revoked. Contact SK Digital.',401);const type=calendarType(req.nextUrl.searchParams.get('type')),format=formatOf(req.nextUrl.searchParams.get('format'));if(!await isVisible(String(doc._id),type,format))return fail('Design not published.',403);const key=type==='wall'?'wallDetails':'details',stamp=type==='wall'?'wallUpdatedAt':'updatedAt';if(method==='GET')return reply({details:await renderDetails(doc,type),year:year()});if(method==='PUT'||method==='DELETE'){let d;try{d=method==='DELETE'?baseline(doc.source):await storeDetailsLogo(doc,type,validated(await req.json()))}catch(e){return fail(e.message)}const c=await centers();const r=await c.updateOne({_id:doc._id,linkVersion:doc.linkVersion||0},method==='DELETE'?{$unset:{[key]:'',[stamp]:''}}:{$set:{[key]:d,[stamp]:new Date()}});if(!r.matchedCount)return fail('Link revoked.',401);return reply({details:await renderDetails({...doc,[key]:d},type)})}return fail('Method not allowed.',405)}
+ if(path==='customer'){
+  const doc=await customer(req.headers.get('authorization')?.replace(/^Bearer /,''));
+  if(!doc)return fail('This private link is invalid or has been revoked. Contact SK Digital.',401);
+  const type=calendarType(req.nextUrl.searchParams.get('type')),format=formatOf(req.nextUrl.searchParams.get('format'));
+  if(!await isVisible(String(doc._id),type,format))return fail('Design not published.',403);
+  if(method==='GET')return reply({details:await renderDetails(doc,type),year:year(),canManageLogo:await isAdmin(req)});
+  if(!['PUT','DELETE'].includes(method))return fail('Method not allowed.',405);
+  let update;
+  try{
+   if(method==='DELETE')update=calendarCustomerTextUpdate(type,{}, {reset:true});
+   else{
+    const body=await req.json();
+    update=calendarCustomerTextUpdate(type,validated(body));
+    if(Object.hasOwn(body,'logoChange')){
+     // The private customer link is never proof of administrative access.
+     if(!await isAdmin(req))return fail('Only a Calendar administrator can change the logo.',403);
+     const key=type==='wall'?'wallDetails':'details';
+     if(body.logoChange===null)update.$unset={[key+'.logo']:'',[key+'.logoAssetId']:''};
+     else {
+      const logo=body.logoChange;
+      if(typeof logo!=='string'||logo.length>700000||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo))throw Error('Invalid logo or logo too large.');
+      const stored=await storeDetailsLogo(doc,type,{logo});
+      update.$set[key+'.logoAssetId']=stored.logoAssetId;
+      update.$unset={[key+'.logo']:''};
+     }
+    }
+   }
+  }catch(e){return fail(e.message)}
+  const saved=await (await centers()).findOneAndUpdate({_id:doc._id,linkVersion:doc.linkVersion||0},update,{returnDocument:'after'});
+  if(!saved)return fail('Link revoked.',401);
+  return reply({details:await renderDetails(saved,type)});
+ }
  if(!path.startsWith('admin/')||!await isAdmin(req))return fail('Administrator sign-in required.',401);
  if(path==='admin/logout'&&method==='POST'){const res=reply({ok:true});res.cookies.set('sk_admin','',{path:'/',maxAge:0,httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production'});return res}
  const c=await centers();
