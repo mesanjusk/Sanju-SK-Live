@@ -68,5 +68,6 @@ const OrderSchema=new mongoose.Schema({
 },{timestamps:true,optimisticConcurrency:true});
 OrderSchema.index({createdAt:-1,workflowStatus:1});
 OrderSchema.index({trackingTokenHash:1},{sparse:true});
+OrderSchema.index({'customer.phone':1,_id:-1});
 OrderSchema.index({assignedStaffId:1,createdAt:-1,_id:-1});
 export default mongoose.model('CommerceOrder',OrderSchema);

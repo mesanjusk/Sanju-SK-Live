@@ -1,7 +1,7 @@
 export const workspaceTabs=['calendar','calendar-artwork-review','wedding-pdfs','einvite','unified','media-maintenance'];
 export const groups=[
  ['Workspace',['overview','analytics']],
- ['Sales & operations',['orders','leads','inbox']],
+ ['Sales & operations',['orders','customers','leads','inbox']],
  ['Catalogue',['media-library','listings','templates','videos','categories','subcategories','titles','prices','religions','banners']],
  ['Finance',['payments']],
  ['Design studios',['calendar','calendar-artwork-review','wedding-pdfs','einvite']],
@@ -12,6 +12,7 @@ export function visibleNavigation(items,session){
  if(!session||!Object.hasOwn(roleLabels,session.role))return [];
  return items.filter(item=>{
   if(session.role==='admin')return true;
+  if(item.key==='customers')return session.role==='manager'&&session.permissions?.canManageOrders===true;
   if(item.key==='payments')return session.role==='manager'&&session.permissions?.canManageOrders===true;
   if(item.key==='wedding-pdfs'||item.key==='einvite'||item.key==='calendar-artwork-review'){
    return ['manager','staff'].includes(session.role)&&session.permissions?.[item.permission]===true;
