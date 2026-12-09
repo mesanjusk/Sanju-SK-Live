@@ -24,6 +24,7 @@ import leadRoutes from './routes/leadRoutes.js';
 import inboxRoutes from './routes/inboxRoutes.js';
 import videoRoutes from './routes/videoRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
+import customerOrderLookupRoutes from './routes/customerOrderLookup.js';
 import printTemplateRoutes from './routes/printTemplates.js';
 import pdfStudioAuth from './routes/pdfStudioAuth.js';
 import calendarAuthRoutes from './routes/calendarAuth.js';
@@ -35,6 +36,7 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   const app = express();
   app.disable('x-powered-by');
   app.use(cors());
+  app.use('/api/workspace/customers', customerOrderLookupRoutes);
   app.use(express.json({ limit: '20mb', verify(req,_res,buffer){
     if(req.originalUrl.startsWith('/api/orders/webhook'))req.rawBody=Buffer.from(buffer);
   } }));
