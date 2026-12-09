@@ -6,16 +6,13 @@ import './components/mobile/pinterest-storefront.css';
 import './styles/public-storefront.css';
 import './styles/pinterest-responsive-2026.css';
 import { FavoritesProvider } from './context/FavoritesContext';
-import { CartProvider } from './context/CartContext';
 import ErrorBoundary from './components/common/ErrorBoundary';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <FavoritesProvider>
-        <CartProvider>
-          <App />
-        </CartProvider>
+        <App />
       </FavoritesProvider>
     </ErrorBoundary>
   </React.StrictMode>

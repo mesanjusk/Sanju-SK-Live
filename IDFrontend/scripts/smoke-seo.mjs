@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { readFileSync } from 'node:fs';
 import productHandler from '../api/product-seo.js';
 import sitemapHandler from '../api/sitemap-products.js';
+import { legacyAdminRoutes } from '../src/components/admin/workspaceNavigation.mjs';
 import { uniqueDesigns, designId } from '../src/components/mobile/uniqueDesigns.mjs';
 import {rankDesigns,similarityScore} from '../src/components/mobile/interestRank.mjs';
 const id='67b78c2180d7a4d5e21c9af0';
@@ -17,6 +18,18 @@ const siteMap=readFileSync(new URL('../public/sitemap-pages.xml',import.meta.url
 const appBootSource=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
 assert(appBootSource.includes("import Home from './components/Home'"), 'Homepage must render directly instead of flashing the suspense loader');
 assert(!appBootSource.includes("lazy(() => import('./components/Home'))"), 'Do not lazy load homepage behind a second skeleton');
+// Removed duplicate implementations do not remove their established entry points.
+assert.match(appBootSource, /<Route path="\/cart"\s+element=\{<Navigate to="\/products" replace \/>\}/);
+assert.match(appBootSource, /<Route path="\/checkout"\s+element=\{<Checkout \/>\}/);
+assert.match(appBootSource, /<Route path="\/home1"\s+element=\{<Navigate to="\/" replace \/>\}/);
+assert(appBootSource.includes("Object.entries(legacyAdminRoutes).map") &&
+  appBootSource.includes("<Navigate to={'/admin?tab='+tab} replace"), 'Legacy admin paths must still forward to their workspace tabs');
+for (const [path, tab] of Object.entries({
+  '/UploadCategory': 'categories', '/UploadSubcategory': 'subcategories', '/UploadBanner': 'banners',
+  '/addTitle': 'titles', '/addPrice': 'prices', '/addReligion': 'religions', '/addUser': 'users',
+  '/addConfi': 'confis'
+})) assert.equal(legacyAdminRoutes[path], tab, 'Workspace redirect changed: ' + path);
+
 assert(index.includes('class="sk-boot-header sk-boot-container"') && index.includes('class="sk-boot-hero'), 'Homepage initial HTML must match lavender storefront layout');
 assert(index.includes('class="sk-boot-hero-cta"') && index.includes('class="sk-boot-collections"'), 'Initial HTML must include unified quote CTA before collections');
 assert(index.indexOf('sk-boot-collections') < index.indexOf('GONDIA DESIGN STUDIO · SINCE 2006'),
