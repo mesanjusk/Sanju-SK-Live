@@ -55,8 +55,11 @@ export async function getPublicInvitationMetadata(slug: string): Promise<Metadat
   const title = invitation.seoTitle?.trim() || (names.length ? `${names.join(" & ")} — Wedding` : "Digital Invitation");
   const description = invitation.seoDescription?.trim() ||
     `Join us as we celebrate our wedding.${invitation.venueName ? ` ${invitation.venueName}.` : ""}`;
-  const canonical = `${getAppUrl()}/invite/${encodeURIComponent(slug)}`;
-  const ogImage = invitation.ogImageUrl ?? `${canonical}/opengraph-image`;
+  const app = getAppUrl();
+  const encodedSlug = encodeURIComponent(slug);
+  const canonical = `${app}/invite/${encodedSlug}`;
+  // Keep this an explicit API route, not Next's file-convention metadata path.
+  const ogImage = invitation.ogImageUrl ?? `${app}/api/invitation-share-image/${encodedSlug}`;
 
   return {
     title,

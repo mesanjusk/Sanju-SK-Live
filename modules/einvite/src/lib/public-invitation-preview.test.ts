@@ -2,18 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ db: { invitation: { findFirst: vi.fn(), findUnique: vi.fn() } } }));
 vi.mock("@/lib/app-url", () => ({ getAppUrl: () => "https://store.example" }));
 vi.mock("@/lib/instagram-invitation-visibility", () => ({ resolveInvitationVisibility: vi.fn() }));
-const { renderImage } = vi.hoisted(() => ({ renderImage: vi.fn() }));
-vi.mock("next/og", () => ({ ImageResponse: class FakeImage extends Response {
-  constructor(image: unknown, options: ResponseInit) { super(null, options); renderImage(image); }
-} }));
 import { db } from "@/lib/db";
 import { resolveInvitationVisibility } from "@/lib/instagram-invitation-visibility";
 import { getPublicInvitationMetadata, getPublicInvitationPreview } from "./public-invitation-preview";
-import OpengraphImage from "@/app/invite/[slug]/opengraph-image";
+import { GET as getShareImage } from "@/app/api/invitation-share-image/[slug]/route";
+import { GET as getLegacyShareImage } from "@/app/invite/[slug]/opengraph-image/route";
 import { getInvitationBySlug } from "@/lib/get-invite-data";
 
 const find = vi.mocked(db.invitation.findFirst);
 const visibility = vi.mocked(resolveInvitationVisibility);
+const previewRequest = () => new Request("https://store.example/api/invitation-share-image/demo");
+const previewParams = () => ({ params: Promise.resolve({ slug: "demo" }) });
 const identity = { id: "000000000000000000000001" };
 const fixture = {
   brideName: "Demo Bride", groomName: "Demo Groom", venueName: "Demo Venue",
@@ -38,11 +37,11 @@ describe("public E-Invite sharing projections", () => {
   it("returns no generated social image when paused, even if the invitation is published", async () => {
     find.mockResolvedValueOnce(identity as never);
     visibility.mockResolvedValue({ decision: "PAUSED" } as never);
-    const response = await OpengraphImage({ params: Promise.resolve({ slug: "demo" }) });
+    const response = await getShareImage(previewRequest(), previewParams());
     expect(response.status).toBe(404);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(find).toHaveBeenCalledTimes(1);
-    expect(renderImage).not.toHaveBeenCalled();
+    expect((await response.arrayBuffer()).byteLength).toBe(0);
   });
 
   it("fails closed when the visibility gate is unavailable or the record is no longer published", async () => {
@@ -64,16 +63,35 @@ describe("public E-Invite sharing projections", () => {
     find.mockResolvedValueOnce(identity as never).mockResolvedValueOnce(fixture as never);
     const metadata = await getPublicInvitationMetadata("demo");
     expect(metadata.title).toBe("Demo Bride & Demo Groom — Wedding");
-    expect(metadata.openGraph).toMatchObject({ images: [{ url: "https://store.example/invite/demo/opengraph-image" }] });
+    expect(metadata.openGraph).toMatchObject({ images: [{ url: "https://store.example/api/invitation-share-image/demo" }] });
     expect(metadata.robots).toMatchObject({ index: false });
     expect(find.mock.calls[1][0]?.select).not.toHaveProperty("guestEditTokenHash");
     expect(find.mock.calls[1][0]?.select).not.toHaveProperty("geminiApiKey");
 
     find.mockResolvedValueOnce(identity as never).mockResolvedValueOnce(fixture as never);
-    const response = await OpengraphImage({ params: Promise.resolve({ slug: "demo" }) });
+    const response = await getShareImage(previewRequest(), previewParams());
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(renderImage).toHaveBeenCalledTimes(1);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    const png = new Uint8Array(await response.arrayBuffer());
+    expect(Array.from(png.slice(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+  });
+
+  it("retains custom OG images and denies unavailable legacy URLs without redirecting", async () => {
+    const explicit = "https://res.cloudinary.com/fixture/image/upload/custom.png";
+    visibility.mockResolvedValueOnce({ decision: "LIVE" } as never);
+    find.mockResolvedValueOnce(identity as never).mockResolvedValueOnce({ ...fixture, ogImageUrl: explicit } as never);
+    expect((await getPublicInvitationMetadata("demo")).openGraph).toMatchObject({
+      images: [{ url: explicit }],
+    });
+
+    find.mockResolvedValueOnce(null);
+    const old = await getLegacyShareImage(
+      new Request("https://store.example/invite/demo/opengraph-image"), previewParams(),
+    );
+    expect(old.status).toBe(404);
+    expect(old.headers.get("location")).toBeNull();
+    expect(old.headers.get("cache-control")).toBe("private, no-store");
   });
 
   it("selects only the fields the website and editor require for customer photos", async () => {
