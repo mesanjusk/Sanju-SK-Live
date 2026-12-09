@@ -33,6 +33,7 @@ export function validateRuntime(mode, environment) {
 }
 
 export const privatePaths = [
+  '/einvite-studio',
   '/admin', '/login', '/profile', '/checkout', '/track-order', '/upload',
   '/UploadCategory', '/UploadSubcategory', '/UploadBanner', '/addTitle', '/addPrice',
   '/addInsta', '/addSize', '/addReligion', '/addSEOT', '/addSEOD', '/addSEOK', '/addUser', '/addConfi',

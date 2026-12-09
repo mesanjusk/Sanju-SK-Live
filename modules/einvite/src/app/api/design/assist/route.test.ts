@@ -4,7 +4,7 @@ import { getProjectGeminiKey } from "@/lib/project-gemini";
 vi.mock("@/lib/invitation-admin-auth", () => ({ getInvitationAdmin: vi.fn() }));
 vi.mock("@/lib/invitation-access", () => ({ authorizeInvitationAccess: vi.fn() }));
 vi.mock("@/lib/ai/design-assist", () => ({ suggestMediaDesign: vi.fn() }));
-import { getInvitationAdmin } from "@/lib/admin-guard";
+import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
 import { authorizeInvitationAccess } from "@/lib/invitation-access";
 import { suggestMediaDesign } from "@/lib/ai/design-assist";
 import { POST } from "./route";

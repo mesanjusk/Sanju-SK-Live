@@ -27,8 +27,7 @@ const PROTECTED_PREFIXES = ["/dashboard", "/admin"];
  */
 export default auth((req) => {
   const { pathname } = req.nextUrl;
-  if (process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED === "1" && !req.auth?.user &&
-      !req.cookies.has("sk_invite_admin")) {
+  if (process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED === "1" && !req.auth?.user) {
     const library = "/admin/library";
     const legacyPdf = library + "/pdf-themes";
     const target = pathname === library + "/themes" || pathname === legacyPdf
@@ -37,14 +36,6 @@ export default auth((req) => {
       : pathname.startsWith(legacyPdf + "/") && /^[a-f0-9]{24}$/i.test(pathname.slice(legacyPdf.length + 1))
         ? "/wedding-pdf-admin/" + pathname.slice(legacyPdf.length + 1) : null;
     if (target) return NextResponse.redirect(new URL(target, process.env.PUBLIC_ORIGIN || req.nextUrl.origin));
-  }
-  // The embedded Invitation Admin verifies its workspace-scoped cookie in
-  // the Node layout and in every admin API/action. NextAuth is still used
-  // for the customer dashboard and the standalone invitation installation.
-  const inviteAdmin = "/admin";
-  if (process.env.NEXT_PUBLIC_SK_STORE_EMBEDDED === "1" &&
-      (pathname === inviteAdmin || pathname.startsWith(inviteAdmin + "/"))) {
-    return NextResponse.next();
   }
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname.startsWith(p));
   if (!isProtected) return NextResponse.next();

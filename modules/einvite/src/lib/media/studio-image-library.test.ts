@@ -89,3 +89,14 @@ test("neither shared picker reads the database for an unauthorized user", async 
   expect(res.headers.get("cache-control")).toBe("private, no-store");
   expect(await res.json()).toEqual({ items: [], hasMore: false, page: 2 });
 });
+
+test("the workspace template scope does not authorize E-Invite video uploads", async () => {
+  inviteAdmin.mockResolvedValue({ source: "workspace" });
+  configured.mockReturnValue(true);
+  const body = new FormData();
+  body.set("file", new File(["fixture"], "intro.mp4", { type: "video/mp4" }));
+  body.set("kind", "video");
+  const result = await uploadTheme(new Request("https://sk.example/upload", { method: "POST", body }));
+  expect(result.status).toBe(403);
+  expect(command).not.toHaveBeenCalled();
+});

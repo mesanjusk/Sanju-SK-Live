@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 
-import { getAdmin } from "@/lib/admin-guard";
-import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
-import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { deleteUserAction } from "@/lib/actions/admin";
 import { ADMIN_USER_GROUP, KNOWN_USER_GROUPS, isAdminGroup } from "@/lib/user-groups";
@@ -17,9 +15,7 @@ export const metadata: Metadata = { title: "Manage Users" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminUsersPage() {
-  const admin = await getInvitationAdmin();
-  if (!admin) redirect("/dashboard");
-  const nativeAdmin = admin.source === "invitation" ? await getAdmin() : null;
+  const session = await auth();
   const [users, groupRows] = await Promise.all([
     db.user.findMany({
       orderBy: { createdAt: "desc" },
@@ -80,7 +76,7 @@ export default async function AdminUsersPage() {
             </thead>
             <tbody>
               {users.map((user) => {
-                const isSelf = user.id === nativeAdmin?.id;
+                const isSelf = user.id === session?.user.id;
                 const isActive = user.isActive !== false;
                 const groupAdmin = isAdminGroup(user.userGroup);
                 const legacyAdmin = user.role === "ADMIN" && !groupAdmin;
@@ -96,12 +92,12 @@ export default async function AdminUsersPage() {
                     </td>
                     <td className="px-4 py-3">{user._count.invitations}</td>
                     <td className="px-4 py-3">
-                      {nativeAdmin ? <UserGroupSelect
+                      <UserGroupSelect
                         userId={user.id}
                         group={user.userGroup}
                         groups={groups}
                         isSelf={isSelf}
-                      /> : (user.userGroup ?? "—")}
+                      />
                     </td>
                     <td className="px-4 py-3">
                       {groupAdmin ? (
@@ -123,7 +119,7 @@ export default async function AdminUsersPage() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {nativeAdmin && <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-2">
                         <UserActiveToggle
                           userId={user.id}
                           isActive={isActive}
@@ -136,7 +132,7 @@ export default async function AdminUsersPage() {
                             action={deleteUserAction}
                           />
                         )}
-                      </div>}
+                      </div>
                     </td>
                   </tr>
                 );

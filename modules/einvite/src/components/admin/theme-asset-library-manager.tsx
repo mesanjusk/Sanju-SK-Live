@@ -27,9 +27,11 @@ export type ThemeLibraryAssetRecord = {
 export function ThemeAssetLibraryManager({
   kind,
   initialAssets,
+  workspaceMode = false,
 }: {
   kind: "IMAGE" | "REVEAL_VIDEO";
   initialAssets: ThemeLibraryAssetRecord[];
+  workspaceMode?: boolean;
 }) {
   const [assets, setAssets] = useState(initialAssets);
   const [name, setName] = useState("");
@@ -191,9 +193,9 @@ export function ThemeAssetLibraryManager({
                 <p className="truncate text-xs font-bold text-[#4b3659]">{asset.name}</p>
                 <p className="truncate text-[9px] text-[#907b9a]">{asset.category || (isImage ? "Template" : "Reveal")}</p>
               </div>
-              <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-destructive" disabled={pending} onClick={() => remove(asset.id)}>
+              {!workspaceMode && <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-destructive" disabled={pending} onClick={() => remove(asset.id)}>
                 <Trash2 className="size-3.5" />
-              </Button>
+              </Button>}
             </div>
           </article>
         ))}

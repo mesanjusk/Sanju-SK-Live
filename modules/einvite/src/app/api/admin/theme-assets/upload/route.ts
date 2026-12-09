@@ -29,7 +29,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await getInvitationAdmin())) {
+  const admin = await getInvitationAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
 
@@ -48,16 +49,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "file is required" }, { status: 400 });
   }
 
-  const buffer = Buffer.from(await file.arrayBuffer());
-
   if (kind === "video") {
+    if (admin.source === "workspace") {
+      return NextResponse.json({ error: "This studio accepts template artwork only." }, { status: 403 });
+    }
     if (!file.type.startsWith("video/")) {
       return NextResponse.json({ error: "Choose a video file." }, { status: 400 });
     }
     if (file.size > MAX_VIDEO_BYTES) {
       return NextResponse.json({ error: "Video is larger than 40MB." }, { status: 400 });
     }
-    const uploaded = await uploadIntroVideoBuffer(buffer, {
+    const uploaded = await uploadIntroVideoBuffer(Buffer.from(await file.arrayBuffer()), {
       folder: "wedding-studio/theme-reveals",
     });
     return NextResponse.json({
@@ -76,7 +78,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const uploaded = await uploadImageBuffer(buffer, { folder: "wedding-studio/theme-sections" });
+    const uploaded = await uploadImageBuffer(Buffer.from(await file.arrayBuffer()), { folder: "wedding-studio/theme-sections" });
     const asset = await registerStudioImage(uploaded.metadata, file.name, "einvite-theme");
     return NextResponse.json({ type: "image", url: asset.originalUrl, assetId: asset._id });
   } catch {

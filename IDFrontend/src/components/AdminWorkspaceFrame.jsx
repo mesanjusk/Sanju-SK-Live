@@ -6,7 +6,7 @@ export const EMBEDDED_ADMIN = import.meta.env.VITE_SK_STORE_EMBEDDED === '1';
 const workspaces = {
   calendar: { title: 'SK Calendar', path: '/calendar/admin' },
   weddingPdf: { title: 'Wedding PDF Studio', path: '/wedding-pdf-admin' },
-  einvite: { title: 'E‑Invite', path: '/invitation-admin' },
+  einvite: { title: 'E‑Invite', path: '/einvite-studio' },
 };
 
 export default function AdminWorkspaceFrame({ workspace }) {

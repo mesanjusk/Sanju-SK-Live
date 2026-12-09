@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 
-import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
+import { getAdmin } from "@/lib/admin-guard";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -23,6 +23,6 @@ export default async function AdminReportsLayout({
 }: {
   children: React.ReactNode;
 }) {
-  if (!(await getInvitationAdmin())) redirect("/dashboard");
+  if (!(await getAdmin())) redirect("/dashboard");
   return <>{children}</>;
 }
