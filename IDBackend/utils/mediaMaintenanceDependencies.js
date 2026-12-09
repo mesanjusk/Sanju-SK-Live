@@ -7,6 +7,11 @@ const CACHE_MS=120_000;
 const RETRY_SECONDS=15;
 const allowedDatabases=new Set(['sanjusk_fresh','sanjusk']);
 
+export async function findActiveInventoryAdmin(users,objectId){
+ return Boolean(await users.findOne({_id:objectId,role:'admin',$or:[{isActive:true},{isActive:{$exists:false}}]},
+  {projection:{_id:1},maxTimeMS:3000}));
+}
+
 export function createDependencyInventoryHandler({connection,lookupAdmin,expectedDatabase,cloudName,collect=collectDependencies,now=Date.now}){
  const cache=new Map();
  let active=false;

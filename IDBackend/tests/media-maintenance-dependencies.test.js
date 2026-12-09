@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createDependencyInventoryHandler} from '../utils/mediaMaintenanceDependencies.js';
+import {createDependencyInventoryHandler,findActiveInventoryAdmin} from '../utils/mediaMaintenanceDependencies.js';
 
 function fixture(overrides={}){
  const db={databaseName:'sanjusk_fresh'};
@@ -79,4 +79,22 @@ test('real bounded collector returns only aggregate counts, never stored identif
  assert.equal(response.body.collections.assets.fields.originalUrl.classes.external,1);
  assert.equal(response.body.limitPerCollection,50);
  assert.doesNotMatch(JSON.stringify(response),/private\.example|customer-id|client-record/);
+});
+
+test('explicitly disabled admins cannot get counts, while legacy active admins without the flag can',async()=>{
+ const accounts={'existing-admin':{role:'admin'},'disabled-admin':{role:'admin',isActive:false},'active-admin':{role:'admin',isActive:true}};
+ const users={async findOne(filter,options){
+  assert.deepEqual(filter.$or,[{isActive:true},{isActive:{$exists:false}}]);
+  assert.equal(filter.role,'admin');
+  assert.deepEqual(options.projection,{_id:1});
+  const row=accounts[filter._id];
+  return row?.role===filter.role&&(row.isActive===true||!Object.hasOwn(row,'isActive'))?{_id:filter._id}:null;
+ }};
+ const f=fixture({lookupAdmin:id=>findActiveInventoryAdmin(users,id)});
+ assert.equal((await f.run({id:'disabled-admin'})).status,403);
+ assert.equal(f.reads(),0);
+ assert.equal((await f.run()).status,200);
+ assert.equal((await f.run({id:'active-admin'})).body.cached,true);
+ assert.equal((await f.run({id:'disabled-admin'})).status,403);
+ assert.equal(f.reads(),1);
 });
