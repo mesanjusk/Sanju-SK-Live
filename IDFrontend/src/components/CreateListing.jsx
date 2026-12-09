@@ -14,6 +14,8 @@ import {
 } from 'react-icons/fa';
 
 const ProductMasterEditor = lazy(() => import('./ProductMasterEditor'));
+const NativeProductDiscovery = lazy(() => import('./NativeProductDiscovery'));
+const hasNativeProducts = import.meta.env.VITE_SK_STORE_EMBEDDED === '1';
 
 const BADGE_OPTIONS = ['', 'NEW', 'POPULAR', 'HOT', 'HOT DEAL'];
 
@@ -65,6 +67,7 @@ const CreateListing = () => {
   const [imageFilter, setImageFilter] = useState('all');
   const [replaceProduct, setReplaceProduct] = useState(null);
   const [variantProduct, setVariantProduct] = useState(null);
+  const [showNativeProducts, setShowNativeProducts] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [modalImageSrc, setModalImageSrc] = useState(null);
@@ -423,21 +426,25 @@ const CreateListing = () => {
 
       {/* HEADER */}
 
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-bold text-gray-900">
           Products
         </h2>
 
-        <button
-          onClick={() => {
-            resetForm();
-            setShowModal(true);
-          }}
-          className="flex items-center gap-2 rounded-xl bg-[#25D366] px-4 py-2 text-sm font-semibold text-white"
-        >
-          <FaPlus className="text-xs" />
-          Add Product
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {hasNativeProducts&&<button type="button" onClick={()=>setShowNativeProducts(true)}
+            className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-900">Studio products</button>}
+          <button type="button"
+            onClick={() => {
+              resetForm();
+              setShowModal(true);
+            }}
+            className="flex items-center gap-2 rounded-xl bg-[#25D366] px-4 py-2 text-sm font-semibold text-white"
+          >
+            <FaPlus className="text-xs" />
+            Add Product
+          </button>
+        </div>
       </div>
 
       {/* SEARCH */}
@@ -545,6 +552,7 @@ const CreateListing = () => {
         </table>
       </div>
 
+      {showNativeProducts&&<Suspense fallback={<p role="status">Opening studio products…</p>}><NativeProductDiscovery onClose={()=>setShowNativeProducts(false)}/></Suspense>}
       {variantProduct&&<Suspense fallback={<p role="status" className="mt-3 text-sm text-gray-600">Opening variants…</p>}><ProductMasterEditor key={variantProduct._id} product={variantProduct} onClose={()=>setVariantProduct(null)}/></Suspense>}
       {replaceProduct&&<ReplaceProductImages key={replaceProduct._id} product={replaceProduct} onClose={()=>setReplaceProduct(null)} onSaved={updated=>{setListings(prev=>prev.map(item=>String(item._id)===String(updated._id)?{...item,...updated}:item));setReplaceProduct(null);}}/>}
       {/* MODAL */}
