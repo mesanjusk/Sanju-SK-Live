@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { pageSvg } from './templateRender.mjs';
 
-export default function DesignPreview({ template, values = {}, pageIndex }) {
+export default function DesignPreview({ template, values = {}, styles = {}, pageIndex }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   if (!template?.pages) return null;
   return (
@@ -13,7 +13,7 @@ export default function DesignPreview({ template, values = {}, pageIndex }) {
           </div>
           <div
             style={{ aspectRatio: template.width + '/' + template.height, background: '#fff', border: '1px solid #ddd', overflow: 'hidden' }}
-            dangerouslySetInnerHTML={{ __html: pageSvg(template, page, values, false, id + '-' + index) }}
+            dangerouslySetInnerHTML={{ __html: pageSvg(template, page, values, false, id + '-' + index, styles) }}
           />
         </div>
       ))}

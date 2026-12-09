@@ -6,7 +6,7 @@ import api from '../api';
 import {productQuoteMessage} from './productQuote.mjs';
 import SEO from '../components/SEO';
 import DesignEditor from '../components/print/DesignEditor';
-import { loadDesignDraft } from '../components/print/designDraft.mjs';
+import { loadDesignDraft, loadDesignStyles } from '../components/print/designDraft.mjs';
 import {productPath,productAbsoluteUrl} from '../utils/productUrl';
 import ProductStructuredData from '../components/ProductStructuredData';
 import PinterestPinCard from '../components/mobile/PinterestPinCard';
@@ -77,7 +77,8 @@ export default function ProductDetail() {
       signal: controller.signal, timeout: 18000,
     }).then(({ data }) => {
       if (!controller.signal.aborted && data.template?.pages?.length) {
-        setDesign({ listingId, template: data.template, values: loadDesignDraft(listingId, data.template) });
+        setDesign({ listingId, template: data.template, values: loadDesignDraft(listingId, data.template),
+          styles: loadDesignStyles(listingId, data.template) });
       }
     }).catch(() => { /* Checkout can retry template retrieval before submitting. */ });
     return () => controller.abort();
@@ -215,7 +216,7 @@ export default function ProductDetail() {
     navigate('/checkout?product=' + encodeURIComponent(product._id),
       { state: {
         product,
-        designDraft: currentDesign && { version: currentDesign.template.version, values: currentDesign.values },
+        designDraft: currentDesign && { version: currentDesign.template.version, values: currentDesign.values, styles: currentDesign.styles },
       } });
   };
   const share = () => {
@@ -346,7 +347,9 @@ export default function ProductDetail() {
               productId={listingId}
               template={currentDesign.template}
               values={currentDesign.values}
+              styles={currentDesign.styles}
               onChange={values => setDesign(previous => ({ ...previous, values }))}
+              onStylesChange={styles => setDesign(previous => ({ ...previous, styles }))}
             />
             <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>Continue to order</button>
           </section>
