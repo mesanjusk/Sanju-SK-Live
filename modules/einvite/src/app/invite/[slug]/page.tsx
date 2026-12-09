@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { authorizeInvitationAccess } from "@/lib/invitation-access";
-import { getAppUrl } from "@/lib/app-url";
+import { getPublicInvitationMetadata } from "@/lib/public-invitation-preview";
 import {
   getInvitationBySlug,
   getGuestByToken,
@@ -26,42 +26,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const invitation = await getInvitationBySlug(slug);
-  if (!invitation) return { robots: { index: false, follow: false } };
-
-  // A second participant's name is optional; never display a dangling "&".
-  const names = [invitation.brideName, invitation.groomName]
-    .map((name) => (name ?? "").trim())
-    .filter(Boolean);
-  const title = invitation.seoTitle?.trim() || (names.length ? `${names.join(" & ")} — Wedding` : "Digital Invitation");
-  const description = invitation.seoDescription?.trim() ||
-    `Join us as we celebrate our wedding.${invitation.venueName ? ` ${invitation.venueName}.` : ""}`;
-  const isPublicDemo = invitation.isDemo && invitation.status === "PUBLISHED";
-  const appUrl = getAppUrl();
-  const ogImage = invitation.ogImageUrl ?? `${appUrl}/invite/${slug}/opengraph-image`;
-
-  return {
-    title,
-    description,
-    // Private invitations keep their sharing preview but are not indexed.
-    robots: isPublicDemo
-      ? { index: true, follow: true }
-      : { index: false, follow: false, noarchive: true, nosnippet: true },
-    ...(isPublicDemo ? { alternates: { canonical: `${appUrl}/invite/${slug}` } } : {}),
-    openGraph: {
-      title,
-      description,
-      url: `${appUrl}/invite/${slug}`,
-      images: [{ url: ogImage, width: 1200, height: 630 }],
-      type: "website",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [ogImage],
-    },
-  };
+  return getPublicInvitationMetadata(slug);
 }
 
 export default async function InvitePage({

@@ -1,8 +1,9 @@
 import { ImageResponse } from "next/og";
 
-import { db } from "@/lib/db";
+import { getPublicInvitationPreview } from "@/lib/public-invitation-preview";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const alt = "Wedding Invitation";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -13,10 +14,9 @@ export default async function OpengraphImage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const invitation = await db.invitation.findUnique({
-    where: { slug },
-    include: { theme: true },
-  });
+  const invitation = await getPublicInvitationPreview(slug);
+  const headers = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
+  if (!invitation) return new Response(null, { status: 404, headers });
 
   const palette = (invitation?.colorPalette ?? invitation?.theme?.colorPalette) as
     | { primary: string; accent: string; background: string; foreground: string }
@@ -26,15 +26,13 @@ export default async function OpengraphImage({
   const background = palette?.background ?? "#faf3ea";
   const foreground = palette?.foreground ?? "#3a1414";
 
-  const brideName = invitation?.brideName ?? "Bride";
-  const groomName = invitation?.groomName ?? "Groom";
-  const dateDisplay = invitation
-    ? invitation.weddingDate.toLocaleDateString("en-US", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    : "";
+  const brideName = invitation.brideName;
+  const groomName = invitation.groomName;
+  const dateDisplay = invitation.weddingDate.toLocaleDateString("en-US", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
   return new ImageResponse(
     (
@@ -80,6 +78,6 @@ export default async function OpengraphImage({
         </div>
       </div>
     ),
-    { ...size },
+    { ...size, headers },
   );
 }
