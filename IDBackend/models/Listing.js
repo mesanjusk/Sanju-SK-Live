@@ -7,6 +7,28 @@ const quantityPricingSchema = new mongoose.Schema({
   price: { type: Number, required: true },
 }, { _id: false });
 
+const variantPriceSchema = new mongoose.Schema({
+  minQty: { type: Number, required: true },
+  maxQty: { type: Number, default: null },
+  unitPricePaise: { type: Number, required: true },
+}, { _id: false });
+
+const masterVariantSchema = new mongoose.Schema({
+  code: { type: String, required: true },
+  name: { type: String, required: true },
+  size: String,
+  material: String,
+  customization: String,
+  active: { type: Boolean, default: true },
+  pricing: [variantPriceSchema],
+}, { _id: false });
+
+const productMasterSchema = new mongoose.Schema({
+  revision: { type: Number, required: true },
+  kind: { type: String, enum: ['physical','digital','hybrid'], required: true },
+  variants: [masterVariantSchema],
+}, { _id: false });
+
 const listingSchema = new mongoose.Schema({
   title: { type: String, required: true },
   // Permanently preserve the pre-enrichment title/description for safe rollback.
@@ -35,6 +57,7 @@ const listingSchema = new mongoose.Schema({
   youtubeUrl: { type: String, default: '' },
   instagramUrl: { type: String, default: '' },
   quantityPricing: { type: [quantityPricingSchema], default: [] },
+  productMaster: { type: productMasterSchema, select: false },
   seoTitle: { type: String, default: '' },
   seoDescription: { type: String, default: '' },
   seoKeywords: { type: String, default: '' },
