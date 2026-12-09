@@ -44,6 +44,7 @@ import CreateListing from './CreateListing';
 import AdminWorkspaceFrame, { EMBEDDED_ADMIN } from './AdminWorkspaceFrame';
 import CalendarWorkspace from './CalendarWorkspace';
 import TemplateStudio from '../pages/admin/TemplateStudio';
+import ArtworkStudio from '../pages/admin/ArtworkStudio';
 import api from '../api';
 import MediaMaintenance from '../pages/admin/MediaMaintenance';
 import { PageContainer } from './admin/AdminUiKit';
@@ -89,6 +90,7 @@ const ALL_NAV = [
     { key: 'wedding-pdfs', label: 'Wedding PDFs', Icon: ImageIcon, permission: 'canManageWeddingPdfStudio' },
     { key: 'einvite', label: 'E‑Invite', Icon: ImageIcon, permission: 'canManageInvitationStudio' },
   ] : []),
+  { key: 'artwork-studio', label: 'AI Artwork & Print', Icon: ImageIcon, permission: 'canManageProducts' },
   { key: 'templates', label: 'Design Templates', Icon: ImageIcon, permission: 'canManageProducts' },
   { key: 'media-library',label:'Media library',Icon:ImageIcon,permission:'canManageProducts' },
   { key: 'media-maintenance',label:'Media maintenance',Icon:SettingsIcon,permission:'canManageUsers' },
@@ -166,6 +168,7 @@ export default function AdminDashboard() {
       case 'calendar':      return EMBEDDED_ADMIN ? <AdminWorkspaceFrame key="calendar" workspace="calendar" /> : <CalendarWorkspace />;
       case 'wedding-pdfs':  return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="weddingPdf" workspace="weddingPdf" />;
       case 'einvite':       return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="einvite" workspace="einvite" />;
+      case 'artwork-studio': return <ArtworkStudio />;
       case 'templates':     return <TemplateStudio />;
       case 'payments':      return <Suspense fallback={<CircularProgress size={24} aria-label="Loading payments" />}><WorkspacePayments /></Suspense>;
       case 'media-library': return <Suspense fallback={<CircularProgress size={24} aria-label="Loading media library" />}><MediaLibrary canEditMetadata={userRole === 'admin'} /></Suspense>;
