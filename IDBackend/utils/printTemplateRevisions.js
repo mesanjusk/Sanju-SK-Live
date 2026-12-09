@@ -7,6 +7,8 @@ export const isTemplateVersion = value => typeof value === 'string' && VERSION.t
 
 export class StalePrintTemplate extends Error {}
 export class PrintRevisionConflict extends Error {}
+export class PrintRevisionPreconditionRequired extends Error {}
+export const LEGACY_REVISION_MESSAGE = 'The saved template has no valid version. Ask an administrator to review this product’s existing template record before editing; it was not changed.';
 
 function prefix(productId) {
   const id = String(productId);
@@ -57,14 +59,19 @@ async function preserveRevision({ revisions, session, productId, template, recor
 }
 
 export async function savePrintRevision({ templates, revisions, client, productId, next, expectedVersion, actorId, now = new Date() }) {
+  if (expectedVersion !== null && !isTemplateVersion(expectedVersion))
+    throw new PrintRevisionPreconditionRequired('Reload the template editor before saving. A saved version or explicit new-template confirmation is required.');
   const session = client.startSession();
   try {
     await session.withTransaction(async () => {
       const current = await templates.findOne({ _id: productId }, { session });
-      if (expectedVersion !== undefined && expectedVersion !== current?.template?.version)
+      const stored = current?.template ?? null;
+      if (stored !== null && !isTemplateVersion(stored.version))
+        throw new PrintRevisionConflict(LEGACY_REVISION_MESSAGE);
+      if (expectedVersion !== (stored?.version ?? null))
         throw new StalePrintTemplate('This template changed. Reload before saving again.');
-      if (current?.template) await preserveRevision({
-        revisions, session, productId, template: current.template,
+      if (stored !== null) await preserveRevision({
+        revisions, session, productId, template: stored,
         recordedAt: current.updatedAt instanceof Date ? current.updatedAt : now, actorId: null, origin: 'legacy-capture',
       });
       await preserveRevision({

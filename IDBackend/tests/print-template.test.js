@@ -4,7 +4,7 @@ test('snapshot retains version, rejects missing required values and stale templa
 test('reject arbitrary image URLs, geometry outside physical artwork and duplicate fields',()=>{assert.throws(()=>normalizeTemplate({...raw,pages:[{...raw.pages[0],background:'https://example.org/a.png'}]}));const t=structuredClone(raw);t.pages[0].fields[0].x=99;assert.throws(()=>normalizeTemplate(t));t.pages[0].fields[0].x=5;t.pages[0].fields.push(t.pages[0].fields[0]);assert.throws(()=>normalizeTemplate(t));});
 
 import {templateHash} from '../utils/printTemplate.js';
-import {getPrintRevision,listPrintRevisions,PrintRevisionConflict,savePrintRevision,StalePrintTemplate} from '../utils/printTemplateRevisions.js';
+import {getPrintRevision,listPrintRevisions,PrintRevisionConflict,PrintRevisionPreconditionRequired,savePrintRevision,StalePrintTemplate} from '../utils/printTemplateRevisions.js';
 
 const productId='aaaaaaaaaaaaaaaaaaaaaaaa';
 const now=new Date('2026-12-09T03:00:00Z');
@@ -20,7 +20,7 @@ test('order snapshots are detached and hash only the canonical template',()=>{
  assert.notEqual(a.templateSha256,templateHash(t));
 });
 
-function stores({current,existing=[],failPointer=false}={}) {
+function stores({current,existing=[],failPointer=false,retryAfterConcurrent=null}={}) {
  let active=current&&structuredClone(current);
  const records=new Map(existing.map(r=>[r._id,structuredClone(r)]));
  let latestOptions,ended=false;
@@ -28,7 +28,17 @@ function stores({current,existing=[],failPointer=false}={}) {
   async withTransaction(run,options){
    latestOptions=options;
    const before=structuredClone(active), prior=structuredClone(records);
-   try{await run()}catch(e){active=before;records.clear();for(const row of prior)records.set(...row);throw e}
+   try{await run()}catch(e){
+    active=before;records.clear();for(const row of prior)records.set(...row);
+    if (retryAfterConcurrent && e.hasErrorLabel?.('TransientTransactionError')) {
+     active={_id:productId,template:structuredClone(retryAfterConcurrent),updatedAt:now};
+     const version=retryAfterConcurrent.version;
+     const _id=productId+':'+version;
+     records.set(_id,{_id,version,template:structuredClone(retryAfterConcurrent),templateSha256:templateHash(retryAfterConcurrent)});
+     return run();
+    }
+    throw e;
+   }
   },
   async endSession(){ended=true;},
  };
@@ -39,6 +49,7 @@ function stores({current,existing=[],failPointer=false}={}) {
    async updateOne(filter,change,options){
     assert.equal(filter._id,productId);assert.equal(options.session,session);assert.equal(options.upsert,true);
     if(failPointer)throw new Error('pointer write unavailable');
+    if(retryAfterConcurrent&&!active)throw Object.assign(new Error('write conflict'),{hasErrorLabel:s=>s==='TransientTransactionError'});
     active={_id:filter._id,...structuredClone(change.$set)};
    },
   },
@@ -117,4 +128,32 @@ test('existing conflicting historical content fails closed, and history pages us
  assert.equal(first.nextCursor,'v24');
  assert.deepEqual(await listPrintRevisions({...list,productId,after:first.nextCursor}),{items:[{version:'v25'}],nextCursor:null});
  await assert.rejects(listPrintRevisions({...list,productId,after:':'}),/Invalid revision cursor/);
+});
+
+
+test('first save requires observed absence; a transaction retry cannot overwrite a competing first save',async()=>{
+ const next=normalizeTemplate(raw),winner=normalizeTemplate(raw);
+ const noPrecondition=stores();
+ await assert.rejects(savePrintRevision({...noPrecondition,productId,next,now}),PrintRevisionPreconditionRequired);
+ assert.deepEqual(noPrecondition.recorded,[]);
+ const fresh=stores();
+ await savePrintRevision({...fresh,productId,next,expectedVersion:null,now});
+ assert.equal(fresh.current.template.version,next.version);
+ assert.equal(fresh.recorded.length,1);
+ const raced=stores({retryAfterConcurrent:winner});
+ await assert.rejects(savePrintRevision({...raced,productId,next,expectedVersion:null,now}),StalePrintTemplate);
+ assert.equal(raced.current.template.version,winner.version);
+ assert.deepEqual(raced.recorded.map(r=>r.version),[winner.version]);
+ assert.equal(raced.sessionEnded,true);
+});
+
+test('malformed legacy versions are diagnosed without editing or replacing existing artwork',async()=>{
+ for (const version of [undefined,'bad/version']) {
+  const template={...normalizeTemplate(raw),version};
+  const state=stores({current:{_id:productId,template}});
+  await assert.rejects(savePrintRevision({...state,productId,next:normalizeTemplate(raw),expectedVersion:null,now}),
+   error=>error instanceof PrintRevisionConflict&&/no valid version/.test(error.message));
+  assert.deepEqual(state.current.template,template);
+  assert.deepEqual(state.recorded,[]);
+ }
 });
