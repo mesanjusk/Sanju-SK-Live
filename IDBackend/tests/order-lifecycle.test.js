@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {canMoveOrder,cleanCustomer,cleanCustomization,makeTrackingToken,
-  hashTrackingToken,publicOrderStatus} from '../utils/orderLifecycle.js';
+  decideOrderProof,hashTrackingToken,publicOrderStatus,setOrderProof} from '../utils/orderLifecycle.js';
 
 test('artwork approval required before ready-for-print',()=>{
   assert.equal(canMoveOrder('new_order','ready_for_print','approved'),false);
@@ -53,4 +53,45 @@ test('private order edits remain available until artwork is submitted and after 
     assert.equal('editablePrintDesign' in locked,false);
     assert.equal('customization' in locked,false);
   }
+});
+
+test('a replacement image or template invalidates any earlier customer decision',()=>{
+  const order={workflowStatus:'design_in_progress',printDesign:{template:{version:1}}};
+  assert.equal(setOrderProof(order,'image','https://example.invalid/first.png'),true);
+  const first=publicOrderStatus(order);
+  assert.equal(first.canDecideArtwork,true);
+  assert.equal(first.proofRevision,1);
+  assert.equal(setOrderProof(order,'template'),true);
+  assert.equal(publicOrderStatus(order).proofRevision,2);
+  assert.equal(decideOrderProof(order,first.proofRevision,'approve'),false);
+  assert.equal(decideOrderProof(order,'2','approve'),false);
+  assert.equal(decideOrderProof(order,undefined,'approve'),false);
+  assert.equal(order.artworkStatus,'awaiting_approval');
+  assert.equal(decideOrderProof(order,2,'approve'),true);
+  assert.equal(decideOrderProof(order,2,'request_changes'),false);
+  assert.equal(canMoveOrder(order.workflowStatus,'ready_for_print',order.artworkStatus),true);
+});
+test('held, cancelled and production orders cannot be reopened by proof submission or a late customer decision',()=>{
+  for(const stage of ['on_hold','cancelled','ready_for_print','in_print','post_print','ready','delivered']){
+    const order={workflowStatus:stage,artworkStatus:'awaiting_approval',approvalSource:'image',
+      artworkPreviewUrl:'https://example.invalid/proof.png',printDesign:{},proofRevision:7};
+    assert.equal(publicOrderStatus(order).canDecideArtwork,false);
+    assert.equal('proofRevision' in publicOrderStatus(order),false);
+    assert.equal(decideOrderProof(order,7,'request_changes'),false);
+    assert.equal(setOrderProof(order,'image','https://example.invalid/replacement.png'),false);
+    assert.equal(setOrderProof(order,'template'),false);
+    assert.equal(order.workflowStatus,stage);
+    assert.equal(order.proofRevision,7);
+  }
+});
+test('historical pending proofs are still actionable at revision zero',()=>{
+  const order={workflowStatus:'awaiting_approval',artworkStatus:'awaiting_approval',
+    artworkPreviewUrl:'https://example.invalid/legacy.png'};
+  assert.equal(publicOrderStatus(order).proofRevision,0);
+  assert.equal(decideOrderProof(order,0,'request_changes'),true);
+  assert.equal(order.workflowStatus,'design_in_progress');
+  assert.equal(order.artworkStatus,'revision_requested');
+  assert.equal(setOrderProof(order,'image','https://example.invalid/revised.png'),true);
+  assert.equal(order.proofRevision,1);
+  assert.equal(decideOrderProof(order,0,'approve'),false);
 });

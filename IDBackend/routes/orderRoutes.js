@@ -9,7 +9,7 @@ import {isPaymentSignatureValid,secureEqualHex} from '../utils/commerce.js';
 import {verifyToken} from '../utils/authMiddleware.js';
 import {getPricingPolicy,calculateFinalPricing} from '../utils/orderPricing.js';
 import {canEditOrderDesign,canMoveOrder,cleanCustomer,cleanCustomization,cleanInput,
-  hashTrackingToken,makeTrackingToken,publicOrderStatus} from '../utils/orderLifecycle.js';
+  decideOrderProof,hashTrackingToken,makeTrackingToken,orderProofRevision,publicOrderStatus,setOrderProof} from '../utils/orderLifecycle.js';
 import {syncCommerceOrder} from '../utils/orderSync.js';
 import {canManageOrders,canPerformOrderAction,orderForWorkspace} from '../utils/workspaceAccess.js';
 
@@ -44,9 +44,11 @@ async function notifyMIS(order,event){
   await Order.updateOne({_id:order._id},{$set:{misSync,
     ...(result.sent?{misSyncedAt:new Date()}:{})}}).catch(()=>{});
 }
-function history(order,event,note='',who='system',visible=true){
-  order.history.push({event,note:cleanInput(note,300),by:who,public:visible});
+function history(order,event,note='',who='system',visible=true,proofRevision){
+  order.history.push({event,note:cleanInput(note,300),by:who,public:visible,
+    ...(proofRevision===undefined?{}:{proofRevision})});
 }
+const proofConflict='That artwork is no longer awaiting approval or has changed. Check the latest proof and review it again.';
 const reqOrder=(productId,quantity)=>validId(productId)&&validQuantity(quantity);
 
 router.get('/config',(_req,res)=>{
@@ -157,21 +159,25 @@ router.patch('/design',throttle,async(req,res)=>{
 router.post('/artwork-decision',throttle,async(req,res)=>{
   const orderRef=cleanInput(req.body?.orderRef,45),token=cleanInput(req.body?.trackingToken,70);
   const decision=cleanInput(req.body?.decision,32),note=cleanInput(req.body?.note,300);
+  const revision=req.body?.proofRevision;
+  res.set('Cache-Control','no-store');
   if(!validId(orderRef)||!/^[a-f0-9]{64}$/.test(token)||
     !['approve','request_changes'].includes(decision))
     return res.status(400).json({message:'Invalid approval request.'});
+  if(!Number.isSafeInteger(revision)||revision<0)
+    return res.status(409).json({message:'Reload this page and review the latest artwork before submitting a decision.'});
   try{
     const order=await Order.findOne({_id:orderRef,trackingTokenHash:hashTrackingToken(token)});
     if(!order)return res.sendStatus(404);
-    if(order.artworkStatus!=='awaiting_approval'||!(order.approvalSource==='template'?order.printDesign:order.artworkPreviewUrl))
-      return res.status(409).json({message:'Artwork proof is not currently awaiting your approval.'});
-    order.artworkStatus=decision==='approve'?'approved':'revision_requested';
-    if(decision==='request_changes')order.workflowStatus='design_in_progress';
-    history(order,decision==='approve'?'artwork_approved':'artwork_changes_requested',note,'customer');
+    if(!decideOrderProof(order,revision,decision))return res.status(409).json({message:proofConflict});
+    history(order,decision==='approve'?'artwork_approved':'artwork_changes_requested',note,'customer',true,revision);
     await order.save();
     await notifyMIS(order,'order.artwork.decision');
     res.json({order:publicOrderStatus(order)});
-  }catch{res.status(503).json({message:'Could not save artwork decision.'});}
+  }catch(e){
+    if(e.name==='VersionError')return res.status(409).json({message:proofConflict});
+    res.status(503).json({message:'Could not save artwork decision.'});
+  }
 });
 
 // Do not accept online payments without exact tax/delivery rules and merchant configuration.
@@ -286,17 +292,16 @@ router.patch('/:id',staff,async(req,res)=>{
       order.workflowStatus=value;
       history(order,'workflow_'+value,'Moved by studio',by);
     }else if(action==='submit_template'){
-      if(!order.printDesign||['delivered','cancelled','ready_for_print','in_print','post_print','ready'].includes(order.workflowStatus))return res.status(409).json({message:'No editable artwork or order already in production.'});
-      order.approvalSource='template';order.artworkPreviewUrl='';order.artworkStatus='awaiting_approval';order.workflowStatus='awaiting_approval';history(order,'template_proof_sent','Personalised design ready for review',by);
+      if(!setOrderProof(order,'template'))
+        return res.status(409).json({message:'No editable design or artwork approval is closed at this stage.'});
+      history(order,'template_proof_sent','Personalised design ready for review',by,true,orderProofRevision(order));
     }else if(action==='submit_artwork'){
       const url=cleanInput(value,500);
       if(!/^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\//.test(url))
         return res.status(422).json({message:'Upload a Cloudinary image proof before requesting approval.'});
-      if(['delivered','cancelled'].includes(order.workflowStatus))
-        return res.status(409).json({message:'Finished order cannot request new artwork approval.'});
-      order.approvalSource='image';order.artworkPreviewUrl=url;order.artworkStatus='awaiting_approval';
-      order.workflowStatus='awaiting_approval';
-      history(order,'artwork_proof_sent','Proof ready for customer review',by);
+      if(!setOrderProof(order,'image',url))
+        return res.status(409).json({message:'Artwork approval is closed at this stage.'});
+      history(order,'artwork_proof_sent','Proof ready for customer review',by,true,orderProofRevision(order));
     }else if(action==='quotation'){
       if(order.status==='paid'||order.status==='refunded')
         return res.status(409).json({message:'A verified payment cannot be overwritten.'});
@@ -329,6 +334,7 @@ router.patch('/:id',staff,async(req,res)=>{
     await notifyMIS(order,'order.updated');
     res.json({order:orderForWorkspace(order,req.user)});
   }catch(e){
+    if(e.name==='VersionError')return res.status(409).json({message:'The order changed. Check its current status and try again.'});
     console.error('Order update failed',cleanInput(e.message,100));
     res.status(503).json({message:'Unable to update this order.'});
   }

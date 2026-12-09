@@ -66,7 +66,7 @@ export default function TrackOrder(){
   const [loading,setLoading]=useState(false),[error,setError]=useState('');
   const [note,setNote]=useState(''),[sending,setSending]=useState(false);
   async function refresh(ref=reference,secret=token){
-    setLoading(true);setError('');
+    setLoading(true);setError('');setNote('');
     try{
       const {data}=await api.post('/api/orders/track',
         {orderRef:ref.trim(),trackingToken:secret.trim()},{timeout:16000});
@@ -97,10 +97,15 @@ export default function TrackOrder(){
     setSending(true);setError('');
     try{
       await api.post('/api/orders/artwork-decision',{
-        orderRef:order.reference,trackingToken:accessKey.current,decision,note
+        orderRef:order.reference,trackingToken:accessKey.current,decision,note,proofRevision:order.proofRevision
       },{timeout:16000});
       setNote('');await refresh(order.reference,accessKey.current);
-    }catch(e){setError(e.response?.data?.message||'Could not save your artwork decision.');}
+    }catch(e){
+      if(e.response?.status===409){
+        await refresh(order.reference,accessKey.current);
+        setError(e.response?.data?.message||'The artwork changed. Review the latest proof before trying again.');
+      }else setError(e.response?.data?.message||'Could not save your artwork decision.');
+    }
     finally{setSending(false);}
   }
   const wa='https://wa.me/919372333633?text='+encodeURIComponent(
@@ -140,7 +145,7 @@ export default function TrackOrder(){
         {(order.artworkPreviewUrl||order.printDesign)&&<div className="sk-tracking-proof">
           <h3>Artwork preview</h3>
           {order.printDesign?<DesignPreview template={order.printDesign.template} values={order.printDesign.values}/>:<a href={order.artworkPreviewUrl} target="_blank" rel="noopener noreferrer"><img src={order.artworkPreviewUrl} alt="Your order artwork preview" loading="lazy"/></a>}
-          {order.artworkStatus==='awaiting_approval'&&<>
+          {order.canDecideArtwork&&<>
             <p>Please review the artwork carefully before approving it for production.</p>
             <label>Changes required (optional)<textarea rows="2" maxLength="300"
               value={note} onChange={e=>setNote(e.target.value)}

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const historyEntry=new mongoose.Schema({
   event:{type:String,required:true},note:{type:String,default:''},
   by:{type:String,default:'system'},public:{type:Boolean,default:false},
+  proofRevision:{type:Number,min:0},
   createdAt:{type:Date,default:Date.now}
 },{_id:false});
 const OrderSchema=new mongoose.Schema({
@@ -35,6 +36,7 @@ const OrderSchema=new mongoose.Schema({
   artworkStatus:{type:String,default:'not_submitted',
     enum:['not_submitted','awaiting_approval','approved','revision_requested']},
   artworkPreviewUrl:{type:String,default:''},
+  proofRevision:{type:Number,default:0,min:0},
   deliveryStatus:{type:String,default:'not_dispatched',
     enum:['not_dispatched','dispatched','delivered']},
   trackingNumber:{type:String,default:''},
