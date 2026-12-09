@@ -3,6 +3,9 @@ import { canAccessWorkspaceStudio } from './userAccounts.js';
 const pdf = { cookie: 'sk_pdf_studio', purpose: 'wedding-pdf-studio', permission: 'canManageWeddingPdfStudio' };
 const invite = { cookie: 'sk_invite_admin', purpose: 'einvite-admin-workspace', permission: 'canManageInvitationStudio' };
 const calendarReview = { cookie: 'sk_calendar_artwork_review', purpose: 'calendar-artwork-review', permission: 'canReviewCalendarArtwork' };
+// The embedded full Calendar uses a separate host-only cookie from the
+// read-only artwork review. A workspace logout must expire both.
+const fullCalendarCookie = 'sk_admin';
 const issuer = 'sk-digital-admin';
 
 export function createStudioSessionHandlers({
@@ -57,6 +60,6 @@ export function createStudioSessionHandlers({
     issueCalendarReview: issueSession(calendarReview),
     verifyCalendarReview: verifySession(calendarReview),
     clear: (_req, res) => res.clearCookie(pdf.cookie, options).clearCookie(invite.cookie, options)
-      .clearCookie(calendarReview.cookie, options).sendStatus(204),
+      .clearCookie(calendarReview.cookie, options).clearCookie(fullCalendarCookie, options).sendStatus(204),
   };
 }

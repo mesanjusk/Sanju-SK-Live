@@ -5,10 +5,10 @@ import { createStudioSessionHandlers } from '../utils/studioSessions.js';
 const id = '0123456789abcdef01234567';
 function response() {
   return {
-    cookies: {}, cleared: [],
+    cookies: {}, cleared: [], clearOptions: {},
     sendStatus(code) { this.status = code; return this; },
     cookie(name, token, options) { this.cookies[name] = { token, options }; return this; },
-    clearCookie(name) { this.cleared.push(name); return this; },
+    clearCookie(name, options) { this.cleared.push(name); this.clearOptions[name] = options; return this; },
     json(body) { this.status = 200; this.body = body; return this; },
   };
 }
@@ -100,5 +100,7 @@ test('studio sessions check active accounts and scoped grants, expire, are scope
   assert.equal((await verifyCalendarReview(bearerRequest(calendarCookie), response())).status, 403);
   const signedOut = clear({}, response());
   assert.equal(signedOut.status, 204);
-  assert.deepEqual(signedOut.cleared, ['sk_pdf_studio', 'sk_invite_admin', 'sk_calendar_artwork_review']);
+  // Match the path and transport attributes used by the embedded Calendar SSO cookie.
+  assert.deepEqual(signedOut.clearOptions.sk_admin, { httpOnly:true, sameSite:'strict', secure:true, path:'/' });
+  assert.deepEqual(signedOut.cleared, ['sk_pdf_studio', 'sk_invite_admin', 'sk_calendar_artwork_review', 'sk_admin']);
 });
