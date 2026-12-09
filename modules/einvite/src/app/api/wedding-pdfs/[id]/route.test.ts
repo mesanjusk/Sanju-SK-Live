@@ -5,6 +5,7 @@ vi.mock("@/lib/pdf-studio-auth", () => ({ canManageWeddingPdfs: vi.fn() }));
 vi.mock("@/lib/pdf/build-invitation-pdf", () => ({ buildInvitationPdf: vi.fn() }));
 vi.mock("@/lib/pdf/images", () => ({ fetchPdfImage: vi.fn() }));
 import { db } from "@/lib/db";
+import { canManageWeddingPdfs } from "@/lib/pdf-studio-auth";
 import { buildInvitationPdf } from "@/lib/pdf/build-invitation-pdf";
 import { fetchPdfImage } from "@/lib/pdf/images";
 import { POST } from "./route";
@@ -12,8 +13,8 @@ import { POST } from "./route";
 const id = "000000000000000000000001";
 const context = { params: Promise.resolve({ id }) };
 const payload = { pages: [{ id: "cover", source: "cover", included: true }], values: {} };
-function request(signal?: AbortSignal) {
-  return new Request("https://store.example/api/wedding-pdfs/" + id, { method: "POST", body: JSON.stringify(payload), signal });
+function request(signal?: AbortSignal, data: unknown = payload) {
+  return new Request("https://store.example/api/wedding-pdfs/" + id, { method: "POST", body: JSON.stringify(data), signal });
 }
 const photo = "https://res.cloudinary.com/demo/image/upload/v1/synthetic.png";
 const file = Buffer.from("%PDF-1.7\nsynthetic\n%%EOF\n");
@@ -74,4 +75,30 @@ it("fails a third concurrent render with retry guidance and unchanged limits", a
     expect((await first).status).toBe(200);
     expect((await second).status).toBe(200);
   }
+});
+
+
+it("rejects customer page rearrangement, layout and media fields, even if styled text is present", async () => {
+  vi.mocked(db.theme.findFirst).mockResolvedValue({
+    slug: "demo", isPublished: true, templates: [{ pages: [{ id: "cover" }, { id: "extra", optional: true, repeatable: true }] }],
+  } as never);
+  const pages = [payload.pages[0], { id: "extra", source: "extra", included: true }];
+  expect((await POST(request(undefined, { ...payload, pages: pages.slice().reverse() }), context)).status).toBe(422);
+  expect((await POST(request(undefined, { ...payload, pages: [pages[0], { ...pages[1], included: false }] }), context)).status).toBe(422);
+  expect((await POST(request(undefined, { ...payload, pages: [...pages, { id: "copy", source: "extra", included: true }] }), context)).status).toBe(422);
+  expect((await POST(request(undefined, { ...payload, pages, backgroundImageUrl: photo }), context)).status).toBe(400);
+  expect((await POST(request(undefined, { ...payload, pages, styles: { field: { x: 50 } } }), context)).status).toBe(400);
+  expect(buildInvitationPdf).not.toHaveBeenCalled();
+});
+
+it("lets authenticated staff preview choose optional pages without giving anonymous clients that mode", async () => {
+  vi.mocked(db.theme.findFirst).mockResolvedValue({
+    slug: "demo", isPublished: true, templates: [{ pages: [{ id: "cover" }, { id: "extra", optional: true }] }],
+  } as never);
+  const body = { ...payload, adminPreview: true, pages: [...payload.pages, { id: "extra", source: "extra", included: false }] };
+  vi.mocked(canManageWeddingPdfs).mockResolvedValue(false);
+  expect((await POST(request(undefined, body), context)).status).toBe(403);
+  expect(buildInvitationPdf).not.toHaveBeenCalled();
+  vi.mocked(canManageWeddingPdfs).mockResolvedValue(true);
+  expect((await POST(request(undefined, body), context)).status).toBe(200);
 });
