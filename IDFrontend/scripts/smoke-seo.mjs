@@ -334,15 +334,22 @@ assert(checkoutSource.includes('sk-personalise-quantity') &&
   checkoutSource.includes('tiers.map') &&
   checkoutSource.includes('sk-personalise-total') &&
   checkoutSource.includes('sk-personalise-orderbar') &&
-  checkoutSource.includes('Order on WhatsApp') &&
+  checkoutSource.includes('Review order') &&
+  checkoutSource.includes('Save quote request') &&
+  checkoutSource.includes('Send order on WhatsApp') &&
   checkoutSource.includes('DesignEditor') &&
   checkoutSource.includes('templateState') &&
   checkoutSource.includes('saveEnquiry') &&
-  checkoutSource.includes('sk-personalise-public-matter') &&
+  checkoutSource.includes('Review your artwork and order details') &&
+  checkoutSource.includes('Size preference (does not change the layout)') &&
+  checkoutSource.includes('<DesignPreview template={template} values={values} styles={styles}/>') &&
   checkoutSource.includes('Full name') &&
   checkoutSource.includes('Mobile number') &&
   checkoutSource.includes('findUnitPrice(product,quantity)'),
-  'Buy Now checkout must include quantity tiers, price total and minimum contact details');
+  'Checkout must retain quantity tiers, pricing, styled review and minimum contact details before the explicit WhatsApp handoff');
+assert(detailSource.includes('hasLivePrintEditor(data.template)') &&
+  detailSource.includes("currentDesign?'Live edit':'Order or request a quote'"),
+  'Only a usable published physical template can advertise Live edit');
 assert(catalogCacheSource.includes('MAX_AGE_MS') &&
   catalogCacheSource.includes('readCatalogRows') &&
   catalogCacheSource.includes('isCatalogCacheFresh') &&

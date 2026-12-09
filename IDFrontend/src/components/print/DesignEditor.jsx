@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import DesignPreview from './DesignPreview';
+import { customerStyleOptions, designStyles } from './customerTextStyle.mjs';
 import { saveDesignDraft } from './designDraft.mjs';
 import './designEditor.css';
 
-export default function DesignEditor({ productId, template, values, onChange, inCheckout = false, disabled = false, persistDraft = true }) {
+export default function DesignEditor({ productId, template, values, onChange, styles = {}, onStylesChange, inCheckout = false, disabled = false, persistDraft = true }) {
   const [pageIndex, setPageIndex] = useState(0);
   const [history, setHistory] = useState({ undo: [], redo: [] });
   const [saveStatus, setSaveStatus] = useState('Drafts are saved in this browser.');
@@ -13,29 +14,43 @@ export default function DesignEditor({ productId, template, values, onChange, in
   const groups = ['Header', 'Footer', 'Edit Matter'].filter(group => template.pages.some(item => item.fields.some(field => groupFor(field) === group)));
   const page = template.pages[pageIndex];
 
-  function apply(nextValues) {
+  function apply(nextValues, nextStyles = styles) {
     onChange(nextValues);
+    if (nextStyles !== styles) onStylesChange?.(nextStyles);
     if (!persistDraft) return;
-    const saved = saveDesignDraft(productId, template, nextValues);
+    const saved = saveDesignDraft(productId, template, nextValues, nextStyles);
     setSaveStatus(saved ? 'Draft saved in this browser.' : 'Browser storage is unavailable.');
+  }
+
+  const checkpoint = () => ({values, styles});
+  function remember() {
+    setHistory(previous => ({ undo: [...previous.undo.slice(-49), checkpoint()], redo: [] }));
   }
 
   function edit(fieldId, value) {
     if (editingField.current !== fieldId) {
-      setHistory({ undo: [...history.undo.slice(-49), values], redo: [] });
+      remember();
       editingField.current = fieldId;
     }
     apply({ ...values, [fieldId]: value });
   }
 
+  function editStyle(fieldId, name, value) {
+    if (!onStylesChange) return;
+    editingField.current = null;
+    const next = designStyles(template, { ...styles, [fieldId]: { ...styles[fieldId], [name]: value } });
+    remember();
+    apply(values, next);
+  }
+
   function restore(direction) {
     const opposite = direction === 'undo' ? 'redo' : 'undo';
     const snapshots = history[direction];
-    const nextValues = snapshots.at(-1);
-    if (!nextValues) return;
+    const next = snapshots.at(-1);
+    if (!next) return;
     editingField.current = null;
-    setHistory({ [direction]: snapshots.slice(0, -1), [opposite]: [...history[opposite], values] });
-    apply(nextValues);
+    setHistory({ [direction]: snapshots.slice(0, -1), [opposite]: [...history[opposite], checkpoint()] });
+    apply(next.values, next.styles);
   }
 
   return (
@@ -47,7 +62,7 @@ export default function DesignEditor({ productId, template, values, onChange, in
           <button type="button" onClick={() => restore('redo')} disabled={disabled || !history.redo.length}>Redo</button>
         </div>
       </header>}
-      {inCheckout && <DesignPreview template={template} values={values} pageIndex={pageIndex} />}
+      {inCheckout && <DesignPreview template={template} values={values} styles={styles} pageIndex={pageIndex} />}
       {inCheckout && template.pages.length > 1 && <>
         <div className="sk-personalise-nav">
           <button type="button" aria-label="Previous page" onClick={() => setPageIndex(i => (i + template.pages.length - 1) % template.pages.length)}>‹</button>
@@ -65,23 +80,49 @@ export default function DesignEditor({ productId, template, values, onChange, in
           </select>
         </label>
       )}
-      {!inCheckout && <DesignPreview template={template} values={values} pageIndex={pageIndex} />}
+      {!inCheckout && <DesignPreview template={template} values={values} styles={styles} pageIndex={pageIndex} />}
       {template.pages.map((item, index) => item.fields.some(field => !inCheckout || groupFor(field) === openGroup) && (
         <fieldset key={index} disabled={disabled} className="sk-design-editor-fields">
           <legend>Page {index + 1} text</legend>
-          {item.fields.filter(field => !inCheckout || groupFor(field) === openGroup).map(field => (
-            <label key={field.id}>
-              {field.label}
-              <input
-                value={values[field.id] ?? field.defaultValue}
-                required={inCheckout && field.required}
-                maxLength={field.maxLength}
-                onFocus={() => setPageIndex(index)}
-                onBlur={() => { editingField.current = null; }}
-                onChange={event => edit(field.id, event.target.value)}
-              />
-            </label>
-          ))}
+          {item.fields.filter(field => !inCheckout || groupFor(field) === openGroup).map(field => {
+            const options=onStylesChange?customerStyleOptions(field):{};
+            const current=styles[field.id] ?? {};
+            const focusPage=()=>setPageIndex(index);
+            return (
+              <div className="sk-design-text-field" key={field.id}>
+                <label>
+                  {field.label}
+                  <input
+                    value={values[field.id] ?? field.defaultValue}
+                    required={inCheckout && field.required}
+                    maxLength={field.maxLength}
+                    onFocus={focusPage}
+                    onBlur={() => { editingField.current = null; }}
+                    onChange={event => edit(field.id, event.target.value)}
+                  />
+                </label>
+                {(options.colors||options.allowBold||options.allowItalic)&&<div className="sk-design-text-style" role="group" aria-label={field.label+' text style'}>
+                  {options.colors&&<label>{field.label} colour
+                    <select value={current.color??''} onFocus={focusPage}
+                      onChange={event=>editStyle(field.id,'color',event.target.value||undefined)}>
+                      <option value="">Template colour</option>
+                      {options.colors.map(color=><option key={color} value={color}>{color.toUpperCase()}</option>)}
+                    </select>
+                  </label>}
+                  {options.allowBold&&<label className="sk-design-text-toggle">
+                    <input type="checkbox" checked={current.bold===true} onFocus={focusPage}
+                      onChange={e=>editStyle(field.id,'bold',e.target.checked?true:undefined)}/>
+                    Bold
+                  </label>}
+                  {options.allowItalic&&<label className="sk-design-text-toggle">
+                    <input type="checkbox" checked={current.italic===true} onFocus={focusPage}
+                      onChange={e=>editStyle(field.id,'italic',e.target.checked?true:undefined)}/>
+                    Italic
+                  </label>}
+                </div>}
+              </div>
+            );
+          })}
         </fieldset>
       ))}
       {inCheckout && openGroup && <div className="sk-design-editor-toolbar"><div><button type="button" onClick={() => restore('undo')} disabled={disabled || !history.undo.length}>Undo</button><button type="button" onClick={() => restore('redo')} disabled={disabled || !history.redo.length}>Redo</button></div><button type="button" onClick={() => setOpenGroup(null)}>Done</button></div>}

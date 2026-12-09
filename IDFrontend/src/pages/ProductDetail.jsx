@@ -5,8 +5,8 @@ import { FaArrowLeft, FaChevronLeft, FaChevronRight, FaHeart, FaRegHeart, FaRegT
 import api from '../api';
 import {productQuoteMessage} from './productQuote.mjs';
 import SEO from '../components/SEO';
-import DesignEditor from '../components/print/DesignEditor';
-import { loadDesignDraft } from '../components/print/designDraft.mjs';
+import {hasLivePrintEditor} from './livePrintEditor.mjs';
+import { loadDesignDraft, loadDesignStyles } from '../components/print/designDraft.mjs';
 import {productPath,productAbsoluteUrl} from '../utils/productUrl';
 import ProductStructuredData from '../components/ProductStructuredData';
 import PinterestPinCard from '../components/mobile/PinterestPinCard';
@@ -76,8 +76,9 @@ export default function ProductDetail() {
     api.get('/api/print-templates/' + encodeURIComponent(listingId), {
       signal: controller.signal, timeout: 18000,
     }).then(({ data }) => {
-      if (!controller.signal.aborted && data.template?.pages?.length) {
-        setDesign({ listingId, template: data.template, values: loadDesignDraft(listingId, data.template) });
+      if (!controller.signal.aborted && hasLivePrintEditor(data.template)) {
+        setDesign({ listingId, template: data.template, values: loadDesignDraft(listingId, data.template),
+          styles: loadDesignStyles(listingId, data.template) });
       }
     }).catch(() => { /* Checkout can retry template retrieval before submitting. */ });
     return () => controller.abort();
@@ -215,7 +216,7 @@ export default function ProductDetail() {
     navigate('/checkout?product=' + encodeURIComponent(product._id),
       { state: {
         product,
-        designDraft: currentDesign && { version: currentDesign.template.version, values: currentDesign.values },
+        designDraft: currentDesign && { version: currentDesign.template.version, values: currentDesign.values, styles: currentDesign.styles },
       } });
   };
   const share = () => {
@@ -307,7 +308,7 @@ export default function ProductDetail() {
                 </div>
               </details>
               <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>
-                Personalise / order
+                {currentDesign?'Live edit':'Order or request a quote'}
               </button>
             </div>
             <ProductCreator category={categoryName || 'Custom made to order'} />
@@ -339,18 +340,6 @@ export default function ProductDetail() {
           </>
         }
       >
-        {currentDesign && (
-          <section className="sk-pin-detail-related">
-            <DesignEditor
-              key={currentDesign.template.version}
-              productId={listingId}
-              template={currentDesign.template}
-              values={currentDesign.values}
-              onChange={values => setDesign(previous => ({ ...previous, values }))}
-            />
-            <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>Continue to order</button>
-          </section>
-        )}
         {related.length > 0 && <RelatedDesigns>
           {related.map((item, index) => <PinterestPinCard key={item._id} product={item}
             index={index} categoryName={categoryName} />)}
