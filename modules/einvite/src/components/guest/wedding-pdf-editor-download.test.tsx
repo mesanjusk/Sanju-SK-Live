@@ -3,9 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("@/lib/wedding-pdf-download", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/wedding-pdf-download")>(),
   fetchWeddingPdf: vi.fn(),
+  reviewWeddingPdf: vi.fn(),
 }));
 import { WeddingPdfEditor } from "./wedding-pdf-editor";
-import { fetchWeddingPdf, WeddingPdfDownloadError } from "@/lib/wedding-pdf-download";
+import { fetchWeddingPdf, reviewWeddingPdf, WeddingPdfDownloadError } from "@/lib/wedding-pdf-download";
 import { readWeddingPages } from "@/lib/wedding-pdf";
 
 const pages = readWeddingPages([{ id: "cover", placeholders: [{
@@ -14,6 +15,7 @@ const pages = readWeddingPages([{ id: "cover", placeholders: [{
 const fetchPdf = vi.mocked(fetchWeddingPdf);
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(reviewWeddingPdf).mockImplementation(async ({ pages }) => ({ pageCount: pages.length, layoutRevision: "a".repeat(64) }));
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -63,12 +65,24 @@ it("customers edit only permitted text, colour and style with matching draft and
     fireEvent.change(screen.getByLabelText("Text colour for Names"), { target: { value: "#245247" } });
     fireEvent.change(screen.getByLabelText("Text style for Names"), { target: { value: "bold" } });
     expect(screen.getByText("Own text", { selector: "span" })).toHaveStyle({ color: "#245247", fontWeight: "700" });
+    fireEvent.click(screen.getByRole("button", { name: /Review PDF/ }));
+    await screen.findByText("Review your PDF");
+    expect(fetchPdf).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Names")).toBeNull();
+    expect(screen.getByText("Own text", { selector: "span" })).toHaveStyle({ color: "#245247", fontWeight: "700" });
     fireEvent.click(screen.getByRole("button", { name: /Download PDF/ }));
     await waitFor(() => expect(fetchPdf).toHaveBeenCalledWith(expect.objectContaining({
-      adminPreview: false, values: { '["cover","names"]': "Own text" },
+      adminPreview: false, layoutRevision: "a".repeat(64), values: { '["cover","names"]': "Own text" },
       styles: { '["cover","names"]': { color: "#245247", emphasis: "bold" } },
       pages: [{ id: "cover", source: "cover", included: true }, { id: "static", source: "static", included: true }],
     })));
+    fireEvent.click(screen.getByRole("button", { name: "Back to editing" }));
+    fireEvent.change(screen.getByLabelText("Names"), { target: { value: "New draft" } });
+    expect(screen.queryByRole("button", { name: /Download PDF/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Review PDF/ }));
+    await waitFor(() => expect(reviewWeddingPdf).toHaveBeenLastCalledWith(expect.objectContaining({ values: { '["cover","names"]': "New draft" } })));
+    await screen.findByText("Review your PDF");
+    fireEvent.click(screen.getByRole("button", { name: "Back to editing" }));
     fireEvent.change(screen.getByLabelText("Preview page"), { target: { value: "static" } });
     expect(screen.getByText("This page has no editable text.")).toBeVisible();
     expect(screen.queryByLabelText(/Text style for/)).toBeNull();

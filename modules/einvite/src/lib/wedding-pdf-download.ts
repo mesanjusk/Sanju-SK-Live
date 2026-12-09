@@ -13,6 +13,7 @@ export class WeddingPdfDownloadError extends Error {
 
 async function describeFailure(response: Response) {
   if (response.status === 404) return new WeddingPdfDownloadError("This PDF template is unavailable.", false);
+  if (response.status === 409) return new WeddingPdfDownloadError("The selected template has changed. Reload this page before reviewing again.", false);
   if (response.status === 413) return new WeddingPdfDownloadError("Shorten the custom text or remove extra pages before downloading.", false);
   if (response.status === 429 || response.status === 503) {
     return new WeddingPdfDownloadError(
@@ -30,21 +31,47 @@ async function describeFailure(response: Response) {
   return new WeddingPdfDownloadError("Your PDF is temporarily unavailable.", true);
 }
 
+type DraftRequest = {
+  themeId: string;
+  pages: DraftPages;
+  values: Record<string, string>;
+  styles?: DraftStyles;
+  signal: AbortSignal;
+  requester?: typeof fetch;
+};
+
+export async function reviewWeddingPdf({ themeId, pages, values, styles, signal, requester = fetch }: DraftRequest) {
+  const response = await requester("/api/wedding-pdfs/" + encodeURIComponent(themeId), {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pages, values, styles, review: true }), signal, cache: "no-store",
+  });
+  signal.throwIfAborted();
+  if (!response.ok) throw await describeFailure(response);
+  const result = await response.json().catch(() => null);
+  signal.throwIfAborted();
+  if (!result || !Number.isInteger(result.pageCount) || result.pageCount !== pages.length ||
+      typeof result.layoutRevision !== "string" || !/^[a-f0-9]{64}$/.test(result.layoutRevision)) {
+    throw new WeddingPdfDownloadError("The PDF review is temporarily unavailable.", true);
+  }
+  return { pageCount: result.pageCount as number, layoutRevision: result.layoutRevision as string };
+}
+
 export async function fetchWeddingPdf({
-  themeId, pages, values, styles, adminPreview, signal, onTransfer, requester = fetch,
+  themeId, pages, values, styles, adminPreview, layoutRevision, signal, onTransfer, requester = fetch,
 }: {
   themeId: string;
   pages: DraftPages;
   values: Record<string, string>;
   styles?: DraftStyles;
   adminPreview?: boolean;
+  layoutRevision?: string;
   signal: AbortSignal;
   onTransfer: (value: WeddingPdfTransfer) => void;
   requester?: typeof fetch;
 }) {
   const response = await requester("/api/wedding-pdfs/" + encodeURIComponent(themeId), {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pages, values, styles, ...(adminPreview ? { adminPreview: true } : {}) }), signal, cache: "no-store",
+    body: JSON.stringify({ pages, values, styles, layoutRevision, ...(adminPreview ? { adminPreview: true } : {}) }), signal, cache: "no-store",
   });
   signal.throwIfAborted();
   if (!response.ok) throw await describeFailure(response);

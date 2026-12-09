@@ -1,14 +1,16 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { canManageWeddingPdfs } from "@/lib/pdf-studio-auth";
 import { buildInvitationPdf } from "@/lib/pdf/build-invitation-pdf";
 import { fetchPdfImage } from "@/lib/pdf/images";
 import { weddingPdfMaxDownloadBytes } from "@/lib/wedding-pdf-download";
-import { draftPagesSchema, draftStylesSchema, draftValuesSchema, matchesCustomerLayout, readWeddingPages, resolveDraft } from "@/lib/wedding-pdf";
+import { appearanceKey, customerDraftEdits, customerTextColors, draftPagesSchema, draftStylesSchema, draftValuesSchema, editable, matchesCustomerLayout, readWeddingPages, resolveDraft } from "@/lib/wedding-pdf";
 
 const requestSchema = z.object({
   pages: draftPagesSchema, values: draftValuesSchema, styles: draftStylesSchema.optional(), adminPreview: z.boolean().optional(),
-}).strict();
+  review: z.literal(true).optional(), layoutRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+}).strict().refine(input => !(input.adminPreview && (input.review || input.layoutRevision)) && !(input.review && input.layoutRevision));
 const headers = { "Cache-Control": "private, no-store" };
 export const runtime = "nodejs";
 let activeExports = 0;
@@ -45,7 +47,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     where: { id, type: "PDF" },
     select: { slug: true, isPublished: true, templates: { select: { pages: true }, orderBy: { createdAt: "asc" }, take: 1 } },
   });
-  if (!theme) return new Response(null, { status: 404, headers });
+  if (!theme || (!theme.isPublished && (input.review || input.layoutRevision))) return new Response(null, { status: 404, headers });
   const staff = (!theme.isPublished || input.adminPreview === true) && await canManageWeddingPdfs();
   if (!theme.isPublished && !staff) return new Response(null, { status: 404, headers });
   if (input.adminPreview && !staff) return new Response(null, { status: 403, headers });
@@ -54,9 +56,30 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!input.adminPreview && !matchesCustomerLayout(pages, input.pages)) {
     return Response.json({ error: "The selected page layout is fixed for customer downloads. Refresh the editor and try again." }, { status: 422, headers });
   }
-  if (activeExports >= 2) return Response.json({ error: "The PDF studio is busy. Try again shortly." },
+  if (request.signal.aborted) return new Response(null, { status: 499, headers });
+  const reviewed = input.review || input.layoutRevision;
+  let layoutRevision: string | undefined;
+  if (reviewed) {
+    // Only the approved template contributes to this version marker. Never
+    // return the customer edits, a hash of them, or an order-like reference.
+    layoutRevision = createHash("sha256").update(JSON.stringify({ id, pages })).digest("hex");
+    if (input.layoutRevision && input.layoutRevision !== layoutRevision) {
+      return Response.json({ error: "The selected template has changed. Reload this page before reviewing again." }, { status: 409, headers });
+    }
+    const styles = input.styles ?? {};
+    const permitted = customerDraftEdits(pages, input.values, styles);
+    if (Object.keys(permitted.values).length !== Object.keys(input.values).length ||
+        Object.keys(permitted.styles).length !== Object.keys(styles).length ||
+        pages.some(page => page.placeholders.some(field => {
+          const choice = styles[appearanceKey(page.id, field)]?.color?.toLowerCase();
+          return editable(field) && choice !== undefined && !customerTextColors(page, field).includes(choice);
+        }))) {
+      return Response.json({ error: "The selected text options have changed. Reload this page and try again." }, { status: 422, headers });
+    }
+  }
+  if (!input.review && activeExports >= 2) return Response.json({ error: "The PDF studio is busy. Try again shortly." },
     { status: 503, headers: { ...headers, "Retry-After": "5" } });
-  activeExports++;
+  if (!input.review) activeExports++;
   // Cumulative background wait is bounded. CPU rendering already in progress
   // cannot be interrupted by the browser and retains its concurrency slot.
   const deadline = AbortSignal.any([request.signal, AbortSignal.timeout(35_000)]);
@@ -66,6 +89,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   try {
     if (deadline.aborted) return interrupted();
     const resolved = resolveDraft(pages, input.pages, input.values, input.styles);
+    if (input.review) return Response.json({ pageCount: resolved.length, layoutRevision }, { headers });
     const artwork = new Map<string, string>();
     let imageSize = 0;
     for (const page of resolved) {
@@ -94,5 +118,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (error instanceof Error && ["Fill in ", "Include ", "The selected "].some(prefix => error.message.startsWith(prefix)))
       return Response.json({ error: error.message }, { status: 422, headers });
     return Response.json({ error: "The PDF could not be generated. Try again." }, { status: 503, headers });
-  } finally { activeExports--; }
+  } finally { if (!input.review) activeExports--; }
 }
