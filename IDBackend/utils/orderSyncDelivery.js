@@ -4,6 +4,7 @@ const SOURCE='sanjusk.in';
 const acceptedEvents=new Set(['order.enquiry.created','order.payment.started',
   'order.payment.verified','order.updated','order.artwork.decision',
   'order.refund.processed','order.resync']);
+const internalTaskEvents=new Set(['task_assignment_changed','task_planning_changed']);
 const adaptEvent=event=>event==='order.design.updated'?'order.updated':event;
 const safeTransportCode=code=>['ECONNABORTED','ETIMEDOUT','ECONNRESET',
   'ECONNREFUSED','ENOTFOUND','EAI_AGAIN','ERR_NETWORK'].includes(code)?code:'transport_error';
@@ -21,11 +22,14 @@ function sourceMutationTime(order,event,reference){
   // the audit history row is appended, so use that write's timestamp.
   if(event==='order.refund.processed'&&timestamp(order.updatedAt))return timestamp(order.updatedAt);
   for(let i=(order.history?.length??0)-1;i>=0;i--){
-    const at=timestamp(order.history[i]?.createdAt);
+    const entry=order.history[i];
+    if(internalTaskEvents.has(entry?.event))continue;
+    const at=timestamp(entry?.createdAt);
     if(at)return at;
   }
-  return timestamp(order.updatedAt)??timestamp(order.createdAt)??
-    new Date(parseInt(reference.slice(0,8),16)*1000).toISOString();
+  // Older orders may have no recorded business event. updatedAt is mutable
+  // even on task-only or sync-status writes, so use an immutable fallback.
+  return timestamp(order.createdAt)??new Date(parseInt(reference.slice(0,8),16)*1000).toISOString();
 }
 
 function snapshotForReceiver(order,reference){
