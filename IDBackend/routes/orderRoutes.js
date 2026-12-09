@@ -4,6 +4,7 @@ import {createHmac} from 'node:crypto';
 import mongoose from 'mongoose';
 import Listing from '../models/Listing.js';
 import Order from '../models/Order.js';
+import Users from '../models/User.js';
 import {snapshotTemplate} from '../utils/printTemplate.js';
 import {isPaymentSignatureValid,secureEqualHex} from '../utils/commerce.js';
 import {verifyToken} from '../utils/authMiddleware.js';
@@ -11,7 +12,9 @@ import {getPricingPolicy,calculateFinalPricing} from '../utils/orderPricing.js';
 import {canEditOrderDesign,canMoveOrder,cleanCustomer,cleanCustomization,cleanInput,
   decideOrderProof,hashTrackingToken,makeTrackingToken,orderProofRevision,publicOrderStatus,setOrderProof} from '../utils/orderLifecycle.js';
 import {syncCommerceOrder} from '../utils/orderSync.js';
-import {canManageOrders,canPerformOrderAction,orderForWorkspace} from '../utils/workspaceAccess.js';
+import {canManageOrders,canPerformOrderAction} from '../utils/workspaceAccess.js';
+import {applyOrderTask,canAssignOrderTasks,orderTaskProjection,orderTaskScope,
+  taskAccessFor,validateOrderTask} from '../utils/orderTasks.js';
 
 const router=express.Router();
 const configured=()=>getPricingPolicy().configured;
@@ -33,9 +36,14 @@ function throttle(req,res,next){
   next();
 }
 function staff(req,res,next){
-  verifyToken(req,res,()=>{
-    if(canManageOrders(req.user)) return next();
-    res.sendStatus(403);
+  verifyToken(req,res,async()=>{
+    if(!canManageOrders(req.user))return res.sendStatus(403);
+    try{
+      const active=await Users.exists({_id:req.user.id,isActive:{$ne:false}})
+        .setOptions({strictQuery:false});
+      if(!active)return res.sendStatus(403);
+    }catch{return res.status(503).json({message:'Order workspace access is temporarily unavailable.'});}
+    next();
   });
 }
 async function notifyMIS(order,event){
@@ -260,33 +268,66 @@ router.post('/webhook',async(req,res)=>{
   }catch(e){console.error('Order webhook error',cleanInput(e.message,100));res.sendStatus(500);}
 });
 
+const eligibleStaff={role:'staff',isActive:{$ne:false},'permissions.canManageOrders':{$ne:false}};
+router.get('/assignees',staff,async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  if(!canAssignOrderTasks(req.user))return res.sendStatus(403);
+  const term=cleanInput(req.query.q,80);
+  const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  try{
+    const rows=await Users.find({...eligibleStaff,...(term?{User_name:{$regex:escaped,$options:'i'}}:{})})
+      .setOptions({strictQuery:false}).select('_id User_name').sort({User_name:1,_id:1}).limit(101).lean();
+    res.json({result:rows.slice(0,100).map(row=>({id:String(row._id),name:row.User_name})),hasMore:rows.length>100});
+  }catch{res.status(503).json({message:'Staff list temporarily unavailable.'});}
+});
+const pageInteger=(value,fallback,max)=>{
+  if(typeof value!=='string'||!/^\d+$/.test(value))return fallback;
+  return Math.min(max,Math.max(1,Number(value)));
+};
 router.get('/',staff,async(req,res)=>{
-  const page=Math.min(10000,Math.max(1,Number(req.query.page)||1)),
-    limit=Math.min(100,Math.max(1,Number(req.query.limit)||50));
-  const filters={};
+  const page=pageInteger(req.query.page,1,10000),limit=pageInteger(req.query.limit,50,100);
+  const filters=orderTaskScope(req.user,req.query.taskScope);
+  if(!filters)return res.sendStatus(403);
   if(req.query.workflowStatus && [
     'new_order','design_in_progress','awaiting_approval','ready_for_print',
     'in_print','post_print','ready','delivered','on_hold','cancelled'
   ].includes(req.query.workflowStatus))filters.workflowStatus=req.query.workflowStatus;
   try{
     const [orders,total]=await Promise.all([
-      Order.find(filters).sort({createdAt:-1}).skip((page-1)*limit).limit(limit).lean(),
+      Order.find(filters).sort({createdAt:-1,_id:-1}).skip((page-1)*limit).limit(limit).lean(),
       Order.countDocuments(filters)
     ]);
     res.set('Cache-Control','no-store');
-    res.json({result:orders.map(order=>orderForWorkspace(order,req.user)),total,page,limit});
+    res.json({result:orders.map(order=>orderTaskProjection(order,req.user)),total,page,limit,
+      taskAccess:taskAccessFor(req.user)});
   }catch{res.status(503).json({message:'Order records are temporarily unavailable.'});}
 });
 
 router.patch('/:id',staff,async(req,res)=>{
   if(!validId(req.params.id))return res.sendStatus(400);
   const action=cleanInput(req.body?.action,40),value=req.body?.value;
-  if(!canPerformOrderAction(req.user,action,value))return res.status(403).json({message:'Your role cannot perform this order action.'});
+  const allowed=action==='task'?canAssignOrderTasks(req.user):canPerformOrderAction(req.user,action,value);
+  if(!allowed)return res.status(403).json({message:'Your role cannot perform this order action.'});
+  const scope=orderTaskScope(req.user);
+  if(!scope)return res.sendStatus(403);
+  res.set('Cache-Control','no-store');
   try{
-    const order=await Order.findById(req.params.id);
+    const order=await Order.findOne({_id:req.params.id,...scope});
     if(!order)return res.sendStatus(404);
     const by=cleanInput(req.user?.username||'staff',80);
-    if(action==='workflow'){
+    if(action==='task'){
+      if(['delivered','cancelled'].includes(order.workflowStatus))
+        return res.status(409).json({message:'A finished order cannot be reassigned.'});
+      let task;
+      try{task=validateOrderTask(value);}catch(e){return res.status(422).json({message:e.message});}
+      const assignee=!task.staffId?null:await Users.findOne({_id:task.staffId,...eligibleStaff})
+        .setOptions({strictQuery:false}).select('_id User_name').lean();
+      if(task.staffId&&!assignee)return res.status(422).json({message:'Choose an active production staff member.'});
+      const entry=applyOrderTask(order,task,assignee?.User_name,req.user);
+      if(entry){order.history.push(entry);await order.save();}
+      // Internal planning must not emit a customer or MIS event.
+      return res.json({order:orderTaskProjection(order,req.user)});
+    }else if(action==='workflow'){
       if(!canMoveOrder(order.workflowStatus,value,order.artworkStatus))
         return res.status(409).json({message:'Invalid next step or customer artwork approval is still required.'});
       order.workflowStatus=value;
@@ -332,7 +373,7 @@ router.patch('/:id',staff,async(req,res)=>{
     }else return res.status(400).json({message:'Unsupported order update.'});
     await order.save();
     await notifyMIS(order,'order.updated');
-    res.json({order:orderForWorkspace(order,req.user)});
+    res.json({order:orderTaskProjection(order,req.user)});
   }catch(e){
     if(e.name==='VersionError')return res.status(409).json({message:'The order changed. Check its current status and try again.'});
     console.error('Order update failed',cleanInput(e.message,100));

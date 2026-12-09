@@ -1,9 +1,15 @@
 import mongoose from 'mongoose';
 
+const taskSnapshot=new mongoose.Schema({
+  staffId:{type:String,default:null},staffName:String,priority:String,dueDate:String,
+},{_id:false});
 const historyEntry=new mongoose.Schema({
   event:{type:String,required:true},note:{type:String,default:''},
   by:{type:String,default:'system'},public:{type:Boolean,default:false},
   proofRevision:{type:Number,min:0},
+  actorId:String,
+  taskBefore:{type:taskSnapshot,default:undefined},
+  taskAfter:{type:taskSnapshot,default:undefined},
   createdAt:{type:Date,default:Date.now}
 },{_id:false});
 const OrderSchema=new mongoose.Schema({
@@ -37,6 +43,10 @@ const OrderSchema=new mongoose.Schema({
     enum:['not_submitted','awaiting_approval','approved','revision_requested']},
   artworkPreviewUrl:{type:String,default:''},
   proofRevision:{type:Number,default:0,min:0},
+  assignedStaffId:{type:mongoose.Schema.Types.ObjectId,ref:'Users',default:null},
+  assignedStaffName:{type:String,default:''},
+  taskPriority:{type:String,enum:['low','normal','high','urgent'],default:'normal'},
+  taskDueDate:{type:String,default:''},
   deliveryStatus:{type:String,default:'not_dispatched',
     enum:['not_dispatched','dispatched','delivered']},
   trackingNumber:{type:String,default:''},
@@ -58,4 +68,5 @@ const OrderSchema=new mongoose.Schema({
 },{timestamps:true,optimisticConcurrency:true});
 OrderSchema.index({createdAt:-1,workflowStatus:1});
 OrderSchema.index({trackingTokenHash:1},{sparse:true});
+OrderSchema.index({assignedStaffId:1,createdAt:-1,_id:-1});
 export default mongoose.model('CommerceOrder',OrderSchema);
