@@ -99,3 +99,21 @@ This is not a publication, privacy or sales toggle. The product remains on its c
 storefront paths, with the same availability, direct link, Google Merchant listing,
 checkout and price. Only the dedicated authenticated settings request can write this
 flag; a concurrent editor’s change is not overwritten.
+
+## Optional Calendar-to-storefront catalogue crosswalk
+
+**Products → Calendar product links** is available to workspace administrators.
+The four native configurations (table or wall, 3- or 6-page format) may each be
+explicitly linked to one eligible existing storefront Listing ID. The editor stores
+no inferred associations. A listing may be linked to only one configuration until
+there is an approved variant-level crosswalk.
+
+The unconfigured state is empty and requires no data seed or migration. The four
+links are stored in one versioned document in the existing MongoDB
+`catalogue_link_settings` collection. Writes compare the full registry revision
+to avoid concurrent overwrites. An unhealthy link is shown as unavailable, never
+silently replaced or treated as a current association. Admins may clear a link.
+
+This is catalogue identity metadata only. It does not map centre-specific
+`calendar_products`, reassign customers, read native requests, affect public links
+or prices, alter Calendar formats/layouts, or adopt any requests into CommerceOrder.
