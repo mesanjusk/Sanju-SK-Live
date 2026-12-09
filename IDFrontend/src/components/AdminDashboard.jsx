@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import {useLocation,useNavigate} from 'react-router-dom';
 import {groups,roleLabels,visibleNavigation,canManageFinance} from './admin/workspaceNavigation.mjs';
 import {
@@ -46,9 +46,9 @@ import CalendarWorkspace from './CalendarWorkspace';
 import TemplateStudio from '../pages/admin/TemplateStudio';
 import api from '../api';
 import MediaMaintenance from '../pages/admin/MediaMaintenance';
-import MediaLibraryPicker from './MediaLibraryPicker';
 import { StatCard, SurfaceCard, PageContainer } from './admin/AdminUiKit';
 
+const MediaLibrary = lazy(() => import('../pages/admin/MediaLibrary'));
 const DRAWER_WIDTH = 256;
 const MINI_WIDTH = 64;
 
@@ -223,7 +223,7 @@ export default function AdminDashboard() {
       case 'wedding-pdfs':  return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="weddingPdf" workspace="weddingPdf" />;
       case 'einvite':       return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="einvite" workspace="einvite" />;
       case 'templates':     return <TemplateStudio />;
-      case 'media-library': return <PageContainer title="Shared media library" breadcrumb={['Workspace','Catalogue']}><SurfaceCard><Typography color="text.secondary">Upload reusable original images or inspect a registered asset.</Typography><MediaLibraryPicker onSelect={a=>{navigator.clipboard?.writeText(a.originalUrl).catch(()=>{});}}/></SurfaceCard></PageContainer>;
+      case 'media-library': return <Suspense fallback={<CircularProgress size={24} aria-label="Loading media library" />}><MediaLibrary canEditMetadata={userRole === 'admin'} /></Suspense>;
       case 'media-maintenance': return <MediaMaintenance/>;
       case 'listings':      return <CreateListing />;
       case 'videos':        return <VideoManager />;
