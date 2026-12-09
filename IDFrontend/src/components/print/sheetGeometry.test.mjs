@@ -1,8 +1,8 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {sheetGeometry,slots,planSides,defaults} from './sheetGeometry.mjs';
-const t={width:100,height:60,pages:[{},{}]};
+import test from 'node:test';import assert from 'node:assert/strict';import {sheetGeometry,slots,planSides,defaults,maxImpositionUnits} from './sheetGeometry.mjs';
+const t={width:100,height:60,pages:[{fields:[]},{fields:[]}]};
 test('actual-size geometry, quantity and duplex sides are preserved',()=>{const g=sheetGeometry(t,{...defaults,rows:2,cols:3,copies:8,duplex:true});assert.equal(g.capacity,6);assert.equal(g.sheets,2);assert.equal(g.sides,4);assert.equal(slots(g,1).length,2);assert.equal(slots(g,1,true).length,2);assert.equal(planSides(t,g).sides.length,4)});
 test('mirrors the correct axis for each duplex flip on landscape',()=>{const g=sheetGeometry(t,{...defaults,copies:1,duplex:true,flip:'short'});assert.equal(slots(g,0,true)[0].x,slots(g,0)[0].x+g.iw+g.gx);const h={...g,flip:'long'};assert.equal(slots(h,0,true)[0].y,slots(h,0)[0].y+h.ih+h.gy)});
-test('rejects scaling, impossible crop marks, odd pages and invalid quantities',()=>{assert.throws(()=>sheetGeometry(t,{...defaults,rows:12,cols:12}));assert.throws(()=>sheetGeometry(t,{...defaults,gapX:1}));assert.throws(()=>sheetGeometry({...t,pages:[{}]},{...defaults,duplex:true}));assert.throws(()=>sheetGeometry(t,{...defaults,copies:1.5}))});
+test('rejects scaling, impossible crop marks, odd pages and invalid quantities',()=>{assert.throws(()=>sheetGeometry(t,{...defaults,rows:12,cols:12}));assert.throws(()=>sheetGeometry(t,{...defaults,gapX:1}));assert.throws(()=>sheetGeometry({...t,pages:[{fields:[]}]},{...defaults,duplex:true}));assert.throws(()=>sheetGeometry(t,{...defaults,copies:1.5}))});
 test('limits print batches without losing last partial sheet',()=>{const g=sheetGeometry(t,{...defaults,copies:405,duplex:true});const first=planSides(t,g,0,100);const second=planSides(t,g,first.end,100);assert.equal(first.end,100);assert.equal(second.end,102);assert.equal(second.sides.at(-1).slots.length,1)});
 
 import {cropMarkSegments,sheetSvg} from './sheetRender.mjs';
@@ -39,4 +39,52 @@ test('mark clearance cannot create bleed or force artwork to fit',()=>{
  assert.match(svg,/width="457.2mm" height="304.8mm"/);
  assert.match(svg,/viewBox="0 0 100 60" width="100" height="60"/);
  assert.match(svg,/stroke-width=".15"/);
+});
+
+const denseTemplate = {
+ width:15,height:15,
+ pages:Array.from({length:6},()=>({fields:Array.from({length:7},()=>({}))})),
+};
+
+test('batches are capped by artwork workload as well as stock sheets',()=>{
+ const g=sheetGeometry(denseTemplate,{...defaults,rows:4,cols:4,copies:16*40+1,duplex:true,crop:false});
+ const first=planSides(denseTemplate,g);
+ assert.ok(first.sheets<100);
+ assert.equal(first.sides.length,first.sheets*2);
+ assert.equal(first.previousStart,null);
+ let cursor=0;
+ const startIndexes=[];
+ const setIndexes=[];
+ while(cursor!==null){
+  const current=planSides(denseTemplate,g,cursor);
+  startIndexes.push(cursor);
+  const units=current.sides.reduce((sum,side)=>sum+side.slots.length*(6+5*denseTemplate.pages[side.page].fields.length),0);
+  assert.ok(units<=maxImpositionUnits);
+  assert.ok(current.sheets<=100);
+  setIndexes.push(...current.sides.filter(side=>side.page===0).map(side=>side.set));
+  const previous=startIndexes.at(-2)??null;
+  assert.equal(current.previousStart,previous);
+  if(current.nextStart===null){
+   assert.equal(current.sides.at(-1).slots.length,1);
+   assert.equal(current.sides.at(-1).back,true);
+  }
+  cursor=current.nextStart;
+ }
+ assert.deepEqual(setIndexes,Array.from({length:g.sets},(_,i)=>i));
+ assert.throws(()=>planSides(denseTemplate,g,1),/valid batch/);
+});
+
+test('back navigation returns to the complete previous range after a short final batch',()=>{
+ const g=sheetGeometry(t,{...defaults,copies:405,duplex:true});
+ const first=planSides(t,g);
+ const tail=planSides(t,g,first.nextStart);
+ assert.deepEqual([tail.previousStart,tail.sheets,tail.nextStart],[0,2,null]);
+ assert.equal(planSides(t,g,tail.previousStart).end,100);
+});
+
+test('malformed pages and a single unrenderably dense set fail before a popup is allocated',()=>{
+ assert.throws(()=>sheetGeometry({...t,pages:[]},defaults),/printable page layout/);
+ assert.throws(()=>sheetGeometry({...t,pages:[{fields:[null]}]},defaults),/printable page layout/);
+ const dense=sheetGeometry(denseTemplate,{...defaults,rows:12,cols:12,copies:144,duplex:true,crop:false});
+ assert.throws(()=>planSides(denseTemplate,dense),/Reduce rows or columns/);
 });

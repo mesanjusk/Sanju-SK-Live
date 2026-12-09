@@ -1,7 +1,18 @@
 export const paperSizes={A4:[210,297],A3:[297,420],SRA3:[320,450],'12x18':[304.8,457.2],'13x19':[330.2,482.6],A5:[148,210]};
 export const defaults={paper:'12x18',orientation:'landscape',customW:330,customH:480,margin:5,gapX:4,gapY:4,rows:2,cols:2,copies:1,duplex:false,flip:'long',crop:true,rotate:false,markClearance:0.5};
+export const maxImpositionUnits=12000;
+const maxTemplatePages=16;
+function countPages(template){
+ const pages=template?.pages;
+ if(!Array.isArray(pages)||!pages.length||pages.length>maxTemplatePages||
+   pages.some(page=>!page||!Array.isArray(page.fields)||page.fields.length>80||
+     page.fields.some(field=>!field||typeof field!=='object'||Array.isArray(field))))
+  throw Error('This template does not have a supported printable page layout. Ask the design team to review it.');
+ return pages;
+}
 function number(v,min,max,label,integer=false){const n=Number(v);if(!Number.isFinite(n)||n<min||n>max||(integer&&!Number.isInteger(n)))throw Error(label+' must be '+min+'–'+max+(integer?' (whole number)':''));return n;}
 export function sheetGeometry(template,s){
+ const pageCount=countPages(template).length;
  const sourceW=number(template.width,10,2500,'Artwork width'),sourceH=number(template.height,10,2500,'Artwork height');
  const [a,b]=s.paper==='custom'?[number(s.customW,50,2500,'Sheet width'),number(s.customH,50,2500,'Sheet height')]:(paperSizes[s.paper]||paperSizes['12x18']);
  const [w,h]=s.orientation==='landscape'?[Math.max(a,b),Math.min(a,b)]:[Math.min(a,b),Math.max(a,b)];
@@ -19,8 +30,8 @@ export function sheetGeometry(template,s){
  if(s.crop&&(Math.min(x0,y0)+.00001<markReach+edgeAllowance||
    cols>1&&gx+.00001<2*markReach||rows>1&&gy+.00001<2*markReach))
   throw Error('Crop marks need '+(markReach+edgeAllowance)+' mm outside the grid and '+(2*markReach)+' mm in each gap. Reduce clearance or choose more sheet space.');
- if(s.duplex&&(template.pages.length<2||template.pages.length%2!==0))throw Error('Duplex requires front/back page pairs.');
- const capacity=rows*cols,sets=Math.ceil(copies/capacity),sheets=sets*(s.duplex?template.pages.length/2:template.pages.length);
+ if(s.duplex&&(pageCount<2||pageCount%2!==0))throw Error('Duplex requires front/back page pairs.');
+ const capacity=rows*cols,sets=Math.ceil(copies/capacity),sheets=sets*(s.duplex?pageCount/2:pageCount);
  return {w,h,sourceW,sourceH,iw,ih,rows,cols,capacity,copies,sets,sheets,sides:sheets*(s.duplex?2:1),x0,y0,gx,gy,markClearance,markLength,rotate:!!s.rotate,duplex:!!s.duplex,flip:s.flip==='short'?'short':'long',crop:!!s.crop};
 }
 export function slots(g,sheet,back=false){
@@ -30,9 +41,24 @@ export function slots(g,sheet,back=false){
  return {x:g.x0+col*(g.iw+g.gx),y:g.y0+row*(g.ih+g.gy),index:i};});
 }
 export function planSides(template,g,start=0,maxSheets=100){
- const end=Math.min(g.sets,start+Math.max(1,Math.floor(maxSheets/(g.duplex?template.pages.length/2:template.pages.length))));
- if(start<0||start>=g.sets||end<=start)throw Error('Choose a valid batch.');
- const sides=[];
- for(let set=start;set<end;set++)for(let page=0;page<template.pages.length;page++){const back=g.duplex&&page%2===1;sides.push({page,set,back,slots:slots(g,set,back)})}
- return {sides,end};
+ const pages=countPages(template),sidesPerSet=pages.length;
+ if(g.duplex&&(sidesPerSet<2||sidesPerSet%2!==0))throw Error('Duplex requires front/back page pairs.');
+ const sheetLimit=number(maxSheets,1,100,'Batch sheet limit',true);
+ const sheetsPerSet=g.duplex?sidesPerSet/2:sidesPerSet;
+ // Estimate a conservative SVG workload from this layout itself, including
+ // field, clip-path, artwork and crop groups. Sheet count alone cannot bound
+ // a dense browser window containing many repeated multi-page designs.
+ const unitsPerPosition=pages.reduce((total,page)=>total+6+5*page.fields.length,0);
+ const unitsPerSet=unitsPerPosition*Math.min(g.capacity,g.copies);
+ const setsPerBatch=Math.min(Math.floor(sheetLimit/sheetsPerSet),Math.floor(maxImpositionUnits/unitsPerSet));
+ if(setsPerBatch<1)
+  throw Error('One set exceeds the browser export limit. Reduce rows or columns or use a simpler approved template.');
+ if(!Number.isSafeInteger(start)||start<0||start>=g.sets||start%setsPerBatch!==0)throw Error('Choose a valid batch.');
+ const end=Math.min(g.sets,start+setsPerBatch),sides=[];
+ for(let set=start;set<end;set++)for(let page=0;page<sidesPerSet;page++){
+  const back=g.duplex&&page%2===1;
+  sides.push({page,set,back,slots:slots(g,set,back)});
+ }
+ return {sides,end,setsPerBatch,sheets:(end-start)*sheetsPerSet,
+  previousStart:start>0?start-setsPerBatch:null,nextStart:end<g.sets?end:null};
 }
