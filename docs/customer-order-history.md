@@ -1,0 +1,9 @@
+# Storefront customer order history (#116)
+
+The Customers tab searches existing storefront order snapshots by one exact Indian mobile number. It does not create a customer record, reconcile shared phone ownership, or include Calendar/E-Invite/MISBoth orders. An order name is the name entered at checkout. The response is limited to order IDs, checkout names, dates, and production stages. No address, contact number, notes, payment or customer tracking secrets are returned.
+
+Authorization requires a workspace session and an active account record with an explicit Admin role or Manager role with effective order access. The request is a read-only POST to keep mobile numbers out of URLs. It accepts no query parameters, has a 2 KB body cap, replies with `private, no-store`, and does not store numbers in app-level rate limits. Protocol-level/database access logs remain subject to normal hosting configuration.
+
+The additive order index `{ "customer.phone": 1, "_id": -1 }` supports exact-phone filtering and ObjectId keyset pagination. The existing fresh-mode initializer creates declared indexes; it does not rewrite or backfill order documents. Deployments where automatic indexes are disabled must provision that index before enabling lookup. The route uses an index hint and returns a temporary-unavailable state on index/query failure instead of attempting a collection scan. Build readiness should be checked during the first deployment.
+
+After deployment, verify the Customers tab mounts without reading any real contact. From a signed-out client, POST a synthetic test request without authentication; it must return 401 without echoing the input. Positive results, pagination, role denials, and at-rest nonmutation are exercised locally with disposable order fixtures. Online payment, order updates, and cross-module customer migration are outside this phase.

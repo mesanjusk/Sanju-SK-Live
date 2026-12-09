@@ -50,6 +50,8 @@ import { PageContainer } from './admin/AdminUiKit';
 import WorkspaceOverview from './admin/WorkspaceOverview';
 
 const MediaLibrary = lazy(() => import('../pages/admin/MediaLibrary'));
+const CustomerOrders = lazy(() => import('../pages/admin/CustomerOrders'));
+
 const DRAWER_WIDTH = 256;
 const MINI_WIDTH = 64;
 
@@ -75,6 +77,7 @@ const theme = createTheme({
 const ALL_NAV = [
   { key: 'overview',      label: 'Dashboard',     Icon: DashboardIcon,       permission: 'canViewDashboard' },
   { key: 'analytics',     label: 'Analytics',     Icon: BarChartIcon,        permission: 'canViewAnalytics' },
+  { key: 'customers',     label: 'Customers',            Icon: PeopleIcon,      permission: 'canManageOrders' },
   { key: 'orders',        label: 'Orders & production', Icon: AttachMoneyIcon, permission: 'canManageOrders' },
   { key: 'leads',         label: 'Leads',         Icon: LeaderboardIcon,     permission: 'canManageLeads' },
   { key: 'inbox',         label: 'WA Inbox',      Icon: InboxIcon,           permission: 'canManageWhatsApp' },
@@ -153,6 +156,7 @@ export default function AdminDashboard() {
     switch (activeTab) {
       case 'overview':      return <WorkspaceOverview key={session.id} onNavigate={handleTab} permissions={permissions} name={userName} role={userRole} />;
       case 'analytics':     return <PageContainer title="Analytics" breadcrumb={['Admin', 'Analytics']}><AnalyticsPage /></PageContainer>;
+      case 'customers':     return <Suspense fallback={<CircularProgress size={24} aria-label="Loading customer history" />}><CustomerOrders /></Suspense>;
       case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager canFinance={canManageFinance(session)} /></PageContainer>;
       case 'leads':         return <PageContainer title="Leads" breadcrumb={['Admin', 'Leads']}><LeadsManager /></PageContainer>;
       case 'calendar-artwork-review': return <AdminWorkspaceFrame key="calendarReview" workspace="calendarReview" />;
