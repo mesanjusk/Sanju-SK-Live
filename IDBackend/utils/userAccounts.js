@@ -1,18 +1,30 @@
 export const ROLE_DEFAULTS = {
-  admin:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: true, canManageSettings: true, canManageWhatsApp: true },
-  manager: { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: true },
-  staff:   { canViewDashboard: true, canViewAnalytics: false, canManageProducts: false, canManageOrders: true, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
-  sales:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
-  viewer:  { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
+  admin:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: true, canManageSettings: true, canManageWhatsApp: true, canManageWeddingPdfStudio: true, canManageInvitationStudio: true },
+  manager: { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: true, canManageWeddingPdfStudio: false, canManageInvitationStudio: false },
+  staff:   { canViewDashboard: true, canViewAnalytics: false, canManageProducts: false, canManageOrders: true, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false },
+  sales:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false },
+  viewer:  { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false },
 };
+
+const studioPermissionKeys = ['canManageWeddingPdfStudio', 'canManageInvitationStudio'];
+const canReceiveStudioGrant = role => role === 'manager' || role === 'staff';
+
+export function canAccessWorkspaceStudio(account, permission) {
+  if (!studioPermissionKeys.includes(permission) || !account || account.isActive === false) return false;
+  return account.role === 'admin' || (canReceiveStudioGrant(account.role) && account.permissions?.[permission] === true);
+}
 
 export function permissionsFor(role, saved) {
   if (!Object.hasOwn(ROLE_DEFAULTS, role)) return {};
   const defaults = ROLE_DEFAULTS[role];
   if (role === 'admin') return { ...defaults };
-  return Object.fromEntries(Object.keys(defaults).map(key => [
-    key, typeof saved?.[key] === 'boolean' ? saved[key] : key==='canManageOrders'&&role!=='staff'&&saved?.canManageProducts===true ? true : defaults[key],
-  ]));
+  return Object.fromEntries(Object.keys(defaults).map(key => {
+    if (studioPermissionKeys.includes(key) && !canReceiveStudioGrant(role)) return [key, false];
+    if (typeof saved?.[key] === 'boolean') return [key, saved[key]];
+    // Keep the historical catalogue-to-orders fallback for existing accounts.
+    if (key === 'canManageOrders' && role !== 'staff' && saved?.canManageProducts === true) return [key, true];
+    return [key, defaults[key]];
+  }));
 }
 
 export function parseAccount(body, current) {

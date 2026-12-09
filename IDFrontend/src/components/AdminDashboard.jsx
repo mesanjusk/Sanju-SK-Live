@@ -79,8 +79,8 @@ const ALL_NAV = [
   { key: 'inbox',         label: 'WA Inbox',      Icon: InboxIcon,           permission: 'canManageWhatsApp' },
   { key: 'calendar', label: 'SK Calendar', Icon: Inventory2Icon, permission: 'canManageUsers' },
   ...(EMBEDDED_ADMIN ? [
-    { key: 'wedding-pdfs', label: 'Wedding PDFs', Icon: ImageIcon, permission: 'canManageUsers' },
-    { key: 'einvite', label: 'E‑Invite', Icon: ImageIcon, permission: 'canManageUsers' },
+    { key: 'wedding-pdfs', label: 'Wedding PDFs', Icon: ImageIcon, permission: 'canManageWeddingPdfStudio' },
+    { key: 'einvite', label: 'E‑Invite', Icon: ImageIcon, permission: 'canManageInvitationStudio' },
   ] : []),
   { key: 'templates', label: 'Design Templates', Icon: ImageIcon, permission: 'canManageProducts' },
   { key: 'media-library',label:'Media library',Icon:ImageIcon,permission:'canManageProducts' },
