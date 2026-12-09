@@ -3,7 +3,7 @@ import multer from 'multer';
 import mongoose from 'mongoose';
 import cloudinary from '../utils/cloudinary.js';
 import Listing from '../models/Listing.js';
-import {registerPublicUpload,registeredImageRefs} from '../utils/assetLibrary.js';
+import {assetCollection,registerPublicUpload,registeredImageRefs} from '../utils/assetLibrary.js';
 import Category from '../models/Category.js';
 import Subcategory from '../models/Subcategory.js';
 import {needsSeoEnrichment,createSeoPreview} from '../utils/enrichListingSeo.js';
@@ -13,6 +13,7 @@ import {withSeoSlug} from '../utils/productSeo.js';
 import {parseListingPage} from '../utils/listingPagination.js';
 import {CloudinaryStorage} from '../utils/cloudinaryStorage.js';
 import {planImageReplacement,isSupportedImage} from '../utils/imageReplacement.js';
+import {listingImageCompareAndSet,planProductLibraryAttachment} from '../utils/productAssetUsage.js';
 import {verifyToken} from '../utils/authMiddleware.js';
 import {masterRevisionFilter,parseProductMaster,productMasterView,ProductMasterInputError} from '../utils/productMaster.js';
 
@@ -225,7 +226,7 @@ router.get('/:key',async(req,res)=>{
  }
 });
 // The existing server-wide canManageProducts guard protects this PUT endpoint.
-const replacementUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024,files:4,fields:3,fieldSize:32768,parts:7}}).array('images',4);
+const replacementUpload=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024,files:4,fields:4,fieldSize:32768,parts:8}}).array('images',4);
 function uploadReplacement(file){
  return new Promise((resolve,reject)=>{
   const stream=cloudinary.uploader.upload_stream({folder:'sk-listings',resource_type:'image',allowed_formats:['jpg','jpeg','png','webp']},(err,result)=>err?reject(err):resolve(result));
@@ -236,20 +237,36 @@ router.put('/:id/images',(req,res,next)=>replacementUpload(req,res,error=>error?
  const uploaded=[];
  try{
   if(!mongoose.isValidObjectId(req.params.id))return res.status(400).json({error:'Invalid product ID.'});
-  const current=await Listing.findById(req.params.id).select('images').lean();
+  const current=await Listing.findById(req.params.id).select('images imageAssetIds').lean();
   if(!current)return res.status(404).json({error:'Product not found.'});
-  const files=req.files||[];let plan;
-  try{plan=planImageReplacement({current:current.images||[],expected:JSON.parse(req.body.expectedImages||'null'),mode:req.body.mode,slot:Number(req.body.slot),count:files.length});
-   if(files.some(f=>!isSupportedImage(f.buffer)))throw Error('Only JPG, PNG and WebP images are accepted.');
-  }catch(error){return res.status(error.status||400).json({error:error.message});}
+  const files=req.files||[];let plan,attachment;
+  let expected;
+  try{expected=JSON.parse(req.body.expectedImages||'null');}
+  catch{return res.status(400).json({error:'Invalid image list.'});}
+  try{
+   if(Object.hasOwn(req.body,'assetId')){
+    attachment=await planProductLibraryAttachment({current,expected,mode:req.body.mode,slot:req.body.slot,
+     assetId:req.body.assetId,fileCount:files.length,assets:assetCollection(),cloudName:process.env.CLOUDINARY_CLOUD_NAME});
+   }else{
+    try{plan=planImageReplacement({current:current.images||[],expected,mode:req.body.mode,slot:Number(req.body.slot),count:files.length});}
+    catch(error){return res.status(error.status||400).json({error:error.message,...(error.status===409?{currentImages:current.images||[]}:{})});}
+    if(files.some(f=>!isSupportedImage(f.buffer)))return res.status(400).json({error:'Only JPG, PNG and WebP images are accepted.'});
+   }
+  }catch(error){
+   if(error.status!==400&&error.status!==409) throw error;
+   return res.status(error.status).json({error:error.message,...(error.status===409?{currentImages:current.images||[]}:{})});
+  }
   for(const file of files){const result=await uploadReplacement(file);uploaded.push(result);if(!result?.secure_url||!result.public_id)throw Error('Incomplete Cloudinary upload response.');}
   for(let i=0;i<uploaded.length;i++)await registerPublicUpload(uploaded[i],{name:files[i].originalname,source:'catalogue-replacement'});
-  const images=plan(uploaded.map(r=>r.secure_url));
-  const imageAssetIds=await registeredImageRefs(images);
-  const filter={_id:current._id,...(Array.isArray(current.images)?{images:current.images}:{$or:[{images:{$exists:false}},{images:[]},{images:null}]})};
-  
-  const product=await Listing.findOneAndUpdate(filter,{$set:{images,imageAssetIds,updatedAt:new Date()}},{new:true,runValidators:true});
-  if(!product){return res.status(409).json({error:'Product images changed. Refresh and try again.'});}
+  if(!attachment){
+   const images=plan(uploaded.map(r=>r.secure_url));
+   attachment={images,imageAssetIds:await registeredImageRefs(images)};
+  }
+  const product=await Listing.findOneAndUpdate(listingImageCompareAndSet(current),{$set:{...attachment,updatedAt:new Date()}},{new:true,runValidators:true});
+  if(!product){
+   const latest=await Listing.findById(current._id).select('images').lean().maxTimeMS(3000).catch(()=>null);
+   return res.status(409).json({error:'Product images changed. Refresh and try again.',...(latest?{currentImages:latest.images||[]}:{})});
+  }
   await afterCatalogWrite();res.json(product);
  }catch(error){console.error('Product image replacement failed:',error?.message);res.status(502).json({error:'Image replacement failed. Existing images were not changed unless the save completed. Check Cloudinary credentials or usage and retry.'});}
  // Retain registered originals on a failed listing write; no automatic destructive cleanup.
