@@ -24,6 +24,7 @@ const allowed={
   ready:['delivered','on_hold'],delivered:[],
   on_hold:['design_in_progress','awaiting_approval','ready_for_print','cancelled'],cancelled:[]
 };
+const priorities={low:'Low',normal:'Normal',high:'High',urgent:'Urgent'};
 const canSubmitProof=order=>['new_order','design_in_progress','awaiting_approval'].includes(order.workflowStatus||'new_order');
 const money=paise=>'₹'+(Number(paise||0)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
 const waPhone=n=>/^\d{10}$/.test(String(n||''))?'91'+n:'';
@@ -46,6 +47,10 @@ export default function OrdersManager({canFinance=false}){
   const [orders,setOrders]=useState([]),[loading,setLoading]=useState(true);
   const [error,setError]=useState(''),[feedback,setFeedback]=useState('');
   const [filter,setFilter]=useState(''),[page,setPage]=useState(1),[total,setTotal]=useState(0);
+  const [taskScope,setTaskScope]=useState('all'),[taskAccess,setTaskAccess]=useState({ownOnly:false,manage:false});
+  const [task,setTask]=useState({staffId:'',priority:'normal',dueDate:''});
+  const [staffQuery,setStaffQuery]=useState(''),[staffList,setStaffList]=useState([]);
+  const [staffPageHint,setStaffPageHint]=useState('');
   const [selected,setSelected]=useState(null),[actionBusy,setActionBusy]=useState(false);
   const [proof,setProof]=useState(''),[quote,setQuote]=useState(''),
     [amount,setAmount]=useState(''),[bankRef,setBankRef]=useState(''),
@@ -56,18 +61,46 @@ export default function OrdersManager({canFinance=false}){
     setLoading(true);setError('');
     try{
       const response=await api.get('/api/orders',{timeout:16000,params:{
-        page,limit:50,...(filter?{workflowStatus:filter}:{})
+        page,limit:50,taskScope,...(filter?{workflowStatus:filter}:{})
       }});
-      setOrders(Array.isArray(response.data?.result)?response.data.result:[]);
+      const rows=Array.isArray(response.data?.result)?response.data.result:[];
+      setOrders(rows);
+      setSelected(previous=>previous&&rows.some(row=>row._id===previous._id)?previous:null);
+      setTaskAccess(response.data?.taskAccess??{ownOnly:false,manage:false});
       setTotal(response.data?.total??0);
     }catch(e){setError(e.response?.status===404?
       'Backend order management must be deployed to Render before this view works.':
       'Cannot load orders. Check your signed-in admin permissions or backend deployment.');}
     finally{setLoading(false);}
-  },[page,filter]);
+  },[page,filter,taskScope]);
   useEffect(()=>{refresh();},[refresh]);
+  const selectedId=selected?._id;
+  useEffect(()=>{
+    if(!taskAccess.manage||!selectedId)return;
+    const controller=new AbortController();
+    setStaffPageHint('Loading staff…');
+    const timer=setTimeout(async()=>{
+      try{
+        const {data}=await api.get('/api/orders/assignees',{
+          params:{q:staffQuery},signal:controller.signal,timeout:12000,
+        });
+        if(!controller.signal.aborted){
+          setStaffList(data.result??[]);
+          setStaffPageHint(data.hasMore?'Showing the first 100 results. Search by name to narrow the list.':'');
+        }
+      }catch{
+        if(!controller.signal.aborted){
+          setStaffList([]);
+          setStaffPageHint('Could not load staff. Try another search or reopen this order.');
+        }
+      }
+    },250);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[staffQuery,taskAccess.manage,selectedId]);
   const select=o=>{
     setSelected(o);setProof(o.artworkPreviewUrl||'');
+    setTask({staffId:o.assignedStaffId||'',priority:o.taskPriority||'normal',dueDate:o.taskDueDate||''});
+    setStaffQuery('');
     setQuote(o.quotedAmountPaise?String(o.quotedAmountPaise/100):'');
     setAmount('');setBankRef('');setStaffNote(o.adminNotes||'');
     setDelivery({status:o.deliveryStatus||'not_dispatched',courierName:o.courierName||'',
@@ -80,8 +113,15 @@ export default function OrdersManager({canFinance=false}){
       const {data}=await api.patch('/api/orders/'+selected._id,{action,value},{timeout:18000});
       select(data.order);
       setOrders(prev=>prev.map(o=>o._id===data.order._id?data.order:o));
-      setFeedback('Order updated. Use the WhatsApp link to notify the customer.');
-    }catch(e){setError(e.response?.data?.message||'Order update failed.');}
+      if(action==='task'){
+        await refresh();
+        setFeedback('Internal task updated. No customer notification was sent.');
+      }else setFeedback('Order updated. Use the WhatsApp link to notify the customer.');
+    }catch(e){
+      if(e.response?.status===404||e.response?.status===409)await refresh();
+      setError(e.response?.data?.message||
+        (e.response?.status===404?'The task is no longer assigned to you.':'Order update failed.'));
+    }
     finally{setActionBusy(false);}
   }
   async function sync(){
@@ -105,9 +145,12 @@ export default function OrdersManager({canFinance=false}){
     :null;
   return <Box sx={{maxWidth:1250,mx:'auto',pb:5}}>
     <Stack direction={{xs:'column',sm:'row'}} justifyContent="space-between" spacing={1} mb={2}>
-      <Box><Typography variant="h5" fontWeight={850}>Orders & production</Typography>
+      <Box><Typography variant="h5" fontWeight={850}>
+          {taskAccess.ownOnly?'My assigned tasks':'Orders & production'}
+        </Typography>
         <Typography variant="body2" color="text.secondary">
-          Payment verification, customer artwork approvals and collection follow-ups
+          {taskAccess.ownOnly?'Your assigned design and production work.':
+            'Order assignments, production stages and customer artwork approvals.'}
         </Typography></Box>
       <Stack direction="row" spacing={1}>
         {canFinance&&<Button variant="outlined" disabled={!orders.length} onClick={()=>downloadCsv(orders)}>Export page CSV</Button>}
@@ -121,6 +164,12 @@ export default function OrdersManager({canFinance=false}){
       {canFinance&&<><Chip color="success" label={'Gateway paid (page): '+paid.length}/><Chip label={'Verified online collection (page): '+money(onlineTotal)}/><Chip color="warning" label={'Recorded offline (unverified): '+money(offlineTotal)}/></>}
     </Stack>
     <Stack direction={{xs:'column',sm:'row'}} spacing={1} mb={2}>
+      {taskAccess.manage&&<TextField size="small" select label="Task queue" value={taskScope}
+        onChange={e=>{setTaskScope(e.target.value);setPage(1);}} sx={{minWidth:180}}>
+        <MenuItem value="all">All orders</MenuItem>
+        <MenuItem value="assigned">Assigned tasks</MenuItem>
+        <MenuItem value="unassigned">Unassigned orders</MenuItem>
+      </TextField>}
       <TextField size="small" select label="Workflow" value={filter}
         onChange={e=>{setFilter(e.target.value);setPage(1);}}
         sx={{minWidth:180}}>
@@ -137,7 +186,9 @@ export default function OrdersManager({canFinance=false}){
         <TableCell>Quantity</TableCell>{canFinance&&<><TableCell>Amount</TableCell><TableCell>Payment</TableCell></>}<TableCell>Production</TableCell><TableCell/>
       </TableRow></TableHead><TableBody>
         {loading?<TableRow><TableCell colSpan={canFinance?7:5}>Loading…</TableCell></TableRow>:
-        orders.length===0?<TableRow><TableCell colSpan={canFinance?7:5}>No orders yet.</TableCell></TableRow>:
+        orders.length===0?<TableRow><TableCell colSpan={canFinance?7:5}>
+          {taskAccess.ownOnly?'No tasks are assigned to you in this view.':'No orders in this view.'}
+        </TableCell></TableRow>:
         orders.map(o=><TableRow hover key={o._id} selected={selected?._id===o._id}>
           <TableCell><Typography variant="body2" fontWeight={750}>{o.title}</Typography>
             <Typography variant="caption">{o._id.slice(-9)} · {new Date(o.createdAt).toLocaleDateString('en-IN')}</Typography></TableCell>
@@ -145,7 +196,12 @@ export default function OrdersManager({canFinance=false}){
             <Typography variant="caption">{o.customer?.phone}</Typography></TableCell>
           <TableCell>{o.quantity}</TableCell>
           {canFinance&&<><TableCell>{o.amountPaise?money(o.amountPaise):'Quote pending'}</TableCell><TableCell><Chip size="small" color={o.status==='paid'?'success':'default'} label={o.status==='paid'?'Gateway verified':(o.status||'').replaceAll('_',' ')}/></TableCell></>}
-          <TableCell><Chip size="small" variant="outlined" label={stageMap[o.workflowStatus]||'New order'}/></TableCell>
+          <TableCell><Chip size="small" variant="outlined" label={stageMap[o.workflowStatus]||'New order'}/>
+            <Typography display="block" variant="caption">
+              {o.assignedStaffName||'Unassigned'} · {priorities[o.taskPriority]||'Normal'}
+              {o.taskDueDate?' · Due '+o.taskDueDate:''}
+            </Typography>
+          </TableCell>
           <TableCell><Button size="small" variant="text" onClick={()=>select(o)}>Manage</Button></TableCell>
         </TableRow>)}
       </TableBody></Table>
@@ -156,7 +212,38 @@ export default function OrdersManager({canFinance=false}){
         <Button size="small" onClick={()=>setSelected(null)}>Close</Button>
       </Stack>
       <Typography fontWeight={750}>{selected.title} · {selected.quantity} pcs</Typography>
-      <Typography variant="body2" sx={{mb:2}}>{selected.customer?.name} · {selected.customer?.phone} · {selected.customer?.address||'Address pending'}</Typography>
+      <Typography variant="body2" sx={{mb:2}}>
+        {[selected.customer?.name,selected.customer?.phone,
+          !taskAccess.ownOnly&&(selected.customer?.address||'Address pending')].filter(Boolean).join(' · ')}
+      </Typography>
+      {!taskAccess.manage&&<Typography variant="body2" sx={{mb:2}}>
+        {selected.assignedStaffName||'Unassigned'} · {priorities[selected.taskPriority]||'Normal'}
+        {selected.taskDueDate?' · Due '+selected.taskDueDate:''}
+      </Typography>}
+      {taskAccess.manage&&!['delivered','cancelled'].includes(selected.workflowStatus)&&<Box mb={2}>
+        <Typography variant="subtitle2" mb={1}>Internal task assignment</Typography>
+        <Stack direction={{xs:'column',md:'row'}} gap={1} flexWrap="wrap">
+          <TextField size="small" label="Find production staff" value={staffQuery}
+            inputProps={{maxLength:80}} onChange={e=>setStaffQuery(e.target.value)}/>
+          <TextField select size="small" label="Assigned to" value={task.staffId} sx={{minWidth:170}}
+            onChange={e=>setTask({...task,staffId:e.target.value})}>
+            <MenuItem value="">Unassigned</MenuItem>
+            {task.staffId&&!staffList.some(row=>row.id===task.staffId)&&
+              <MenuItem value={task.staffId}>{task.staffId===selected.assignedStaffId?
+                selected.assignedStaffName||'Current staff member':'Selected staff member'}</MenuItem>}
+            {staffList.map(row=><MenuItem key={row.id} value={row.id}>{row.name}</MenuItem>)}
+          </TextField>
+          <TextField select size="small" label="Priority" value={task.priority} sx={{minWidth:115}}
+            onChange={e=>setTask({...task,priority:e.target.value})}>
+            {Object.entries(priorities).map(([key,name])=><MenuItem value={key} key={key}>{name}</MenuItem>)}
+          </TextField>
+          <TextField size="small" type="date" label="Due date" value={task.dueDate} InputLabelProps={{shrink:true}}
+            onChange={e=>setTask({...task,dueDate:e.target.value})}/>
+          <Button variant="contained" disabled={actionBusy} onClick={()=>
+            apply('task',{...task,staffId:task.staffId||null})}>Save task</Button>
+        </Stack>
+        {staffPageHint&&<Typography variant="caption" role="status">{staffPageHint}</Typography>}
+      </Box>}
       <Typography variant="body2" sx={{mb:2}}>Customisation: {[
         selected.customization?.size,selected.customization?.material,selected.customization?.deadline,
         selected.customization?.artworkNotes].filter(Boolean).join(' · ')||'Not specified'}</Typography>
