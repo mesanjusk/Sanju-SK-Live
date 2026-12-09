@@ -1,8 +1,17 @@
 const allowedDpi=[72,100,150,300,600,864];
 export const maxPixels=32_000_000;
-export function artworkGeometry(width,height,dpi,bleed=0){
- const w=Number(width),h=Number(height),d=Number(dpi),b=Number(bleed);
- if(![w,h,b].every(Number.isFinite)||w<=0||h<=0||w>120||h>120||b<0||b>10||!allowedDpi.includes(d))throw Error('Enter a size up to 120 inches, supported DPI and 0–10 mm bleed.');
+export const artworkUnits=Object.freeze(['in','mm','cm']);
+const unitsPerInch=Object.freeze({in:1,mm:25.4,cm:2.54});
+export function convertArtworkDimension(value,from,to){
+ if(!artworkUnits.includes(from)||!artworkUnits.includes(to))throw Error('Choose inches, millimetres or centimetres.');
+ if(typeof value==='string'&&!value.trim())return '';
+ const n=Number(value);
+ if(!Number.isFinite(n))throw Error('Enter a valid physical dimension.');
+ return from===to?n:Number((n/unitsPerInch[from]*unitsPerInch[to]).toPrecision(14));
+}
+export function artworkGeometry(width,height,dpi,bleed=0,unit='in'){
+ const w=convertArtworkDimension(width,unit,'in'),h=convertArtworkDimension(height,unit,'in'),d=Number(dpi),b=Number(bleed);
+ if(![w,h,b].every(Number.isFinite)||w<=0||h<=0||w>120||h>120||b<0||b>10||!allowedDpi.includes(d))throw Error('Enter a size up to 120 in (3048 mm / 304.8 cm), supported DPI and 0–10 mm bleed.');
  const widthIn=w+2*b/25.4,heightIn=h+2*b/25.4;
  const px=Math.round(widthIn*d),py=Math.round(heightIn*d);
  if(px<1||py<1)throw Error('Output is smaller than one pixel.');

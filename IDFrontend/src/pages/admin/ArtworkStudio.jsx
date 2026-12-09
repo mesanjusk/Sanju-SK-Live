@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Box,Button,MenuItem,Stack,TextField,Typography} from '@mui/material';
-import {artworkGeometry,imagePlacement,pngWithDpi,rasterPdf,sourceDpi} from '../../components/print/artworkExport.mjs';
+import {artworkGeometry,artworkUnits,convertArtworkDimension,imagePlacement,pngWithDpi,rasterPdf,sourceDpi} from '../../components/print/artworkExport.mjs';
 
 const presets={'Visiting card':[3.6,2.1],'Sticker':[2,3],'Invitation':[4.25,5.5],'Wedding card':[4,6],'Large invitation':[6,9],'Poster':[18,12],'Calendar':[11,17],'Flex banner':[36,72],'Large flex':[96,48]};
 const freshText=()=>({id:crypto.randomUUID(),text:'Your text',x:50,y:50,size:24,color:'#222222',font:'sans-serif',bold:false});
@@ -9,11 +9,19 @@ function canvasBlob(canvas,type,quality){return new Promise((resolve,reject)=>ca
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 export default function ArtworkStudio(){
  const [width,setWidth]=useState(4),[height,setHeight]=useState(6),[dpi,setDpi]=useState(300),[bleed,setBleed]=useState(0),[mode,setMode]=useState('fit'),[background,setBackground]=useState('#ffffff');
+ const [unit,setUnit]=useState('in');
  const [image,setImage]=useState(null),[layers,setLayers]=useState([]),[selected,setSelected]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const request=useRef(0),preview=useRef(null),drag=useRef(null);
  useEffect(()=>()=>{request.current++;},[]);
- let geo=null,geometryError='';try{geo=artworkGeometry(width,height,dpi,bleed);}catch(e){geometryError=e.message;}
+ let geo=null,geometryError='';try{geo=artworkGeometry(width,height,dpi,bleed,unit);}catch(e){geometryError=e.message;}
  const active=layers.find(l=>l.id===selected);
+ function changeUnit(next){
+  if(next===unit)return;
+  try{
+   const w=convertArtworkDimension(width,unit,next),h=convertArtworkDimension(height,unit,next);
+   setWidth(w);setHeight(h);setUnit(next);setError('');
+  }catch(e){setError(e.message);}
+ }
  function change(id,patch){setLayers(old=>old.map(l=>l.id===id?{...l,...patch}:l));}
  async function load(file){
   if(!file)return;
@@ -66,16 +74,19 @@ export default function ArtworkStudio(){
    <Stack direction="row" flexWrap="wrap" gap={1}>
     <Button component="label" variant="contained" disabled={busy}>Import artwork<input hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{load(e.target.files?.[0]);e.target.value='';}}/></Button>
     <Button disabled={!image||busy} onClick={()=>{request.current++;setImage(null);}}>Remove artwork</Button>
-    <TextField select size="small" label="Size preset" value="" sx={{minWidth:160}} onChange={e=>{const p=presets[e.target.value];if(p){setWidth(p[0]);setHeight(p[1]);}}}>
+    <TextField select size="small" label="Size preset" value="" sx={{minWidth:160}} onChange={e=>{const p=presets[e.target.value];if(p){setWidth(convertArtworkDimension(p[0],'in',unit));setHeight(convertArtworkDimension(p[1],'in',unit));}}}>
      <MenuItem value="">Custom size</MenuItem>{Object.keys(presets).map(k=><MenuItem key={k} value={k}>{k}</MenuItem>)}
     </TextField>
-    {[['Width (in)',width,setWidth],['Height (in)',height,setHeight],['Bleed per side (mm)',bleed,setBleed]].map(([label,value,set])=><TextField key={label} size="small" type="number" label={label} value={value} onChange={e=>set(e.target.value)} sx={{width:145}}/>)}
+    <TextField select size="small" label="Trim unit" value={unit} onChange={e=>changeUnit(e.target.value)} sx={{minWidth:124}}>
+     {artworkUnits.map(u=><MenuItem key={u} value={u}>{u}</MenuItem>)}
+    </TextField>
+    {[[`Trim width (${unit})`,width,setWidth],[`Trim height (${unit})`,height,setHeight],['Bleed per side (mm)',bleed,setBleed]].map(([label,value,set])=><TextField key={label} size="small" type="number" label={label} inputProps={{step:"any",min:0}} value={value} onChange={e=>set(e.target.value)} sx={{width:145}}/>)}
     <TextField select size="small" label="DPI" value={dpi} onChange={e=>setDpi(Number(e.target.value))}>{[72,100,150,300,600,864].map(d=><MenuItem key={d} value={d}>{d}</MenuItem>)}</TextField>
     <TextField select size="small" label="Image fit" value={mode} onChange={e=>setMode(e.target.value)}><MenuItem value="fit">Fit / no crop</MenuItem><MenuItem value="fill">Fill / crop</MenuItem></TextField>
     <label>Background <input type="color" value={background} onChange={e=>setBackground(e.target.value)}/></label>
    </Stack>
    {geo&&<Alert severity={!geo.withinLimit||image&&sourceDpi(image.naturalWidth,image.naturalHeight,geo,mode)<geo.dpi?'warning':'info'}>
-    {geo.px} × {geo.py} pixels including bleed. {image&&'Source effective DPI: '+sourceDpi(image.naturalWidth,image.naturalHeight,geo,mode)+'. '}
+    Trim: {width} × {height} {unit}. Output: {geo.px} × {geo.py} pixels including bleed. {image&&'Source effective DPI: '+sourceDpi(image.naturalWidth,image.naturalHeight,geo,mode)+'. '}
     {!geo.withinLimit?'This size exceeds the local export limit; reduce DPI or use a production workstation. ':' '}
     Resampling does not restore missing detail. Bleed is added to the canvas; check that artwork extends to its edges. RGB only; PDF is raster, not PDF/X.
    </Alert>}
