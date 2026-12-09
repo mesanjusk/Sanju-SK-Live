@@ -43,20 +43,39 @@ export function pngWithDpi(buffer,dpi){
  if(!inserted||!ended||offset!==bytes.length)throw Error('Invalid PNG chunks.');
  return new Blob(pieces,{type:'image/png'});
 }
+const pointRound=x=>Number(x.toFixed(5));
+const mmToPt=mm=>mm*72/25.4;
+export function artworkPdfGeometry(geo,cropMarks=false){
+ const n=pointRound,w=n(geo.widthIn*72),h=n(geo.heightIn*72),bleed=n(mmToPt(geo.bleed));
+ // Leave 2 mm clear of the bleed, then 5 mm for each mark and 1 mm to the paper edge.
+ const margin=cropMarks?n(mmToPt(8)):0;
+ const right=n(w+margin),top=n(h+margin),trim=[n(margin+bleed),n(margin+bleed),n(right-bleed),n(top-bleed)];
+ const gap=mmToPt(2),end=mmToPt(7),marks=[];
+ if(cropMarks){
+  for(const y of [trim[1],trim[3]]){
+   marks.push([n(margin-end),y,n(margin-gap),y],[n(right+gap),y,n(right+end),y]);
+  }
+  for(const x of [trim[0],trim[2]]){
+   marks.push([x,n(margin-end),x,n(margin-gap)],[x,n(top+gap),x,n(top+end)]);
+  }
+ }
+ return {w,h,margin,media:[0,0,n(right+margin),n(top+margin)],bleed:[margin,margin,right,top],trim,marks};
+}
 // A bounded single-page RGB raster PDF; physical page and trim/bleed boxes
 // are explicit. This is not PDF/X and does not embed a printer ICC profile.
-export function rasterPdf(jpeg,geo){
+export function rasterPdf(jpeg,geo,{cropMarks=false}={}){
  const image=new Uint8Array(jpeg);if(image[0]!==255||image[1]!==216)throw Error('Invalid JPEG.');
  const enc=new TextEncoder(),parts=[],offsets=[0];let size=0;
  const push=value=>{const b=typeof value==='string'?enc.encode(value):value;parts.push(b);size+=b.length;};
  const obj=(id,value)=>{offsets[id]=size;push(id+' 0 obj\n');for(const item of value)push(item);push('\nendobj\n');};
- const n=x=>Number(x.toFixed(5)),w=n(geo.widthIn*72),h=n(geo.heightIn*72),bleed=n(geo.bleed*72/25.4);
+ const {w,h,margin,media,bleed,trim,marks}=artworkPdfGeometry(geo,cropMarks);
  push('%PDF-1.4\n');
  obj(1,['<< /Type /Catalog /Pages 2 0 R >>']);
  obj(2,['<< /Type /Pages /Kids [3 0 R] /Count 1 >>']);
- obj(3,['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+w+' '+h+'] /BleedBox [0 0 '+w+' '+h+'] /TrimBox ['+bleed+' '+bleed+' '+n(w-bleed)+' '+n(h-bleed)+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>']);
+ obj(3,['<< /Type /Page /Parent 2 0 R /MediaBox ['+media.join(' ')+'] /BleedBox ['+bleed.join(' ')+'] /TrimBox ['+trim.join(' ')+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>']);
  obj(4,['<< /Type /XObject /Subtype /Image /Width '+geo.px+' /Height '+geo.py+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>\nstream\n',image,'\nendstream']);
- const draw='q\n'+w+' 0 0 '+h+' 0 0 cm\n/Im0 Do\nQ\n';
+ const guides=marks.length?'q\n0 G\n0.25 w\n'+marks.map(([x1,y1,x2,y2])=>x1+' '+y1+' m '+x2+' '+y2+' l').join('\n')+'\nS\nQ\n':'';
+ const draw='q\n'+w+' 0 0 '+h+' '+margin+' '+margin+' cm\n/Im0 Do\nQ\n'+guides;
  obj(5,['<< /Length '+enc.encode(draw).length+' >>\nstream\n'+draw+'endstream']);
  const xref=size;push('xref\n0 6\n0000000000 65535 f \n');
  for(let i=1;i<=5;i++)push(String(offsets[i]).padStart(10,'0')+' 00000 n \n');

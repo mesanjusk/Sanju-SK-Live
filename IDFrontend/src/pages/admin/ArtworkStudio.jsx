@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Box,Button,MenuItem,Stack,TextField,Typography} from '@mui/material';
-import {artworkGeometry,artworkUnits,convertArtworkDimension,imagePlacement,pngWithDpi,rasterPdf,sourceDpi} from '../../components/print/artworkExport.mjs';
+import {artworkGeometry,artworkPdfGeometry,artworkUnits,convertArtworkDimension,imagePlacement,pngWithDpi,rasterPdf,sourceDpi} from '../../components/print/artworkExport.mjs';
 
 const presets={'Visiting card':[3.6,2.1],'Sticker':[2,3],'Invitation':[4.25,5.5],'Wedding card':[4,6],'Large invitation':[6,9],'Poster':[18,12],'Calendar':[11,17],'Flex banner':[36,72],'Large flex':[96,48]};
 const freshText=()=>({id:crypto.randomUUID(),text:'Your text',x:50,y:50,size:24,color:'#222222',font:'sans-serif',bold:false});
@@ -9,11 +9,12 @@ function canvasBlob(canvas,type,quality){return new Promise((resolve,reject)=>ca
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 export default function ArtworkStudio(){
  const [width,setWidth]=useState(4),[height,setHeight]=useState(6),[dpi,setDpi]=useState(300),[bleed,setBleed]=useState(0),[mode,setMode]=useState('fit'),[background,setBackground]=useState('#ffffff');
- const [unit,setUnit]=useState('in');
+ const [unit,setUnit]=useState('in'),[cropMarks,setCropMarks]=useState(false);
  const [image,setImage]=useState(null),[layers,setLayers]=useState([]),[selected,setSelected]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const request=useRef(0),preview=useRef(null),drag=useRef(null);
  useEffect(()=>()=>{request.current++;},[]);
  let geo=null,geometryError='';try{geo=artworkGeometry(width,height,dpi,bleed,unit);}catch(e){geometryError=e.message;}
+ const pdfGeometry=geo&&cropMarks?artworkPdfGeometry(geo,true):null;
  const active=layers.find(l=>l.id===selected);
  function changeUnit(next){
   if(next===unit)return;
@@ -62,7 +63,7 @@ export default function ArtworkStudio(){
    await document.fonts?.ready;paint(canvas,geo.px,geo.py);
    const png=format==='png',blob=await canvasBlob(canvas,png?'image/png':'image/jpeg',.98);
    const data=await blob.arrayBuffer();
-   download(png?pngWithDpi(data,geo.dpi):rasterPdf(data,geo),'sk-artwork-'+geo.px+'x'+geo.py+'.'+format);
+   download(png?pngWithDpi(data,geo.dpi):rasterPdf(data,geo,{cropMarks}),'sk-artwork-'+geo.px+'x'+geo.py+'.'+format);
   }catch(e){setError(e.message||'Export failed.');}
   finally{canvas.width=0;canvas.height=0;setBusy(false);}
  }
@@ -115,6 +116,15 @@ export default function ArtworkStudio(){
    <Stack direction="row" gap={1} flexWrap="wrap">
     <Button variant="contained" disabled={!geo?.withinLimit||busy} onClick={()=>exportFile('png')}>Download PNG</Button>
     <Button variant="outlined" disabled={!geo?.withinLimit||busy} onClick={()=>exportFile('pdf')}>Download RGB PDF</Button>
+   </Stack>
+   <Stack direction="row" gap={1} alignItems="center">
+    <label><input type="checkbox" checked={cropMarks} onChange={e=>setCropMarks(e.target.checked)} disabled={busy}/> Add crop marks to RGB PDF</label>
+    {pdfGeometry&&<svg width="70" height="70" role="img" aria-label="PDF guide preview with crop marks outside the artwork" viewBox={pdfGeometry.media.join(' ')}>
+     <rect width={pdfGeometry.media[2]} height={pdfGeometry.media[3]} fill="#fff" stroke="#777" vectorEffect="non-scaling-stroke"/>
+     <rect x={pdfGeometry.margin} y={pdfGeometry.margin} width={pdfGeometry.w} height={pdfGeometry.h} fill="#e9e0f8"/>
+     {pdfGeometry.marks.map(([x1,y1,x2,y2],i)=><line key={i} {...{x1,y1,x2,y2}} stroke="#222" vectorEffect="non-scaling-stroke"/>)}
+    </svg>}
+    {cropMarks&&<Typography variant="caption">Adds 8 mm outside the artwork on each side of the PDF. Trim, bleed artwork, and PNG are unchanged.</Typography>}
    </Stack>
    <Typography variant="caption">Imported text is flattened; use text-free backgrounds for editable names. Red dashed line marks trim when bleed is configured. Check actual-size print and fonts before production. Work is not saved when leaving this page.</Typography>
   </Stack>
