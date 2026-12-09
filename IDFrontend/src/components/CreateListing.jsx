@@ -47,6 +47,7 @@ const steps = [
 
 const CreateListing = ({canConfigureCalendarLinks=false}) => {
   const navigate = useNavigate();
+  const openProductStudio = id => navigate('/admin?tab=templates&product='+encodeURIComponent(id));
   const location = useLocation();
 
   const [currentStep, setCurrentStep] = useState(0);
@@ -300,6 +301,8 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
       : 0;
     formData.append('price', minPrice);
 
+    const configureTemplate = e.nativeEvent?.submitter?.value === 'template';
+    let savedId = editingId;
     try {
       if (editingId) {
         await api.put(
@@ -314,7 +317,7 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
 
         toast.success('Product updated');
       } else {
-        await api.post('/api/listings', formData, {
+        const {data: created} = await api.post('/api/listings', formData, {
           headers: {
             'Content-Type': 'multipart/form-data',
           },
@@ -325,10 +328,12 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
             ),
         });
 
+        savedId = created?._id;
         toast.success('Product created');
       }
 
       resetForm();
+      if (configureTemplate && savedId) { openProductStudio(savedId); return; }
 
       const updated = await api.get('/api/listings');
 
@@ -539,6 +544,7 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
                   <div className="flex gap-2 items-center">
                     {hasNativeProducts&&<button type="button" onClick={()=>setPrintReferenceProduct(item)}
                       className="whitespace-nowrap rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-900">Design reference</button>}
+                    <button type="button" onClick={()=>openProductStudio(item._id)} className="whitespace-nowrap rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-900">Edit blank template</button>
                     <button type="button" onClick={()=>setVariantProduct(item)} className="whitespace-nowrap rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-900">Variants</button>
                     <button type="button" onClick={()=>setReplaceProduct(item)} className="whitespace-nowrap rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800">Replace images</button>
                     <button
@@ -851,8 +857,9 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
               {currentStep === 2 && (
                 <div>
                   <label className="mb-3 block font-semibold">
-                    Product Images
+                    Product display images (mockups / real photos)
                   </label>
+                  <p className="mb-3 text-sm text-gray-600">These are catalogue previews. To add separate blank front/back artwork and editable text, use Save &amp; configure template after entering the product details.</p>
 
                   <input
                     type="file"
@@ -990,7 +997,7 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
                 </button>
 
                 {currentStep === steps.length - 1 ? (
-                  <button
+                  <div className="flex flex-wrap gap-2"><button type="submit" value="template" disabled={loading} className="rounded-xl border border-violet-300 px-4 py-2.5 text-sm font-semibold text-violet-900">Save &amp; configure template</button><button
                     type="submit"
                     className="rounded-xl bg-[#25D366] px-6 py-2.5 text-sm font-semibold text-white"
                   >
@@ -999,7 +1006,7 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
                       : editingId
                       ? 'Update Product'
                       : 'Create Product'}
-                  </button>
+                  </button></div>
                 ) : (
                   <button
                     type="button"

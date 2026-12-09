@@ -142,3 +142,20 @@ test('checkpoint expires, rejects altered layout/range, and fails safely when ta
  assert.equal(writePrintCheckpoint(record,{setItem(){throw Error('blocked')}}),false);
  assert.equal(readPrintCheckpoint({getItem(){throw Error('blocked')}}),null);
 });
+
+import {autoSheetSettings} from './sheetGeometry.mjs';
+test('automatic sheet fit preserves geometry and chooses the best valid uniform grid',()=>{
+ const settings={...defaults,copies:20};
+ const selected=autoSheetSettings(t,settings);
+ const g=sheetGeometry(t,selected);
+ assert.equal(g.sourceW,100);assert.equal(g.sourceH,60);
+ assert.equal(g.copies,20);
+ assert.ok(g.capacity>=sheetGeometry(t,settings).capacity);
+ for(const rotate of [false,true])for(let rows=1;rows<=12;rows++)for(let cols=1;cols<=12;cols++){
+  let candidate;try{candidate=sheetGeometry(t,{...settings,rows,cols,rotate});planSides(t,candidate);}catch{continue;}
+  assert.ok(g.capacity>=candidate.capacity);
+ }
+});
+
+// Run artwork export regressions in the existing commerce test step.
+import './artworkExport.test.mjs';

@@ -2,9 +2,9 @@ export const workspaceTabs=['calendar','calendar-artwork-review','wedding-pdfs',
 export const groups=[
  ['Workspace',['overview','analytics']],
  ['Sales & operations',['orders','customers','leads','inbox']],
- ['Catalogue',['media-library','listings','templates','videos','categories','subcategories','titles','prices','religions','banners']],
+ ['Catalogue',['media-library','listings','videos','categories','subcategories','titles','prices','religions','banners']],
  ['Finance',['payments']],
- ['Design studios',['calendar','calendar-artwork-review','wedding-pdfs','einvite']],
+ ['Design studios',['artwork-studio','templates','calendar','calendar-artwork-review','wedding-pdfs','einvite']],
  ['Administration',['users','whatsapp-bot','confis','unified','media-maintenance']],
 ];
 export const roleLabels={admin:'Administrator',manager:'Manager',staff:'Production staff',sales:'Sales',viewer:'User (read-only)'};

@@ -62,3 +62,18 @@ export function planSides(template,g,start=0,maxSheets=100){
  return {sides,end,setsPerBatch,sheets:(end-start)*sheetsPerSet,
   previousStart:start>0?start-setsPerBatch:null,nextStart:end<g.sets?end:null};
 }
+
+/** Compare supported uniform grid layouts without changing trim dimensions or approval state. */
+export function autoSheetSettings(template, settings) {
+ let best=null;
+ for(const rotate of [false,true])for(let rows=1;rows<=12;rows++)for(let cols=1;cols<=12;cols++){
+  try{
+   const candidate={...settings,rotate,rows,cols};
+   const geometry=sheetGeometry(template,candidate);
+   planSides(template,geometry,0);
+   if(!best||geometry.capacity>best.geometry.capacity)best={candidate,geometry};
+  }catch{/* infeasible configuration */}
+ }
+ if(!best)throw Error('No supported layout fits at actual size with these margins, gaps and marks.');
+ return best.candidate;
+}
