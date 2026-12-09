@@ -169,7 +169,7 @@ export default function AdminDashboard() {
       case 'wedding-pdfs':  return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="weddingPdf" workspace="weddingPdf" />;
       case 'einvite':       return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="einvite" workspace="einvite" />;
       case 'artwork-studio': return <ArtworkStudio />;
-      case 'templates':     return <TemplateStudio />;
+      case 'templates':     return <TemplateStudio key={new URLSearchParams(location.search).get('product')||'all'} initialProductId={new URLSearchParams(location.search).get('product')||''} />;
       case 'payments':      return <Suspense fallback={<CircularProgress size={24} aria-label="Loading payments" />}><WorkspacePayments /></Suspense>;
       case 'media-library': return <Suspense fallback={<CircularProgress size={24} aria-label="Loading media library" />}><MediaLibrary canEditMetadata={userRole === 'admin'} /></Suspense>;
       case 'media-maintenance': return <MediaMaintenance/>;
