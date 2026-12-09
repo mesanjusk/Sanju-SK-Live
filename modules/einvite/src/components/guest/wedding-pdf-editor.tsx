@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { draftPagesSchema, draftValuesSchema, editable, fieldText, initialDraft, maxPdfPages, pageSize, resolveDraft, valueKey } from "@/lib/wedding-pdf";
 import type { PdfTemplatePage } from "@/lib/validations/pdf-template";
+import { fetchWeddingPdf, WeddingPdfDownloadError, weddingPdfDownloadTimeoutMs, type WeddingPdfTransfer } from "@/lib/wedding-pdf-download";
 
 export function WeddingPdfPreview({ page, instance = page.id, values = {} }: {
   page: PdfTemplatePage; instance?: string; values?: Record<string, string>;
@@ -59,11 +60,25 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
   const [values, setValues] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState(pages[0].id);
   const [ready, setReady] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [phase, setPhase] = useState<"idle" | "checking" | "preparing" | "transfer" | "cancelled" | "requested">("idle");
+  const [transfer, setTransfer] = useState<WeddingPdfTransfer>({ received: 0, total: null });
+  const [error, setError] = useState<{ message: string; retry: boolean } | null>(null);
+  const activeDownload = useRef<AbortController | null>(null);
+  const busy = phase === "checking" || phase === "preparing" || phase === "transfer";
+  const percent = transfer.total ? Math.min(99, Math.floor((transfer.received / transfer.total) * 100)) : null;
   const byId = new Map(pages.map(page => [page.id, page]));
   const active = draft.find(page => page.id === selected) ?? draft[0];
   const page = byId.get(active.source)!;
+
+  useEffect(() => {
+    setPhase("idle");
+    setError(null);
+    return () => {
+      const previous = activeDownload.current;
+      activeDownload.current = null;
+      previous?.abort("unmounted");
+    };
+  }, [themeId]);
 
   useEffect(() => {
     if (!adminPreview) {
@@ -94,28 +109,58 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
   }
 
   async function download() {
-    setError("");
-    setBusy(true);
+    if (!ready || activeDownload.current) return;
+    const operation = new AbortController();
+    activeDownload.current = operation;
+    const isCurrent = () => activeDownload.current === operation;
+    setError(null);
+    setTransfer({ received: 0, total: null });
+    setPhase("checking");
+    const timer = setTimeout(() => operation.abort("timeout"), weddingPdfDownloadTimeoutMs);
     try {
-      const resolved = resolveDraft(pages, draft, values);
-      const overflow = overflowIssue(resolved);
-      if (overflow) throw new Error("Shorten " + overflow + " to fit its text box.");
-      const response = await fetch("/api/wedding-pdfs/" + themeId, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pages: draft, values }),
-      });
-      if (!response.ok) {
-        const problem = await response.json().catch(() => null);
-        throw new Error(problem?.error || "PDF download is temporarily unavailable.");
+      let resolved;
+      try { resolved = resolveDraft(pages, draft, values); }
+      catch (problem) {
+        if (problem instanceof Error) throw new WeddingPdfDownloadError(problem.message, false);
+        throw new WeddingPdfDownloadError("Check the selected pages and required text.", false);
       }
-      const url = URL.createObjectURL(await response.blob());
+      const overflow = overflowIssue(resolved);
+      if (overflow) throw new WeddingPdfDownloadError("Shorten " + overflow + " to fit its text box.", false);
+      setPhase("preparing");
+      const { blob, filename } = await fetchWeddingPdf({
+        themeId, pages: draft, values, signal: operation.signal,
+        onTransfer: (current) => {
+          if (!isCurrent()) return;
+          setTransfer(current);
+          setPhase("transfer");
+        },
+      });
+      operation.signal.throwIfAborted();
+      if (!isCurrent()) return;
+      const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = response.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1] ?? "wedding-invitation.pdf";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    } catch (problem) { setError(problem instanceof Error ? problem.message : "PDF download failed."); }
-    finally { setBusy(false); }
+      link.download = filename;
+      document.body.append(link);
+      try { link.click(); }
+      finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      }
+      setPhase("requested");
+    } catch (problem) {
+      if (!isCurrent()) return;
+      setPhase(operation.signal.reason === "cancelled" ? "cancelled" : "idle");
+      if (operation.signal.reason === "timeout") setError({ message: "Your PDF took too long. Try again.", retry: true });
+      else if (!operation.signal.aborted) {
+        setError(problem instanceof WeddingPdfDownloadError
+          ? { message: problem.message, retry: problem.retry }
+          : { message: "The PDF couldn’t be downloaded. Check your connection and try again.", retry: true });
+      }
+    } finally {
+      clearTimeout(timer);
+      if (isCurrent()) activeDownload.current = null;
+    }
   }
 
   return <section id="personalise" className="grid gap-6 rounded-2xl border border-[#eadde4] bg-[#fffdfb] p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:p-6">
@@ -160,8 +205,22 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
           </li>;
         })}</ol>
       </details>
-      {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
-      <Button onClick={download} disabled={busy || !ready} className="w-full"><Download /> {busy ? "Generating…" : "Download PDF"} · {draft.filter(item => item.included).length} pages</Button>
+      {error && <p role="alert" className="text-sm text-red-800">{error.message}</p>}
+      <div role="status" aria-live="polite" className="text-sm text-[#635363]">
+        {phase === "checking" && "Checking your draft…"}
+        {phase === "preparing" && "Preparing the PDF…"}
+        {phase === "transfer" && "Receiving the PDF…"}
+        {phase === "requested" && "Download started. Check your browser’s downloads."}
+        {phase === "cancelled" && "Download cancelled. Your changes are still here."}
+      </div>
+      {phase === "transfer" && <progress aria-label="PDF transfer" className="w-full"
+        max={100} value={percent ?? undefined} />}
+      <Button onClick={download} disabled={busy || !ready} className="w-full"><Download />
+        {busy ? "Working…" : error?.retry ? "Retry PDF" : "Download PDF"} · {draft.filter(item => item.included).length} pages
+      </Button>
+      {busy && <Button variant="outline" onClick={() => activeDownload.current?.abort("cancelled")} className="w-full">
+        Cancel download
+      </Button>}
     </div>
   </section>;
 }
