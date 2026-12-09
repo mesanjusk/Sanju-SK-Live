@@ -3,6 +3,7 @@ import multer from 'multer';
 import mongoose from 'mongoose';
 import cloudinary from '../utils/cloudinary.js';
 import Listing from '../models/Listing.js';
+import {ensureProductUuidIndex} from '../utils/productUuid.js';
 import calendarListingCrosswalk from './calendarListingCrosswalk.js';
 import {assetCollection,registerPublicUpload,registeredImageRefs} from '../utils/assetLibrary.js';
 import Category from '../models/Category.js';
@@ -86,7 +87,14 @@ function payload(req){
 async function registerListingFiles(req){
  for(const f of req.files||[])await registerPublicUpload(f.uploadMetadata,{name:f.originalname,source:'catalogue'});
 }
-router.post('/',upload.array('images',4),async(req,res)=>{
+async function requireProductUuidIndex(_req,res,next){
+ try{await ensureProductUuidIndex(Listing.collection);next();}
+ catch(error){
+  console.error('Product identity index unavailable',error?.code ?? 'unknown');
+  res.status(503).json({error:'Product creation temporarily unavailable'});
+ }
+}
+router.post('/',requireProductUuidIndex,upload.array('images',4),async(req,res)=>{
  try {
   await registerListingFiles(req);
   const data=payload(req);data.imageAssetIds=await registeredImageRefs(data.images);
@@ -95,7 +103,8 @@ router.post('/',upload.array('images',4),async(req,res)=>{
   // the permanent slug once, from the final title, on initial validation.
   await enrichNewListing(p);
   await p.save();await afterCatalogWrite();
-  res.status(201).json(p);
+  const {productUuid:_productUuid,...publicListing}=p.toObject();
+  res.status(201).json(publicListing);
 }
  catch(e){res.status(500).json({error:e.message});}
 });
