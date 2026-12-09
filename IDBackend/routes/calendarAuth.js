@@ -3,9 +3,10 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import Users from '../models/User.js';
 import {verifyToken} from '../utils/authMiddleware.js';
+import {isWorkspaceAccountActive} from '../utils/workspaceAuthentication.js';
 const router=express.Router(),audience='sk-calendar',issuer='sk-digital-admin';
 const secret=()=>process.env.JWT_SECRET;
-async function currentAdmin(id){if(!mongoose.isValidObjectId(id))return null;const u=await Users.findById(id).select('role').lean();return u&&u.role==='admin'?u:null}
+async function currentAdmin(id){if(!mongoose.isValidObjectId(id))return null;const u=await Users.findById(id).select('role isActive').lean();return isWorkspaceAccountActive(u)&&u.role==='admin'?u:null}
 router.post('/issue',verifyToken,async(req,res)=>{
  res.set('Cache-Control','no-store');
  try{if(req.user?.role!=='admin'||!await currentAdmin(req.user.id))return res.sendStatus(403);

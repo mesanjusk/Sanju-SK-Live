@@ -2,40 +2,26 @@ import express from 'express';
 import Users, { checkUserPassword, hashUserPassword } from '../models/User.js';
 import { v4 as uuid } from 'uuid';
 import { generateToken, verifyToken } from '../utils/authMiddleware.js';
-import { canAccessAccounts, parseAccount, permissionsFor } from '../utils/userAccounts.js';
+import { canAccessAccounts, parseAccount } from '../utils/userAccounts.js';
+import { createWorkspaceLogin } from '../utils/workspaceAuthentication.js';
 
 const router = express.Router();
 
-router.post('/login', async (req, res) => {
-  const { User_name, Password } = req.body ?? {};
-  if (typeof User_name !== 'string' || !User_name.trim() || User_name.length > 150 ||
-      typeof Password !== 'string' || !Password || Password.length > 512) {
-    return res.status(400).json({ status: 'invalid', message: 'Enter a valid username and password.' });
-  }
-  try {
-    const user = await Users.findOne({ User_name }).lean();
-    if (!user) return res.json({ status: 'notexist' });
-    if (!checkUserPassword(Password,user.Password)) return res.json({ status: 'invalid', message: 'Invalid credentials.' });
-    if (!user.Password.startsWith('scrypt$')) {
-      await Users.updateOne({ _id: user._id, Password: user.Password }, { $set: { Password: hashUserPassword(Password) } });
-    }
-
-    const role = user.role || 'admin';
-    const permissions = permissionsFor(role, user.permissions);
-    const token = generateToken({ id: user._id, username: user.User_name, role, permissions });
-    res.json({
-      status: 'exist',
-      token,
-      role,
-      permissions,
-      userGroup: user.User_group,
-      userMobile: user.Mobile_number,
-    });
-  } catch (e) {
-    console.error('Error during login:', e);
-    res.json({ status: 'fail' });
-  }
-});
+router.post('/login', createWorkspaceLogin({
+  findAccount: username => Users.findOne({ User_name: username }).lean(),
+  checkPassword: checkUserPassword,
+  upgradeLegacyPassword: async (user, password) => {
+    // Use the native collection so a legacy field absent from the Mongoose
+    // schema cannot be stripped from the atomic update predicate.
+    const result = await Users.collection.updateOne({
+      _id: user._id, Password: user.Password,
+      $or: [{ isActive: true }, { isActive: { $exists: false } }],
+    }, { $set: { Password: hashUserPassword(password) } });
+    return result.matchedCount === 1;
+  },
+  mintToken: generateToken,
+  logFailure: () => console.error('Workspace sign-in failed.'),
+}));
 
 // Every signed-in account may obtain its own current server-authoritative session.
 router.get('/session', verifyToken, (req,res)=>{
