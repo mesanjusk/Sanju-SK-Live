@@ -105,12 +105,13 @@ test('imposition popup preflights artwork at trim, preserves paper size, and exp
  const {doc,nodes,loaded,print}=previewWindow(t,{[source]:[3000,1500]});
  const layout={width:254,height:127,pages:[{...p,background:source},{...p,background:source}]};
  const geo=sheetGeometry(layout,{...defaults,cols:1,rows:2,duplex:true,copies:2,markClearance:3,gapY:9});
- assert.equal(printSheetBatch({template:layout},geo,planSides(layout,geo)),true);
+ assert.equal(printSheetBatch({template:layout},geo,planSides(layout,geo),'A1B2C3D4E5'),true);
  await new Promise(setImmediate);
  assert.deepEqual(loaded,[source]);
  assert.equal(nodes.print.disabled,false);
  assert.match(nodes['background-checks'].rows[0].textContent,/300 effective DPI/);
  assert.match(doc.html,/size:457.2mm 304.8mm/);
+ assert.match(doc.html,/<title>SK sheet imposition - A1B2C3D4E5<\/title>/);
  assert.match(doc.html,/blank stock, not bleed/);
  assert.match(doc.html,/long-edge duplex flip/);
  nodes.print.onclick();

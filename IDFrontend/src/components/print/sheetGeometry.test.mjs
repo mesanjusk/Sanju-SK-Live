@@ -88,3 +88,57 @@ test('malformed pages and a single unrenderably dense set fail before a popup is
  const dense=sheetGeometry(denseTemplate,{...defaults,rows:12,cols:12,copies:144,duplex:true,crop:false});
  assert.throws(()=>planSides(denseTemplate,dense),/Reduce rows or columns/);
 });
+
+import {webcrypto} from 'node:crypto';
+import {createPrintCheckpoint,forgetPrintCheckpoint,printResumeIdentity,readPrintCheckpoint,resolvePrintCheckpoint,sameCheckpointSettings,writePrintCheckpoint} from './printCheckpoint.mjs';
+
+const approvedFixture={
+ _id:'aaaaaaaaaaaaaaaaaaaaaaaa',
+ proofRevision:51,printArtworkAllowed:true,currentProofApproved:true,approvalSource:'template',
+ customer:{name:'PRIVATE-PROBE-NAME'},
+ printDesign:{templateSha256:'a'.repeat(64),template:{...t,version:'version-one'},
+  values:{f_test:'PRIVATE-PROBE-ARTWORK'}},
+};
+const checkpointOptions={cryptoApi:webcrypto,now:1_700_000_000_000};
+const checkpointSettings={...defaults,copies:405,duplex:true};
+
+test('checkpoint restores the exact former batch in the same tab and stores no order or customer payload',async()=>{
+ const record=await createPrintCheckpoint(approvedFixture,checkpointSettings,100,checkpointOptions);
+ assert.ok(record);
+ const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k),removeItem:k=>data.delete(k)};
+ assert.equal(writePrintCheckpoint({...record,accidentalPrivateValue:'DO-NOT-SERIALIZE'},storage),true);
+ const text=[...data.values()][0];
+ assert.doesNotMatch(text,/PRIVATE-|DO-NOT|aaaaaaaaaaaaaaaaaaaaaaaa|version-one|proofRevision|customer|authorization/i);
+ const restored=await resolvePrintCheckpoint(structuredClone(approvedFixture),readPrintCheckpoint(storage),checkpointOptions);
+ assert.equal(restored.start,100);
+ assert.equal(restored.reference,record.fingerprint.slice(0,10).toUpperCase());
+ assert.ok(sameCheckpointSettings(restored.settings,checkpointSettings));
+ assert.equal(planSides(t,sheetGeometry(t,restored.settings),restored.start).sheets,2);
+ forgetPrintCheckpoint(storage);
+ assert.equal(readPrintCheckpoint(storage),null);
+});
+
+test('checkpoint cannot supply approval, cross orders or survive a different artwork/revision',async()=>{
+ const record=await createPrintCheckpoint(approvedFixture,checkpointSettings,100,checkpointOptions);
+ for(const current of [
+  {...approvedFixture,printArtworkAllowed:false},
+  {...approvedFixture,currentProofApproved:false},
+  {...approvedFixture,proofRevision:52},
+  {...approvedFixture,_id:'bbbbbbbbbbbbbbbbbbbbbbbb'},
+  {...approvedFixture,approvalSource:'image'},
+  {...approvedFixture,printDesign:{...approvedFixture.printDesign,templateSha256:'b'.repeat(64)}},
+  {...approvedFixture,printDesign:{...approvedFixture.printDesign,template:{...t,version:'version-two'}}},
+ ]) assert.equal(await resolvePrintCheckpoint(current,record,checkpointOptions),null);
+ assert.equal(printResumeIdentity({...approvedFixture,proofRevision:0}),null);
+ assert.equal(printResumeIdentity({...approvedFixture,printDesign:{template:approvedFixture.printDesign.template}}),null);
+ assert.equal(await createPrintCheckpoint({...approvedFixture,proofRevision:0},checkpointSettings,0,checkpointOptions),null);
+});
+
+test('checkpoint expires, rejects altered layout/range, and fails safely when tab storage is blocked',async()=>{
+ const record=await createPrintCheckpoint(approvedFixture,checkpointSettings,100,checkpointOptions);
+ assert.equal(await resolvePrintCheckpoint(approvedFixture,record,{...checkpointOptions,now:checkpointOptions.now+2*60*60*1000+1}),null);
+ assert.equal(await resolvePrintCheckpoint(approvedFixture,{...record,start:99},checkpointOptions),null);
+ assert.equal(await resolvePrintCheckpoint(approvedFixture,{...record,settings:{...record.settings,copies:400}},checkpointOptions),null);
+ assert.equal(writePrintCheckpoint(record,{setItem(){throw Error('blocked')}}),false);
+ assert.equal(readPrintCheckpoint({getItem(){throw Error('blocked')}}),null);
+});

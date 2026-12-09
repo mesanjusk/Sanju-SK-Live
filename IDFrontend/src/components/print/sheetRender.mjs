@@ -28,13 +28,13 @@ export function sheetSvg(design,g,side,prefix,physical=false) {
  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+g.w+' '+g.h+'" width="'+(physical?g.w+'mm':'100%')+'" height="'+(physical?g.h+'mm':'100%')+'" style="display:block;background:white">'+elements+'</svg>';
 }
 
-export function printSheetBatch(design,g,plan) {
+export function printSheetBatch(design,g,plan,reference) {
  if (!plan.sides.length) return false;
  const settings=g.w+' × '+g.h+' mm sheet · 100% / actual size, no print margins, and no fit-to-page.';
  const duplex=g.duplex?' Match the printer’s '+g.flip+'-edge duplex flip; check one test sheet before production.':' Inspect a test sheet before production.';
  const crop=g.crop?' Crop marks are outside trim; reserved clearance is blank stock, not bleed.':' No crop marks or bleed are generated.';
  return openCheckedPrint({
-  title:'SK sheet imposition',paperWidth:g.w,paperHeight:g.h,template:design.template,
+  title:'SK sheet imposition'+(/^[A-F0-9]{10}$/.test(reference)?' - '+reference:''),paperWidth:g.w,paperHeight:g.h,template:design.template,
   pageIndexes:[...new Set(plan.sides.map(side=>side.page))].sort((a,b)=>a-b),
   sections:plan.sides.map((side,i)=>sheetSvg(design,g,side,'sheet-'+i,true)),
   guidance:settings+duplex+crop,
