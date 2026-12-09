@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client";
 
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { hasCustomerDesignRestriction } from "@/lib/invitation-access";
 import { generateInvitationCopy } from "@/lib/ai/generate-copy";
 import {
   invitationWizardSchema,
@@ -157,6 +158,9 @@ export async function publishInvitationAction(
     return { success: false, error: "Invitation not found." };
   }
 
+  if (hasCustomerDesignRestriction(invitation) && !invitation.customerEventDateConfirmedAt) {
+    return { success: false, error: "Confirm your event date before publishing." };
+  }
   const instagramError = await instagramPublishRequirement(invitation.id);
   if (instagramError) return { success: false, error: instagramError };
   // Never block publishing on missing photos — top up to the required

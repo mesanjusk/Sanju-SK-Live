@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { canUseLegacyInvitationDesign } from "@/lib/invitation-access";
 import type { ActionResult } from "@/lib/actions/auth";
 
 const sectionConfigEntrySchema = z.object({
@@ -34,7 +35,7 @@ export async function updateSectionConfigAction(
   const invitation = await db.invitation.findUnique({
     where: { id: parsed.data.invitationId },
   });
-  if (!invitation || invitation.userId !== session.user.id) {
+  if (!invitation || invitation.userId !== session.user.id || !await canUseLegacyInvitationDesign(invitation)) {
     return { success: false, error: "Invitation not found." };
   }
 

@@ -2,8 +2,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { db } from "@/lib/db";
+import { getAdmin } from "@/lib/admin-guard";
+import { CustomerInvitationSetup, CustomerTextEditor } from "@/components/invite/live/customer-text-editor";
+import { customerHeroCanBeStyled } from "@/lib/validations/customer-invitation-text";
 import { getAppUrl } from "@/lib/app-url";
-import { authorizeInvitationAccess } from "@/lib/invitation-access";
+import { authorizeInvitationAccess, hasCustomerDesignRestriction } from "@/lib/invitation-access";
 import { getInvitationById, toInviteRenderData } from "@/lib/get-invite-data";
 import { eventCategoryFor } from "@/lib/event-categories";
 import { INDIC_FONT_VARIABLE_CLASSES } from "@/lib/i18n/fonts";
@@ -24,11 +27,11 @@ export default async function DesignInvitationPage({
   searchParams,
 }: {
   params: Promise<{ invitationId: string }>;
-  searchParams: Promise<{ edit?: string }>;
+  searchParams: Promise<{ edit?: string; text?: string; setup?: string }>;
 }) {
   const { invitationId } = await params;
 
-  const authorized = await authorizeInvitationAccess(invitationId);
+  const authorized = await authorizeInvitationAccess(invitationId, "owner");
   if (!authorized) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-center gap-4 px-4 py-24 text-center">
@@ -53,6 +56,29 @@ export default async function DesignInvitationPage({
         </Button>
       </div>
     );
+  }
+
+  const query = await searchParams;
+  const restricted = query.text === "1"
+    || ((hasCustomerDesignRestriction(invitation) || invitation.status === "PUBLISHED") && !await getAdmin());
+  if (restricted) {
+    if (query.setup === "1" && invitation.status === "DRAFT" && !invitation.isDemo) {
+      return <CustomerInvitationSetup id={invitation.id} slug={invitation.slug}
+        revision={invitation.updatedAt.toISOString()} guest={!invitation.userId}
+        instagramRequired={instagramValidationEnabled()} />;
+    }
+    const { inviteData, themeStyle, sectionConfig } = toInviteRenderData(invitation);
+    return <div className={INDIC_FONT_VARIABLE_CLASSES}>
+      <CustomerTextEditor
+        invite={inviteData}
+        themeStyle={themeStyle}
+        sections={sectionConfig}
+        revision={invitation.updatedAt.toISOString()}
+        canStyle={customerHeroCanBeStyled(invitation.sectionConfig)}
+        canSave={!invitation.isDemo && invitation.status !== "ARCHIVED"}
+        published={invitation.status === "PUBLISHED"}
+      />
+    </div>;
   }
 
   const category = eventCategoryFor(invitation.eventCategory);
@@ -88,7 +114,7 @@ export default async function DesignInvitationPage({
     <div className={`${INDIC_FONT_VARIABLE_CLASSES} guided-editor-shell`}>
       <EditorPolishStyles />
       <LiveEditor
-        initialEditing={(await searchParams).edit === "1"}
+        initialEditing={query.edit === "1"}
         invitationId={invitation.id}
         initialInvite={inviteData}
         initialThemeStyle={themeStyle}

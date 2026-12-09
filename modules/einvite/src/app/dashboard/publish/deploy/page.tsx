@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { hasCustomerDesignRestriction } from "@/lib/invitation-access";
 import QRCode from "qrcode";
 
 import { auth } from "@/lib/auth";
@@ -57,6 +59,9 @@ export default async function DeployPage({
     },
   });
   if (!invitation) return null;
+  if (hasCustomerDesignRestriction(invitation) && invitation.status === "DRAFT" && !invitation.customerEventDateConfirmedAt) {
+    redirect("/design/" + invitation.id + "?text=1&setup=1");
+  }
 
   const appUrl = getAppUrl();
   const liveUrl = invitation.deployment?.customDomain

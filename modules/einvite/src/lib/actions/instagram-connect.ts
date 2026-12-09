@@ -8,7 +8,7 @@ import { instagramValidationEnabled } from "@/lib/instagram-validation";
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "./auth";
 export async function prepareInstagramConnectionAction(invitationId:string): Promise<ActionResult<{message:string;profileUrl:string;dmUrl:string}>> {
- if(!await authorizeInvitationAccess(invitationId)) return {success:false,error:"Invitation not found."};
+ if(!await authorizeInvitationAccess(invitationId, "owner")) return {success:false,error:"Invitation not found."};
  const settings=await db.instagramFlowSettings.findUnique({where:{key:"default"}});
  const profileUrl=settings?.profileUrl || "https://www.instagram.com/sanju.sk.digital/";
  const handle=new URL(profileUrl).pathname.split("/").filter(Boolean)[0];
@@ -17,7 +17,7 @@ export async function prepareInstagramConnectionAction(invitationId:string): Pro
  return {success:true,data:{message:`LINK ${code}`,profileUrl,dmUrl:`https://ig.me/m/${handle}`}};
 }
 export async function checkInstagramConnectionAction(invitationId:string): Promise<ActionResult<{ready:boolean;message:string;username:string|null}>> {
- const invitation=await authorizeInvitationAccess(invitationId);if(!invitation)return {success:false,error:"Invitation not found."};
+ const invitation=await authorizeInvitationAccess(invitationId, "owner");if(!invitation)return {success:false,error:"Invitation not found."};
  if (!instagramValidationEnabled()) {
   return {success:true,data:{ready:true,message:"Instagram validation is temporarily optional. You can publish and share now.",username:null}};
  }

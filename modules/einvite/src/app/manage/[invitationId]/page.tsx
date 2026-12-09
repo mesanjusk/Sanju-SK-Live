@@ -6,7 +6,7 @@ import QRCode from "qrcode";
 
 import { db } from "@/lib/db";
 import { getAppUrl } from "@/lib/app-url";
-import { authorizeInvitationAccess } from "@/lib/invitation-access";
+import { authorizeInvitationAccess, canUseLegacyInvitationDesign } from "@/lib/invitation-access";
 import { resolveInvitationVisibility } from "@/lib/instagram-invitation-visibility";
 import { SiteLogo } from "@/components/brand/site-logo";
 import { GeminiKeyForm } from "@/components/dashboard/gemini-key-form";
@@ -29,7 +29,7 @@ export default async function ManageGuestInvitationPage({
   params: Promise<{ invitationId: string }>;
 }) {
   const { invitationId } = await params;
-  const invitation = await authorizeInvitationAccess(invitationId);
+  const invitation = await authorizeInvitationAccess(invitationId, "owner");
 
   if (!invitation) {
     return (
@@ -46,8 +46,9 @@ export default async function ManageGuestInvitationPage({
     );
   }
 
+  const limited = !await canUseLegacyInvitationDesign(invitation);
   const [media, videoTemplates, videos, pdfThemes, pdfTheme, websiteTheme] =
-    await Promise.all([
+    limited ? ([0, [], [], [], null, null] as const) : await Promise.all([
       db.media.count({ where: { invitationId } }),
       db.videoTemplate.findMany({ orderBy: { sortOrder: "asc" } }),
       db.invitationVideo.findMany({
@@ -98,7 +99,7 @@ export default async function ManageGuestInvitationPage({
             {invitation.groomName || "invitation"}
           </h1>
           <p className="text-muted-foreground text-sm">
-            Manage your invitation, photos, and details.
+            {limited ? "Edit your invitation text, prepare it, or share it." : "Manage your invitation, photos, and details."}
           </p>
         </div>
         <Badge variant={invitation.status === "PUBLISHED" ? "gold" : "secondary"}>
@@ -134,17 +135,20 @@ export default async function ManageGuestInvitationPage({
           <CardTitle>Details</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <p className="text-muted-foreground text-sm">
+          {!limited && <p className="text-muted-foreground text-sm">
             {media} photo(s) in your gallery
-          </p>
+          </p>}
           <Button asChild>
             <Link href={`/design/${invitation.id}`}>Edit invitation</Link>
           </Button>
-          <Button asChild variant="ghost" size="sm">
+          {!limited && <Button asChild variant="ghost" size="sm">
             <Link href={`/create/${invitation.id}/edit`}>
               Prefer a step-by-step form?
             </Link>
-          </Button>
+          </Button>}
+          {limited && invitation.status === "DRAFT" && <Button asChild variant="ghost" size="sm">
+            <Link href={`/design/${invitation.id}?text=1&setup=1`}>Continue to event and publishing</Link>
+          </Button>}
         </CardContent>
       </Card>
 
@@ -187,13 +191,13 @@ export default async function ManageGuestInvitationPage({
       ) : (
         <Card>
           <CardContent className="text-muted-foreground py-8 text-center text-sm">
-            This invitation isn&apos;t published yet. Finish the wizard to verify your
-            WhatsApp number and go live.
+            {limited ? "This invitation isn't published yet. Confirm the date and continue to publishing."
+              : "This invitation isn't published yet. Finish the wizard to verify your WhatsApp number and go live."}
           </CardContent>
         </Card>
       )}
 
-      <Card>
+      {!limited && <><Card>
         <CardHeader>
           <CardTitle>PDF</CardTitle>
         </CardHeader>
@@ -245,10 +249,10 @@ export default async function ManageGuestInvitationPage({
               durationSeconds: t.durationSeconds,
             }))}
             currentTemplateId={invitation.videoTemplateId}
-            jobs={videos}
+            jobs={[...videos]}
           />
         </CardContent>
-      </Card>
+      </Card></>}
     </div>
   );
 }

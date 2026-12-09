@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { canUseLegacyInvitationDesign } from "@/lib/invitation-access";
 import { Music } from "lucide-react";
 
 import { auth } from "@/lib/auth";
@@ -49,10 +51,11 @@ export default async function MediaPage({
     : invitations[0].id;
   const [media, invitation, musicTracks] = await Promise.all([
     db.media.findMany({ where: { invitationId: selectedId }, orderBy: { createdAt: "desc" } }),
-    db.invitation.findUnique({ where: { id: selectedId }, select: { customMusicUrl: true } }),
+    db.invitation.findUnique({ where: { id: selectedId }, select: { customMusicUrl: true, customerEditorMode: true } }),
     db.musicTrack.findMany({ orderBy: { title: "asc" } }),
   ]);
 
+  if (invitation && !await canUseLegacyInvitationDesign(invitation)) redirect("/design/" + selectedId);
   const photos = media.filter((m) => m.type === "IMAGE");
   const videos = media.filter((m) => m.type === "VIDEO");
 

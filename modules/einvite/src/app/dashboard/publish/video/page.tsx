@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { canUseLegacyInvitationDesign } from "@/lib/invitation-access";
 
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -53,6 +55,7 @@ export default async function PublishVideoPage({
     },
   });
   if (!invitation) return null;
+  if (!await canUseLegacyInvitationDesign(invitation)) redirect("/design/" + invitation.id);
   const projectHasKey = Boolean(await getProjectGeminiKey());
 
   return (
