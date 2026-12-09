@@ -14,6 +14,7 @@ import {
 } from "@/lib/validations/admin";
 import { upsertMusicTrackAction } from "@/lib/actions/admin";
 import { Button } from "@/components/ui/button";
+import { SharedAudioPicker } from "@/components/admin/shared-audio-picker";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -121,15 +122,19 @@ export function MusicFormDialog({ track }: { track?: MusicTrackRecord }) {
             <Input {...form.register("artist")} />
           </div>
           <div className="grid gap-1.5">
-            <Label>Upload an audio file (optional)</Label>
+            <Label>Upload MP3, WAV, or FLAC (optional)</Label>
             <Input
               type="file"
-              accept="audio/*"
+              accept=".mp3,.wav,.flac"
               disabled={uploading}
               onChange={(e) => onFileSelected(e.target.files?.[0])}
             />
             {uploading && <p className="text-muted-foreground text-xs">Uploading…</p>}
           </div>
+          <SharedAudioPicker onSelect={asset => {
+            form.setValue("url", asset.originalUrl, { shouldValidate: true });
+            if (!form.getValues("title")) form.setValue("title", asset.name.replace(/\.[^.]+$/, ""));
+          }} />
           <div className="grid gap-1.5">
             <Label>File URL or path</Label>
             <Input placeholder="/music/romantic-instrumental.mp3" {...form.register("url")} />

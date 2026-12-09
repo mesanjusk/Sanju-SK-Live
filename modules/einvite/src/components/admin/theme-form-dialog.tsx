@@ -54,6 +54,7 @@ import {
 import { EVENT_CATEGORIES } from "@/lib/event-categories";
 import { sectionDisplayName } from "@/lib/section-labels";
 import { Button } from "@/components/ui/button";
+import { SharedAudioPicker } from "@/components/admin/shared-audio-picker";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -1055,8 +1056,12 @@ export function ThemeFormDialog({
                 {form.formState.errors.revealVideoUrl && <p role="alert" className="text-xs text-destructive">{form.formState.errors.revealVideoUrl.message}</p>}
               </div>);
   const musicPanel = (<section className="grid gap-3 rounded-2xl border border-violet-200 bg-violet-50/35 p-3">
-                <div className="flex items-center justify-between gap-3"><div><p className="flex items-center gap-2 text-xs font-bold text-[#4b3659]"><Music className="size-4" />Theme music (optional)</p><p className="mt-1 text-[10px] text-muted-foreground">Upload your own audio. It becomes the starting music for new invitations using this theme; customers can replace or remove it.</p></div>{draft.decorAssets?.musicUrl && <Button type="button" variant="ghost" size="sm" onClick={() => { form.setValue("decorAssets.musicUrl", ""); form.setValue("decorAssets.musicName", ""); }}>Remove</Button>}</div>
-                <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed bg-white p-3 text-xs font-semibold"><Upload className="size-4" />{assetUploading === "audio" ? "Uploading music…" : "Upload music (up to 15 MB)"}<input type="file" accept="audio/*" className="hidden" disabled={Boolean(assetUploading)} onChange={(event) => handleMusicUpload(event.target.files?.[0])} /></label>
+                <div className="flex items-center justify-between gap-3"><div><p className="flex items-center gap-2 text-xs font-bold text-[#4b3659]"><Music className="size-4" />Theme music (optional)</p><p className="mt-1 text-[10px] text-muted-foreground">Choose a shared track. It becomes the starting music for new invitations using this theme; customers can replace or remove it.</p></div>{draft.decorAssets?.musicUrl && <Button type="button" variant="ghost" size="sm" onClick={() => { form.setValue("decorAssets.musicUrl", ""); form.setValue("decorAssets.musicName", ""); }}>Remove</Button>}</div>
+                <SharedAudioPicker onSelect={asset => {
+                  form.setValue("decorAssets.musicUrl", asset.originalUrl, { shouldDirty: true, shouldValidate: true });
+                  form.setValue("decorAssets.musicName", asset.name, { shouldDirty: true });
+                }} />
+                {!workspaceMode && <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed bg-white p-3 text-xs font-semibold"><Upload className="size-4" />{assetUploading === "audio" ? "Uploading music…" : "Upload MP3, WAV, or FLAC (up to 15 MB)"}<input type="file" accept=".mp3,.wav,.flac" className="hidden" disabled={Boolean(assetUploading)} onChange={(event) => handleMusicUpload(event.target.files?.[0])} /></label>}
                 <details><summary className="cursor-pointer text-xs text-muted-foreground">Use an existing audio URL</summary><Input className="mt-2" aria-label="Theme music URL" placeholder="https://…/your-audio.mp3" value={draft.decorAssets?.musicUrl ?? ""} onChange={(event) => { form.setValue("decorAssets.musicUrl", event.target.value, { shouldValidate: true }); form.setValue("decorAssets.musicName", "Linked theme music"); }} /></details>
                 {form.formState.errors.decorAssets?.musicUrl && <p role="alert" className="text-xs text-destructive">{form.formState.errors.decorAssets.musicUrl.message}</p>}
                 {draft.decorAssets?.musicUrl ? <ThemeAssetReview kind="audio" url={draft.decorAssets.musicUrl} label={draft.decorAssets.musicName || "Theme music"} /> : <p className="text-xs text-muted-foreground">No music selected</p>}

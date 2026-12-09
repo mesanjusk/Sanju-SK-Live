@@ -18,7 +18,7 @@ test('the default listing remains public, active and image-only; types and exact
     q: '.* Test', type: 'all', folder: ' Wedding / Invitation ', tag: ' Floral ',
     source: 'wedding-pdf', page: '2',
   });
-  assert.deepEqual(filter.resourceType, { $in: ['image', 'video'] });
+  assert.deepEqual(filter.resourceType, { $in: ['image', 'video', 'audio'] });
   assert.deepEqual(filter.name, { $regex: '\\.\\* Test', $options: 'i' });
   assert.equal(filter.folderKey, 'wedding/invitation');
   assert.equal(filter.tagKeys, 'floral');
@@ -27,6 +27,7 @@ test('the default listing remains public, active and image-only; types and exact
   assert.equal(skip, 40);
   assert.deepEqual(parseAssetLibraryQuery({ folder: '/' }).filter.folderKey, { $in: [null, ''] });
   assert.equal(parseAssetLibraryQuery({ type: 'video' }).filter.resourceType, 'video');
+  assert.equal(parseAssetLibraryQuery({ type: 'audio' }).filter.resourceType, 'audio');
   assert.equal(parseAssetLibraryQuery({ page: '9999999999' }).page, 1000);
   assert.throws(() => parseAssetLibraryQuery({ tag: { $ne: 'private' } }), AssetMetadataError);
   assert.throws(() => parseAssetLibraryQuery({ type: 'private' }), AssetMetadataError);

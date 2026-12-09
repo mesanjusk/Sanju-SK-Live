@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { getAdmin } from "@/lib/admin-guard";
-import { isCloudinaryConfigured, uploadAudioBuffer } from "@/lib/media/cloudinary";
+import { isCloudinaryConfigured } from "@/lib/media/cloudinary";
+import { registerStudioAudio } from "@/lib/media/studio-audio-library";
 
 const MAX_BYTES = 15 * 1024 * 1024; // 15MB
 
@@ -23,7 +24,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const formData = await request.formData();
+  const contentLength = Number(request.headers.get('content-length') ?? 0);
+  if (contentLength > MAX_BYTES + 65536) return NextResponse.json({ error: 'File is larger than 15MB.' }, { status: 400 });
+  const formData = await request.formData().catch(() => null);
+  if (!formData) return NextResponse.json({ error: 'An audio upload is required.' }, { status: 400 });
   const file = formData.get("file");
 
   if (!(file instanceof File)) {
@@ -35,12 +39,14 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: "File is larger than 15MB." }, { status: 400 });
+  if (file.size > MAX_BYTES || file.size === 0) {
+    return NextResponse.json({ error: "Choose a nonempty audio file up to 15MB." }, { status: 400 });
   }
 
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const uploaded = await uploadAudioBuffer(buffer, { folder: "wedding-studio/music" });
-
-  return NextResponse.json({ url: uploaded.url });
+  try {
+    const asset = await registerStudioAudio(Buffer.from(await file.arrayBuffer()), file.name);
+    return NextResponse.json({ url: asset.originalUrl, assetId: asset._id }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return NextResponse.json({ error: "Audio was not saved in the shared library. Choose MP3, WAV, or FLAC and try again." }, { status: 502 });
+  }
 }

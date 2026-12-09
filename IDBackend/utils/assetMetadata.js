@@ -43,7 +43,7 @@ export function activeLibraryFilter(resourceType) {
     provider: 'cloudinary',
     visibility: 'public',
     status: 'active',
-    resourceType: resourceType ?? { $in: ['image', 'video'] },
+    resourceType: resourceType ?? { $in: ['image', 'video', 'audio'] },
   };
 }
 
@@ -52,7 +52,7 @@ export function parseAssetLibraryQuery(query = {}) {
   if ([q, type, folderParam, tag, source, pageParam].some(x => x !== undefined && typeof x !== 'string')) {
     invalid('Invalid media filter.');
   }
-  if (type && !['image', 'video', 'all'].includes(type)) invalid('Invalid media type.');
+  if (type && !['image', 'video', 'audio', 'all'].includes(type)) invalid('Invalid media type.');
   const filter = activeLibraryFilter(type === 'all' ? undefined : (type || 'image'));
   if (q?.trim()) {
     const name = textField(q, 80, 'search');

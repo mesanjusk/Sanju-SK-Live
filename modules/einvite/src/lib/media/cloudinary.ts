@@ -223,6 +223,35 @@ export async function uploadAudioBuffer(
   });
 }
 
+export const sharedAudioFormats = ["mp3", "wav", "flac"] as const;
+
+export type SharedAudioUpload = {
+  asset_id: string;
+  public_id: string;
+  secure_url: string;
+  version: number;
+  resource_type: string;
+  type: string;
+  format: string;
+  bytes: number;
+};
+
+// Admin catalogue only. Keep customer audio on its existing separate upload path.
+export async function uploadSharedAudioBuffer(buffer: Buffer, publicId: string) {
+  ensureConfigured();
+  return new Promise<SharedAudioUpload>((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream({
+      public_id: publicId, resource_type: "video", type: "upload",
+      overwrite: false, allowed_formats: [...sharedAudioFormats],
+    }, (error, result) => {
+      if (error || !result) return reject(error ?? new Error("Audio upload failed."));
+      const { asset_id, public_id, secure_url, version, resource_type, type, format, bytes } = result;
+      resolve({ asset_id, public_id, secure_url, version, resource_type, type, format, bytes });
+    });
+    stream.end(buffer);
+  });
+}
+
 export async function deleteImage(
   publicId: string,
   resourceType: "image" | "video" = "image",
