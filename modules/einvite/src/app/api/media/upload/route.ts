@@ -49,8 +49,21 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const uploaded = await uploadImageBuffer(buffer, {
-    folder: `wedding-studio/${invitation.userId ?? invitation.id}`,
+  // Existing originals and the old URL format are deliberately retained.
+  // Enable protected originals only after editor/public/PDF smoke checks.
+  const privateLane = process.env.SK_PRIVATE_EINVITE_PHOTOS === "1";
+  let uploaded;
+  if (privateLane) {
+    const { sniffInvitationPhoto, storePrivateInvitationPhoto } = await import("@/lib/media/private-invitation-photo");
+    if (!sniffInvitationPhoto(buffer)) {
+      return NextResponse.json({ error: "Choose a JPEG or PNG photo for protected uploads." }, { status: 422 });
+    }
+    uploaded = await storePrivateInvitationPhoto(buffer, invitation.id, slot).catch(() => null);
+  } else {
+    uploaded = await uploadImageBuffer(buffer, { folder: `wedding-studio/${invitation.userId ?? invitation.id}` });
+  }
+  if (!uploaded) return NextResponse.json({ error: "Protected photo storage is unavailable. Please try again." }, {
+    status: 503, headers: { "Cache-Control": "private, no-store" },
   });
 
   if (slot !== "gallery") {

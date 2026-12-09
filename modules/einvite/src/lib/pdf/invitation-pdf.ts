@@ -106,14 +106,18 @@ export function resolvePdfDesign(
  * Photos for the PDF, most representative first: the gallery leads (it's
  * what the website's hero and gallery show), then the two portraits.
  */
-async function resolvePhotos(invitation: PdfInvitation): Promise<string[]> {
+async function resolvePhotos(invitation: PdfInvitation, resolveLocal?: (url: string) => Promise<string | null>): Promise<string[]> {
   const candidates = [
     ...invitation.media.filter((item) => item.type === "IMAGE").map((item) => item.url),
     invitation.bridePhoto,
     invitation.groomPhoto,
   ].slice(0, MAX_PDF_PHOTOS);
 
-  return fetchPdfImages(candidates);
+  if (!resolveLocal) return fetchPdfImages(candidates);
+  const photos = await Promise.all(candidates.filter((url): url is string => Boolean(url)).map((url) =>
+    url.startsWith("/") ? resolveLocal(url) : fetchPdfImage(url),
+  ));
+  return photos.filter((photo): photo is string => Boolean(photo));
 }
 
 export function buildThemePdfData(
@@ -195,7 +199,7 @@ async function inlineTemplateBackgrounds(
   );
 }
 
-export async function renderInvitationPdf(invitation: PdfInvitation): Promise<Buffer> {
+export async function renderInvitationPdf(invitation: PdfInvitation, resolveLocalPhoto?: (url: string) => Promise<string | null>): Promise<Buffer> {
   const category = eventCategoryFor(invitation.eventCategory);
 
   // An admin-designed template is a deliberate choice — honour it over the
@@ -216,7 +220,7 @@ export async function renderInvitationPdf(invitation: PdfInvitation): Promise<Bu
     });
   }
 
-  const photos = await resolvePhotos(invitation);
+  const photos = await resolvePhotos(invitation, resolveLocalPhoto);
   const design = resolvePdfDesign(invitation, photos.length > 0);
   return buildThemePdf(design, buildThemePdfData(invitation, photos), category.joiner);
 }
