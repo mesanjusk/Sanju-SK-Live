@@ -97,3 +97,22 @@ test('staff print popup blocks missing sources and never fetches an unsafe URL',
   assert.match(doc.html, /body:not\(\.print-ready\) section\{display:none\}/);
   assert.doesNotMatch(doc.html, /example.com/);
 });
+
+import {defaults,planSides,sheetGeometry} from './sheetGeometry.mjs';
+import {printSheetBatch} from './sheetRender.mjs';
+
+test('imposition popup preflights artwork at trim, preserves paper size, and explains no generated bleed', async t => {
+ const {doc,nodes,loaded,print}=previewWindow(t,{[source]:[3000,1500]});
+ const layout={width:254,height:127,pages:[{...p,background:source},{...p,background:source}]};
+ const geo=sheetGeometry(layout,{...defaults,cols:1,rows:2,duplex:true,copies:2,markClearance:3,gapY:9});
+ assert.equal(printSheetBatch({template:layout},geo,planSides(layout,geo)),true);
+ await new Promise(setImmediate);
+ assert.deepEqual(loaded,[source]);
+ assert.equal(nodes.print.disabled,false);
+ assert.match(nodes['background-checks'].rows[0].textContent,/300 effective DPI/);
+ assert.match(doc.html,/size:457.2mm 304.8mm/);
+ assert.match(doc.html,/blank stock, not bleed/);
+ assert.match(doc.html,/long-edge duplex flip/);
+ nodes.print.onclick();
+ assert.equal(print.mock.callCount(),1);
+});
