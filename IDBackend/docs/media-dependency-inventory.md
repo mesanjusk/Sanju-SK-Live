@@ -1,0 +1,14 @@
+# Bounded media dependency inventory (#116)
+
+Run manually, from `IDBackend`, **after approval of the named database and scope**, with a separate MongoDB account that has read-only access. Set `SK_MEDIA_AUDIT_READ_ONLY_URI` using a protected audit environment; the URI must explicitly name the selected database. Set `CLOUDINARY_CLOUD_NAME` to the shared account's name. Startup/Render does not run this script, and the script never falls back to live application credentials.
+
+```sh
+node scripts/audit-media-dependencies.mjs sanjusk_fresh print 25
+node --test tests/media-dependency-inventory.test.js
+```
+
+Scopes: `library` (library originals, listings, images, videos and banners), `print` (active and historical print templates, order proof attachment and both current and original snapshot backgrounds), `calendar` (artwork originals/previews, product imagery and centre/order logo snapshots), `invitationCatalog` (Wedding PDF covers/pages, website theme/section imagery, reveal video, music, gallery artwork and video template covers), `invitationPersonal` (personal photos, gallery, generated video, audio and intro clip variants). Database modes use identical unified collection naming; standalone legacy services are not read by this tool.
+
+This is a bounded classification sample, not a reference-integrity or ownership proof. Each known collection reads the first 1–250 documents in indexed _id order, at most one extra row to detect a cap, one document per batch, only known leaves, and at most 100 entries in each projected array or dynamic section map. An empty result is not evidence that a collection exists or contains no dependencies. Counts are occurrences, not unique assets. Cloudinary labels classify delivery URL shape, not verified provider ownership, privacy, access, or original-byte integrity. Identifiers are counted but never joined; links are never fetched. Calendar BSON bytes are read only for presence checks, not exported. Only collection/field labels and aggregate counters are emitted; no row IDs, raw URLs, customer fields, media bytes or driver exception details are printed. Keep the aggregate report restricted to authorized operators.
+
+Do not use any output as authorization to archive or delete. Remaining safety gates include the legacy standalone databases and external links, static repository/deployment assets, reverse lookup of stored URLs (including Cloudinary transforms, aliases and versions) and scoped identifiers, URLs inside undeclared/legacy JSON paths, an exhaustive audit against a consistent read-only snapshot, and proof of cutover/rollback. Publicly delivered customer media still belongs to its original customer scope and must not be deduplicated into a staff library. No migration, deletion, archive or provider API calls are implemented here.
