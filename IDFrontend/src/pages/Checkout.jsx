@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Link,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
 import {FaArrowLeft,FaWhatsapp,FaCheckCircle} from 'react-icons/fa';
 import api from '../api';
@@ -6,6 +6,7 @@ import {trackAnalyticsEvent} from '../hooks/useAnalytics';
 import SEO from '../components/SEO';
 import DesignEditor from '../components/print/DesignEditor';
 import { clearDesignDraft, loadDesignDraft } from '../components/print/designDraft.mjs';
+import { getBrowserQuoteAttempt, orderQuoteWhatsApp } from '../components/print/quoteHandoff.mjs';
 import '../styles/pinterest-responsive-2026.css';
 
 export function sortedQuantityTiers(product){
@@ -66,6 +67,7 @@ function ProductCheckout({ productId, queryQuantity }) {
   const [imageIndex,setImageIndex]=useState(0),[customerOpen,setCustomerOpen]=useState(false);
   const [custom,setCustom]=useState({size:'',material:'',deadline:'',artworkNotes:''});
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[completion,setCompletion]=useState(null);
+  const currentAttempt=useRef(null),saving=useRef(false);
   useEffect(()=>{
     if(productId)trackAnalyticsEvent('checkout_start',{productId});
   },[productId]);
@@ -111,17 +113,6 @@ function ProductCheckout({ productId, queryQuantity }) {
 
   const accurateTotal=estimate&&!estimate.needsQuote&&estimate.quantity===quantity&&
     Number.isSafeInteger(estimate.totalPaise)?estimate.totalPaise:null;
-  const waLink='https://wa.me/919372333633?text='+encodeURIComponent(
-    'Hi SANJU SK Digital, please quote for '+(product?.title||'this design')+
-    '\nDesign: https://www.sanjusk.in/products/'+productId+
-    '\nQuantity: '+(validQuantity?quantity:'Please confirm')+
-    (form.name.trim()?'\nName: '+form.name.trim():'')+
-    (form.phone.trim()?'\nMobile: '+form.phone.trim():'')+
-    (custom.size?'\nSize: '+custom.size:'')+
-    (custom.material?'\nMaterial: '+custom.material:'')+
-    (custom.artworkNotes?'\nArtwork: '+custom.artworkNotes:'')+
-    '\nPlease confirm final price, artwork and delivery.');
-
   const selectQuantity=value=>{setQuantityTouched(true);setQty(String(Math.max(1,Math.min(100000,Number(value)||1))));};
   const buyer={...form,name:form.name.trim(),phone:form.phone.trim(),address:form.address.trim()};
   const customization={...custom,artworkNotes:[custom.artworkNotes,form.instructions].filter(Boolean).join(' · ').slice(0,500)};
@@ -136,20 +127,45 @@ function ProductCheckout({ productId, queryQuantity }) {
     if(!product||!validQuantity)throw Error('Select a valid design and quantity.');
     const missing=template?.pages.flatMap(page=>page.fields).find(field=>field.required&&!String(values[field.id]??field.defaultValue??'').trim());
     if(missing)throw Error('Please complete '+missing.label+' using the editing buttons.');
-    const r=await api.post('/api/orders/enquiries',
-      {productId,quantity,customer:buyer,customization,...(template?{personalisation:{version:template.version,values}}:{})},{timeout:25000});
-    if(!r.data?.orderRef||!r.data?.trackingToken)throw Error('Order reference missing.');
+    const input={productId,quantity,customer:buyer,customization,
+      ...(template?{personalisation:{version:template.version,values}}:{})};
+    const scoped=template&&api.defaults.baseURL==='/_sk-store';
+    let attempt;
+    if(scoped){
+      attempt=getBrowserQuoteAttempt(currentAttempt.current,input);
+      currentAttempt.current=attempt;
+      if(!attempt.scope){
+        const {data}=await api.post('/api/orders/enquiries/browser-session',{}, {timeout:10000});
+        if(typeof data?.scope!=='string'||!/^[a-f0-9]{64}$/.test(data.scope))
+          throw Error('Unable to start a private browser quote.');
+        attempt.scope=data.scope;
+      }
+    }
+    let r;
+    try{
+      r=await api.post('/api/orders/enquiries',{
+        ...input,...(attempt?{browserQuote:{scope:attempt.scope,requestId:attempt.requestId}}:{})
+      },{timeout:25000});
+    }catch(e){
+      if(attempt&&(!e.response||e.response.status>=500))attempt.uncertain=true;
+      throw e;
+    }
+    if(!r.data?.orderRef||!r.data?.trackingToken){
+      if(attempt)attempt.uncertain=true;
+      throw Error('Quote confirmation was interrupted. Retry without changing your details.');
+    }
     if (template) clearDesignDraft(productId, template, values);
     trackAnalyticsEvent('quote_request',{productId});
-    setCompletion({ref:r.data.orderRef,token:r.data.trackingToken});
+    setCompletion({ref:r.data.orderRef,token:r.data.trackingToken,productId,quantity});
+    currentAttempt.current=null;
   }
   async function submit(event){
     event.preventDefault();
-    if(busy)return;
-    setBusy(true);setError('');
+    if(saving.current)return;
+    saving.current=true;setBusy(true);setError('');
     try{await saveEnquiry();}
     catch(e){setError(e.response?.data?.message||e.message||'Could not save your order. Please retry.');}
-    finally{setBusy(false);}
+    finally{saving.current=false;setBusy(false);}
   }
   if(completion)return <main className="sk-commerce-checkout sk-commerce-checkout-compact">
     <SEO title="Order request received" pathname="/checkout" noIndex/>
@@ -159,7 +175,9 @@ function ProductCheckout({ productId, queryQuantity }) {
       <p>Continue to WhatsApp and send your order reference to the studio. Pricing, artwork and payment will be confirmed there.</p>
       <p>Order reference: <strong>{completion.ref}</strong></p>
       <p>Keep this private tracking link — anyone who has it can check your order, edit the design while it is being prepared, and approve artwork.</p>
-      <a className="sk-checkout-whatsapp" href={waLink+encodeURIComponent('\nOrder reference: '+completion.ref)} target="_blank" rel="noopener noreferrer"><FaWhatsapp/> Send order on WhatsApp</a>
+      <a className="sk-checkout-whatsapp" href={orderQuoteWhatsApp({
+        reference:completion.ref,productId:completion.productId,quantity:completion.quantity,
+      })} target="_blank" rel="noopener noreferrer"><FaWhatsapp/> Send order on WhatsApp</a>
       <Link to={trackUrl(completion.ref,completion.token)}>Track order & edit design</Link>
       <Link to="/">More designs</Link>
     </section>
@@ -170,7 +188,7 @@ function ProductCheckout({ productId, queryQuantity }) {
   return <main className="sk-commerce-checkout sk-commerce-checkout-compact sk-personalise-checkout">
     <SEO title="Personalise & order" pathname="/checkout" noIndex/>
     <header className="sk-checkout-header">
-      <button type="button" aria-label="Back to design" onClick={()=>navigate(-1)}><FaArrowLeft/></button>
+      <button type="button" aria-label="Back to design" onClick={()=>navigate(productId?'/products/'+encodeURIComponent(productId):'/')}><FaArrowLeft/></button>
       <div><small>SK DIGITAL</small><h1>{product?.title||'Personalise your design'}</h1></div>
     </header>
     <div className="sk-personalise-stage">

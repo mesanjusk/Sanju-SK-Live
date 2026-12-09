@@ -17,7 +17,8 @@ export function canPerformOrderAction(user,action,value){
 }
 export function orderForWorkspace(order,user){
  const row=typeof order?.toObject==='function'?order.toObject():{...order};
- delete row.trackingTokenHash;delete row.originalPrintDesign;
+ delete row.trackingTokenHash;delete row.originalPrintDesign;delete row.originalQuoteCustomization;
+ delete row.browserQuoteRequestKey;delete row.browserQuoteFingerprint;
  if(!canManageOrderFinance(user)){
   for(const key of ['unitPrice','basePaise','taxPaise','deliveryPaise','amountPaise','taxIncluded','currency','quotedAmountPaise','offlineCollectedPaise','offlinePaymentReference','gatewayOrderId','gatewayPaymentId','refundRecords','refundedPaise','paidAt','status'])delete row[key];
   row.history=(row.history||[]).filter(h=>!/(payment|quotation|refund|gateway|collection)/i.test(h.event||''));

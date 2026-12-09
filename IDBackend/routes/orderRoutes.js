@@ -6,6 +6,9 @@ import Listing from '../models/Listing.js';
 import Order from '../models/Order.js';
 import Users from '../models/User.js';
 import {snapshotTemplate} from '../utils/printTemplate.js';
+import {BrowserQuoteConflict,hasUniqueQuoteRequestIndex,issueQuoteSession,prepareBrowserQuote,
+  quoteCookie,quoteSameOrigin,quoteSessionLifetime,readQuoteCookie,sanitizeQuotePersonalisation,
+  saveOrReplayBrowserQuote,verifyQuoteSession} from '../utils/browserQuote.js';
 import {isPaymentSignatureValid,secureEqualHex} from '../utils/commerce.js';
 import {verifyToken} from '../utils/authMiddleware.js';
 import {getPricingPolicy,calculateFinalPricing} from '../utils/orderPricing.js';
@@ -90,37 +93,95 @@ router.get('/estimate',throttle,async(req,res)=>{
   }catch(e){res.status(422).json({message:cleanInput(e.message,120)});}
 });
 
+const quoteOriginAllowed=req=>quoteSameOrigin(req.get('origin'),process.env.PUBLIC_ORIGIN);
+const getQuoteSession=req=>verifyQuoteSession(readQuoteCookie(req.get('cookie')),process.env.JWT_SECRET);
+
+router.post('/enquiries/browser-session',throttle,(req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  if(!quoteOriginAllowed(req))return res.sendStatus(403);
+  if(!process.env.JWT_SECRET)return res.status(503).json({message:'Browser quote sessions are unavailable.'});
+  const existing=getQuoteSession(req);
+  if(existing)return res.json({scope:existing.scope});
+  const issued=issueQuoteSession(process.env.JWT_SECRET);
+  res.cookie(quoteCookie,issued.cookie,{
+    path:'/',httpOnly:true,secure:true,sameSite:'strict',maxAge:quoteSessionLifetime*1000,
+  });
+  res.status(201).json({scope:issued.scope});
+});
+
+async function captureEnquiry({productId,quantity,client,custom,personalisation,browser}){
+  const product=await Listing.findOne({_id:productId,active:{$ne:false},published:{$ne:false}}).lean();
+  if(!product)throw Object.assign(Error('Design unavailable.'),{quoteStatus:404});
+  const doc=await mongoose.connection.db.collection('print_templates').findOne({_id:product._id});
+  let printDesign;
+  try{printDesign=snapshotTemplate(doc?.template,personalisation);}
+  catch(e){throw Object.assign(e,{quoteStatus:409});}
+  if(browser&&!printDesign)throw Object.assign(Error('Review the live design before saving.'),{quoteStatus:409});
+  let price={unitPrice:0,basePaise:0,finalAmountPaise:null,taxPaise:0,deliveryPaise:0};
+  try{price=calculateFinalPricing(product,Number(quantity));}catch{}
+  const access=browser?{token:browser.trackingToken,hash:hashTrackingToken(browser.trackingToken)}:makeTrackingToken();
+  const order=new Order({
+    listing:product._id,title:cleanInput(product.title,200),
+    quantity:Number(quantity),unitPrice:price.unitPrice||0,
+    basePaise:price.basePaise||0,taxPaise:price.taxPaise||0,
+    deliveryPaise:price.deliveryPaise||0,amountPaise:price.finalAmountPaise||0,
+    customer:client,customization:custom,...(printDesign?{printDesign}:{}),
+    ...(browser?{browserQuoteRequestKey:browser.key,browserQuoteFingerprint:browser.fingerprint,
+      originalPrintDesign:printDesign,originalQuoteCustomization:custom}:{}),
+    trackingTokenHash:access.hash,status:'pending_quote',workflowStatus:'new_order'
+  });
+  history(order,'enquiry_created','Quotation requested through the website');
+  await order.save();
+  return {order,trackingToken:access.token};
+}
+
 // Save a quote enquiry as an order even while the merchant payment gateway is disabled.
 router.post('/enquiries',throttle,async(req,res)=>{
-  const {productId,quantity,customer,customization,personalisation}=req.body||{};
+  res.set('Cache-Control','private, no-store');
+  const {productId,quantity,customer,customization,personalisation,browserQuote}=req.body||{};
   if(!reqOrder(productId,quantity))return res.status(400).json({message:'Invalid design or quantity.'});
   let client,custom;
   try{client=cleanCustomer(customer);custom=cleanCustomization(customization);}
   catch(e){return res.status(400).json({message:e.message});}
   try{
-    const product=await Listing.findOne({_id:productId,active:{$ne:false},published:{$ne:false}}).lean();
-    if(!product)return res.status(404).json({message:'Design unavailable.'});
-    const doc=await mongoose.connection.db.collection('print_templates').findOne({_id:product._id});
-    let printDesign;try{printDesign=snapshotTemplate(doc?.template,personalisation)}catch(e){return res.status(409).json({message:e.message})}
-    let price={unitPrice:0,basePaise:0,finalAmountPaise:null,taxPaise:0,deliveryPaise:0};
-    try{price=calculateFinalPricing(product,Number(quantity));}catch{}
-    const access=makeTrackingToken();
-    const order=new Order({
-      listing:product._id,title:cleanInput(product.title,200),
-      quantity:Number(quantity),unitPrice:price.unitPrice||0,
-      basePaise:price.basePaise||0,taxPaise:price.taxPaise||0,
-      deliveryPaise:price.deliveryPaise||0,amountPaise:price.finalAmountPaise||0,
-      customer:client,customization:custom,...(printDesign?{printDesign}:{}),trackingTokenHash:access.hash,status:'pending_quote',
-      workflowStatus:'new_order'
-    });
-    history(order,'enquiry_created','Quotation requested through the website');
-    await order.save();
+    if(browserQuote!==undefined){
+      const session=quoteOriginAllowed(req)?getQuoteSession(req):null;
+      if(!session)return res.status(403).json({message:'This browser quote session has expired. Check with the studio before saving it again.'});
+      let fields;
+      try{fields=sanitizeQuotePersonalisation(personalisation);}
+      catch(e){return res.status(400).json({message:e.message});}
+      const attempt=prepareBrowserQuote(session,browserQuote,process.env.JWT_SECRET,{
+        productId:String(productId).toLowerCase(),quantity:Number(quantity),customer:client,
+        customization:custom,personalisation:fields,
+      });
+      if(!attempt)return res.status(403).json({message:'This request does not belong to the current browser quote session.'});
+      // Embedded legacy runs may disable automatic indexes. Never allow a
+      // new browser-owned request without verifying the real unique barrier.
+      const indexes=await Order.collection.listIndexes({maxTimeMS:1800}).toArray();
+      if(!hasUniqueQuoteRequestIndex(indexes))
+        return res.status(503).json({message:'Safe quote saving is temporarily unavailable; try again later.'});
+      const result=await saveOrReplayBrowserQuote({
+        attempt,
+        lookup:key=>Order.collection.findOne({browserQuoteRequestKey:key},
+          {projection:{_id:1,status:1,browserQuoteFingerprint:1}}),
+        create:async()=>(await captureEnquiry({productId,quantity,client,custom,
+          personalisation:fields,browser:attempt})).order,
+      });
+      // No notification is sent on save or replay; the customer opens WhatsApp explicitly.
+      return res.status(result.created?201:200).json({orderRef:String(result.order._id),
+        trackingToken:attempt.trackingToken,status:result.order.status??'pending_quote',replayed:!result.created,
+        message:'Your quotation request has been saved.'});
+    }
+    const {order,trackingToken}=await captureEnquiry({productId,quantity,client,custom,personalisation});
     await notifyMIS(order,'order.enquiry.created');
-    res.status(201).json({orderRef:String(order._id),trackingToken:access.token,
+    return res.status(201).json({orderRef:String(order._id),trackingToken,
       status:'pending_quote',message:'Your quotation request has been saved.'});
   }catch(e){
-    console.error('Order enquiry could not be saved',cleanInput(e.message,120));
-    res.status(503).json({message:'Unable to save your request. Please contact our studio on WhatsApp.'});
+    if(e instanceof BrowserQuoteConflict)return res.status(409).json({message:e.message});
+    if([404,409].includes(e.quoteStatus))return res.status(e.quoteStatus).json({message:e.message});
+    // Never print database errors containing key values or customer input.
+    console.error('Order enquiry could not be saved');
+    return res.status(503).json({message:'Unable to save your request. Please contact our studio on WhatsApp.'});
   }
 });
 
@@ -304,6 +365,11 @@ router.get('/',staff,async(req,res)=>{
   const page=pageInteger(req.query.page,1,10000),limit=pageInteger(req.query.limit,50,100);
   const filters=orderTaskScope(req.user,req.query.taskScope);
   if(!filters)return res.sendStatus(403);
+  if(req.query.reference!==undefined){
+    if(typeof req.query.reference!=='string'||!/^[a-f0-9]{24}$/i.test(req.query.reference))
+      return res.status(400).json({message:'Enter a valid complete order reference.'});
+    filters._id=req.query.reference;
+  }
   if(req.query.workflowStatus && [
     'new_order','design_in_progress','awaiting_approval','ready_for_print',
     'in_print','post_print','ready','delivered','on_hold','cancelled'

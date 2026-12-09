@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import {quoteRequestIndex} from '../utils/browserQuote.js';
 
 const taskSnapshot=new mongoose.Schema({
   staffId:{type:String,default:null},staffName:String,priority:String,dueDate:String,
@@ -28,6 +29,9 @@ const OrderSchema=new mongoose.Schema({
     address:{type:String,default:''},instructions:{type:String,default:''}
   },
   originalPrintDesign:{ type:mongoose.Schema.Types.Mixed, select:false },
+  originalQuoteCustomization:{type:mongoose.Schema.Types.Mixed,select:false},
+  browserQuoteRequestKey:{type:String,select:false},
+  browserQuoteFingerprint:{type:String,select:false},
   printDesign:{type:mongoose.Schema.Types.Mixed,default:undefined},
   approvalSource:{type:String,enum:['template','image'],default:'image'},
   customization:{
@@ -68,6 +72,7 @@ const OrderSchema=new mongoose.Schema({
 },{timestamps:true,optimisticConcurrency:true});
 OrderSchema.index({createdAt:-1,workflowStatus:1});
 OrderSchema.index({trackingTokenHash:1},{sparse:true});
+OrderSchema.index({browserQuoteRequestKey:1},{name:quoteRequestIndex,sparse:true,unique:true});
 OrderSchema.index({'customer.phone':1,_id:-1});
 OrderSchema.index({assignedStaffId:1,createdAt:-1,_id:-1});
 export default mongoose.model('CommerceOrder',OrderSchema);
