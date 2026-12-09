@@ -1,11 +1,26 @@
 import { NextResponse } from 'next/server';
-import { snapshotDb, publicCatalogue } from '@/lib/sk-snapshot.mjs';
+import { snapshotDb, publicCatalogue, publicNativeProductPage } from '@/lib/sk-snapshot.mjs';
+import { nativeProductPage, parseNativeProductQuery } from '@/lib/sk-catalogue-cards.mjs';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export async function GET() {
+export async function GET(request) {
   const headers = { 'Cache-Control': 'no-store' };
+  const params = request.nextUrl.searchParams;
+  const discovery = params.get('view') === 'native-products';
+  if(discovery){
+    const query=parseNativeProductQuery(params);
+    if(!query)return NextResponse.json({error:'Invalid studio, search or page.'}, {status:400,headers});
+    if (process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.SK_FRESH_DATABASE_URI) {
+      return NextResponse.json(nativeProductPage({},query),{headers});
+    }
+    try{
+      return NextResponse.json(await publicNativeProductPage(await snapshotDb(),query),{headers});
+    }catch{
+      return NextResponse.json({error:'Studio products temporarily unavailable.'},{status:503,headers});
+    }
+  }
   if (process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.SK_FRESH_DATABASE_URI) {
     return NextResponse.json({ themes: [], calendars: [] }, { headers });
   }

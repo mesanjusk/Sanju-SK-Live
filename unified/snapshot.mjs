@@ -2,6 +2,7 @@ import 'server-only';
 import {MongoClient,ObjectId} from 'mongodb';
 import {withSeoSlug} from './sk-product-seo.mjs';
 import {defaultPrices} from '../app/(calendar)/lib/orders.mjs';
+import {nativeProductPage,nativeProductSearch} from './sk-catalogue-cards.mjs';
 const uri=()=>process.env.SK_SNAPSHOT_URI;
 export async function snapshotDb(){
  if(!uri())throw Error('Snapshot connection not configured');
@@ -59,22 +60,31 @@ export async function publicCalendars(db) {
 
 }
 
-export async function publicThemes(db) {
- const themes = await db.collection('einvite_themes').find({isPublished:true,type:'WEBSITE'},
+function nativeSearch(options) {
+ const search=nativeProductSearch(options?.query);
+ if(!search)return {};
+ return search.id?{_id:new ObjectId(search.id)}:{name:{$regex:search.literal,$options:'i'}};
+}
+
+export async function publicThemes(db, options) {
+ let cursor = db.collection('einvite_themes').find({isPublished:true,type:'WEBSITE',...nativeSearch(options)},
   {projection:{name:1,slug:1,eventCategory:1,previewImage:1,isPremium:1}})
-  .sort({sortOrder:1,_id:1}).toArray();
+  .sort({sortOrder:1,_id:1});
+ if(options)cursor=cursor.skip(options.offset).limit(options.limit).maxTimeMS(5000);
+ const themes=await cursor.toArray();
  return themes.map(mapTheme);
 }
 
-async function publicWeddingPdfs(db) {
+async function publicWeddingPdfs(db, options) {
  const themes = await db.collection('einvite_themes').aggregate([
-  {$match:{type:'PDF',isPublished:true}},
+  {$match:{type:'PDF',isPublished:true,...nativeSearch(options)}},
   {$sort:{sortOrder:1,_id:1}},
   {$lookup:{from:'einvite_templates',localField:'_id',foreignField:'themeId',as:'layout',
    pipeline:[{$sort:{createdAt:1}},{$limit:1},{$project:{pages:1}}]}},
   {$match:{'layout.0.pages.0':{$exists:true}}},
+  ...(options ? [{$skip:options.offset},{$limit:options.limit}] : []),
   {$project:{name:1,previewImage:1,pageCount:{$size:{$arrayElemAt:['$layout.pages',0]}}}},
- ]).toArray();
+ ], options ? {maxTimeMS:5000} : {}).toArray();
  return themes.map(theme => ({ id:String(theme._id), name:text(theme.name), pageCount:theme.pageCount,
   image:publicThemeImage(theme.previewImage) || (/^\/wedding-pdfs\/covers\/(floral|royal)\.svg$/.test(theme.previewImage || '') ? theme.previewImage : null) }));
 }
@@ -82,6 +92,18 @@ async function publicWeddingPdfs(db) {
 export async function publicCatalogue(db) {
  const [themes, calendars, weddingPdfs] = await Promise.all([publicThemes(db), publicCalendars(db), publicWeddingPdfs(db)]);
  return { themes, calendars, weddingPdfs };
+}
+export async function publicNativeProductPage(db,options){
+ const {source,query,offset,limit}=options;
+ if(source==='calendar'){
+  const needle=query.toLowerCase();
+  const calendars=(await publicCalendars(db)).filter(({type,format})=>[
+   type+' calendar',type+':'+format,'calendar:'+type+':'+format,format+'-page front & back'
+  ].some(value=>value.includes(needle))).slice(offset,offset+limit);
+  return nativeProductPage({calendars},options);
+ }
+ if(source==='wedding-pdf')return nativeProductPage({weddingPdfs:await publicWeddingPdfs(db,options)},options);
+ return nativeProductPage({themes:await publicThemes(db,options)},options);
 }
 export async function readiness(db){
  const manifest=await db.collection('__sk_migration_manifest').find({_id:{$in:['snapshot:website','snapshot:calendar','snapshot:einvite']}},{projection:{state:1,verifiedAt:1}}).toArray();

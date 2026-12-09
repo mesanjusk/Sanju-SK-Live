@@ -36,3 +36,17 @@ This phase does not expose variants to buyers or use their planned prices at che
 The admin UI, buyer selection, order snapshot and native Calendar/E-Invite/Wedding PDF
 mapping are follow-up phases; existing storefront checkout and all legacy links and
 prices continue to work through their present contracts.
+
+## Native studio product discovery
+
+In the unified workspace, **Products → Studio products** reads published Calendar,
+Wedding PDF and E-Invite entries from the same public projections used by the storefront.
+It does not copy or link MongoDB records. The stable references are
+`calendar:<table|wall>:<3|6>`, `wedding-pdf:<theme-id>` and `invitation:<theme-id>`.
+They resolve to existing public links, not new routes. Editing still takes place in the
+appropriate studio; no legacy checkout prices, centre links, payment settings or orders
+are changed.
+
+`GET /api/sk-unified/catalogue?view=native-products&source=calendar&page=1&q=table`
+returns at most 24 safe public references from one studio, with stable sort, a bounded
+offset and a literal search. The default public catalogue response is unchanged.
