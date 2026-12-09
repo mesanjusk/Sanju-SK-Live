@@ -5,7 +5,7 @@ import api from '../api';
 import {trackAnalyticsEvent} from '../hooks/useAnalytics';
 import SEO from '../components/SEO';
 import DesignEditor from '../components/print/DesignEditor';
-import { clearDesignDraft, loadDesignDraft } from '../components/print/designDraft.mjs';
+import { clearDesignDraft, loadDesignDraft, loadDesignStyles } from '../components/print/designDraft.mjs';
 import { getBrowserQuoteAttempt, orderQuoteWhatsApp } from '../components/print/quoteHandoff.mjs';
 import '../styles/pinterest-responsive-2026.css';
 
@@ -50,6 +50,7 @@ function ProductCheckout({ productId, queryQuantity }) {
   const [estimateLoading,setEstimateLoading]=useState(false);
   const [form,setForm]=useState({name:'',phone:'',address:'',instructions:''});
   const [template,setTemplate]=useState(null),[values,setValues]=useState({}),[templateState,setTemplateState]=useState('loading');
+  const [styles,setStyles]=useState({});
   useEffect(() => {
     const controller = new AbortController();
     api.get('/api/print-templates/' + encodeURIComponent(productId), {
@@ -57,7 +58,10 @@ function ProductCheckout({ productId, queryQuantity }) {
     }).then(({ data }) => {
       if (controller.signal.aborted) return;
       setTemplate(data.template);
-      if (data.template) setValues(loadDesignDraft(productId, data.template, location.state?.designDraft));
+      if(data.template){
+        setValues(loadDesignDraft(productId,data.template,location.state?.designDraft));
+        setStyles(loadDesignStyles(productId,data.template,location.state?.designDraft));
+      }else setStyles({});
       setTemplateState('ready');
     }).catch(() => {
       if (!controller.signal.aborted) setTemplateState('error');
@@ -128,7 +132,7 @@ function ProductCheckout({ productId, queryQuantity }) {
     const missing=template?.pages.flatMap(page=>page.fields).find(field=>field.required&&!String(values[field.id]??field.defaultValue??'').trim());
     if(missing)throw Error('Please complete '+missing.label+' using the editing buttons.');
     const input={productId,quantity,customer:buyer,customization,
-      ...(template?{personalisation:{version:template.version,values}}:{})};
+      ...(template?{personalisation:{version:template.version,values,styles}}:{})};
     const scoped=template&&api.defaults.baseURL==='/_sk-store';
     let attempt;
     if(scoped){
@@ -166,7 +170,7 @@ function ProductCheckout({ productId, queryQuantity }) {
         'Quote confirmation was interrupted. Please ask the studio to check before submitting again.':
         'Quote confirmation was interrupted. Retry without changing your details.');
     }
-    if (template) clearDesignDraft(productId, template, values);
+    if(template)clearDesignDraft(productId,template,values,styles);
     trackAnalyticsEvent('quote_request',{productId});
     setCompletion({ref:r.data.orderRef,token:r.data.trackingToken,productId,quantity});
     currentAttempt.current=null;
@@ -205,7 +209,8 @@ function ProductCheckout({ productId, queryQuantity }) {
     </header>
     <div className="sk-personalise-stage">
       {(loading||templateState==='loading')?<div className="sk-personalise-skeleton" role="status" aria-label="Loading design"/>:
-        template?<DesignEditor key={template.version} productId={productId} template={template} values={values} onChange={setValues} inCheckout disabled={busy}/>:
+        template?<DesignEditor key={template.version} productId={productId} template={template} values={values} onChange={setValues}
+          styles={styles} onStylesChange={setStyles} inCheckout disabled={busy}/>:
         <>{images.length>0&&<img className="sk-personalise-artwork" src={images[activeImage]} alt={product?.title||'Product artwork'}/>}
           {images.length>1&&<><div className="sk-personalise-nav">
             <button type="button" aria-label="Previous artwork" onClick={()=>setImageIndex((activeImage+images.length-1)%images.length)}>‹</button>

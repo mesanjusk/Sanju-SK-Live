@@ -109,3 +109,16 @@ test('an uncertain legacy fallback never retries a mutable quote',()=>{
   assert.throws(()=>getBrowserQuoteAttempt(attempt,input,()=>'retry'),/check before submitting/);
   assert.throws(()=>getBrowserQuoteAttempt(attempt,{...input,quantity:41},()=>'retry'),/check before submitting/);
 });
+test('style-only text choices affect the pending quote fingerprint, while layout overrides are rejected',()=>{
+  const {issued,session}=sample();
+  const base={scope:issued.scope,requestId};
+  const styled=sanitizeQuotePersonalisation({...fields,styles:{f_first:{color:'#FF00AA',bold:false}}});
+  assert.deepEqual(styled.styles,{f_first:{color:'#ff00aa',bold:false}});
+  const a=prepareBrowserQuote(session,base,secret,payload);
+  const b=prepareBrowserQuote(session,base,secret,{...payload,personalisation:styled});
+  assert.equal(a.key,b.key);
+  assert.notEqual(a.fingerprint,b.fingerprint);
+  assert.deepEqual(sanitizeQuotePersonalisation({...fields,styles:{}}),payload.personalisation);
+  assert.throws(()=>sanitizeQuotePersonalisation({...fields,styles:{f_first:{x:51}}}));
+  assert.throws(()=>sanitizeQuotePersonalisation({...fields,width:100}));
+});

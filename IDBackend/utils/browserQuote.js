@@ -1,4 +1,5 @@
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
+import {normalizeCustomerStyleOverrides} from './printTemplate.js';
 
 export const quoteCookie='__Host-sk-quote';
 export const quoteSessionLifetime=24*60*60;
@@ -54,12 +55,16 @@ export function sanitizeQuotePersonalisation(input){
   if(!input||typeof input!=='object'||Array.isArray(input)||typeof input.version!=='string'||
      !revision.test(input.version)||!input.values||typeof input.values!=='object'||Array.isArray(input.values))
     throw Error('Review the current personalised design before saving.');
+  if(Object.keys(input).some(key=>!['version','values','styles'].includes(key)))
+    throw Error('Review the editable fields before saving.');
   const fields=Object.keys(input.values).sort();
   if(fields.length>80||fields.some(id=>!/^f_[a-zA-Z0-9_-]{1,60}$/.test(id)||
     typeof input.values[id]!=='string'||input.values[id].length>300||
     /[\u0000-\u001f\u007f]/.test(input.values[id])))
     throw Error('Review the editable fields before saving.');
-  return {version:input.version,values:Object.fromEntries(fields.map(id=>[id,input.values[id]]))};
+  const styles=normalizeCustomerStyleOverrides(input.styles);
+  return {version:input.version,values:Object.fromEntries(fields.map(id=>[id,input.values[id]])),
+    ...(Object.keys(styles).length?{styles}:{})};
 }
 export function hasUniqueQuoteRequestIndex(indexes){
   return indexes.some(index=>index?.name===quoteRequestIndex&&index.unique===true&&index.sparse===true&&

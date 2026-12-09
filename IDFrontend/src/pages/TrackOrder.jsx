@@ -27,6 +27,7 @@ function EditOrderDesign({order, onSave, saving}) {
   const design = order.editablePrintDesign;
   const [customization, setCustomization] = useState(order.customization);
   const [values, setValues] = useState(design?.values ?? {});
+  const [styles, setStyles] = useState(design?.styles ?? {});
   const fields = [
     ['size', 'Size', 80], ['material', 'Material', 80],
     ['deadline', 'Deadline', 50], ['artworkNotes', 'Artwork notes', 500],
@@ -36,7 +37,7 @@ function EditOrderDesign({order, onSave, saving}) {
     event.preventDefault();
     onSave({
       customization,
-      ...(design ? { personalisation: { version: design.template.version, values } } : {}),
+      ...(design ? { personalisation: { version: design.template.version, values, styles } } : {}),
     });
   }
 
@@ -48,6 +49,7 @@ function EditOrderDesign({order, onSave, saving}) {
           onChange={event => setCustomization({ ...customization, [name]: event.target.value })}/>
       </label>)}
       {design && <DesignEditor template={design.template} values={values} onChange={setValues}
+        styles={styles} onStylesChange={setStyles}
         inCheckout disabled={saving} persistDraft={false}/>}
       <button type="submit" className="sk-checkout-pay" disabled={saving}>
         {saving ? 'Saving…' : 'Save design changes'}
@@ -144,7 +146,7 @@ export default function TrackOrder(){
         {order.trackingNumber&&<p>Courier tracking: {order.trackingNumber}</p>}
         {(order.artworkPreviewUrl||order.printDesign)&&<div className="sk-tracking-proof">
           <h3>Artwork preview</h3>
-          {order.printDesign?<DesignPreview template={order.printDesign.template} values={order.printDesign.values}/>:<a href={order.artworkPreviewUrl} target="_blank" rel="noopener noreferrer"><img src={order.artworkPreviewUrl} alt="Your order artwork preview" loading="lazy"/></a>}
+          {order.printDesign?<DesignPreview template={order.printDesign.template} values={order.printDesign.values} styles={order.printDesign.styles}/>:<a href={order.artworkPreviewUrl} target="_blank" rel="noopener noreferrer"><img src={order.artworkPreviewUrl} alt="Your order artwork preview" loading="lazy"/></a>}
           {order.canDecideArtwork&&<>
             <p>Please review the artwork carefully before approving it for production.</p>
             <label>Changes required (optional)<textarea rows="2" maxLength="300"

@@ -226,7 +226,14 @@ router.patch('/design',throttle,async(req,res)=>{
       return res.status(409).json({message:'Design editing is closed while artwork is awaiting approval or in production.'});
     if(order.printDesign||personalisation){
       let revised;
-      try{revised=snapshotTemplate(order.printDesign?.template,personalisation);}
+      try{
+        // Pre-style clients may update text without sending any style map.
+        // New clients send an explicit empty map when clearing choices.
+        const input=order.printDesign?.styles&&personalisation&&typeof personalisation==='object'&&
+          !Array.isArray(personalisation)&&!Object.hasOwn(personalisation,'styles')?
+          {...personalisation,styles:order.printDesign.styles}:personalisation;
+        revised=snapshotTemplate(order.printDesign?.template,input);
+      }
       catch(e){return res.status(400).json({message:e.message});}
       if(!order.originalPrintDesign)order.originalPrintDesign=order.printDesign;
       order.printDesign=revised;
