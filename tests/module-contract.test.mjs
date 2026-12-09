@@ -80,3 +80,22 @@ test('slow probes fail quickly, share the same driver operation, and recover', a
   assert.equal(await check(), true);
   assert.equal(calls, 2);
 });
+
+test('customer live-edit links only advertise the restricted text editor', () => {
+  const preview = read('modules/einvite/src/app/preview/[themeSlug]/page.tsx');
+  assert.match(preview, /if \(!theme \|\| !theme.isPublished \|\| theme.type !== "WEBSITE"\) notFound\(\)/);
+  const cta = preview.match(/<StartLiveInvitationButton\b[\s\S]*?<\/StartLiveInvitationButton>/)?.[0];
+  assert.ok(cta);
+  assert.match(cta, /themeSlug=\{theme.slug\}/);
+  assert.match(cta, /Live edit text/);
+  assert.doesNotMatch(cta, /fromSlug/);
+  assert.match(read('modules/einvite/src/components/guest/start-live-invitation-button.tsx'),
+    /themeSlug && !fromSlug \? "text=1" : "edit=1"/);
+
+  const pdf = read('modules/einvite/src/app/wedding-pdfs/[id]/page.tsx');
+  assert.match(pdf, /template.pages.some\(page => page.placeholders.some\(editable\)\)/);
+  assert.match(pdf, /href="#personalise"[^>]*>\{hasEditableText \? "Live edit text" : "View and download PDF"\}/);
+
+  assert.match(read('unified/calendar-entry.jsx'), /href=\{current.href \+ '&edit=1'\}>Live edit text<\/a>/);
+  assert.match(read('unified/calendar-page.jsx'), /edit === '1' && catalogue\) return <PublicCalendarEditor/);
+});

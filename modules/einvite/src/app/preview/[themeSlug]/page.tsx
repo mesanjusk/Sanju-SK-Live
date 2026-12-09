@@ -65,14 +65,13 @@ export default async function Page({
       <InviteExperience invite={invite} sectionConfig={sections} />
       <div className="no-print pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[70] flex justify-center">
         <StartLiveInvitationButton
-          ariaLabel="Create with this design"
           themeSlug={theme.slug}
           category={theme.eventCategory}
           loadingVideoUrl={theme.revealVideoUrl}
           className="pointer-events-auto flex min-h-12 items-center gap-2 rounded-full bg-violet-700 px-5 text-sm font-semibold text-white shadow-xl"
         >
           <Pencil className="size-4" />
-          <span>Create with this design</span>
+          <span>Live edit text</span>
         </StartLiveInvitationButton>
       </div>
     </div>

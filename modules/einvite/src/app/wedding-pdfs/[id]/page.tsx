@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { editable } from "@/lib/wedding-pdf";
 import { weddingPdfs } from "@/lib/public-wedding-pdfs";
 import { WeddingPdfEditor, WeddingPdfPreview } from "@/components/guest/wedding-pdf-editor";
 
@@ -9,6 +10,7 @@ export default async function WeddingPdfDetail({ params }: { params: Promise<{ i
   const { id } = await params;
   const [template] = await weddingPdfs(id).catch(() => []);
   if (!template) notFound();
+  const hasEditableText = template.pages.some(page => page.placeholders.some(editable));
   const related = (await weddingPdfs().catch(() => [])).filter(item => item.id !== id).slice(0, 6);
   return <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
     <Link href="/wedding-pdfs">← Wedding PDF templates</Link>
@@ -18,7 +20,7 @@ export default async function WeddingPdfDetail({ params }: { params: Promise<{ i
         <p>Wedding PDF · {template.pages.length} pages</p>
         <h1 className="font-display text-4xl font-semibold">{template.name}</h1>
         <p>{template.description}</p>
-        <a href="#personalise" className="inline-flex rounded-full bg-[#652844] px-5 py-3 text-white">Personalise / download</a>
+        <a href="#personalise" className="inline-flex rounded-full bg-[#652844] px-5 py-3 text-white">{hasEditableText ? "Live edit text" : "View and download PDF"}</a>
       </div>
     </div>
     <WeddingPdfEditor key={template.id} themeId={template.id} pages={template.pages} />
