@@ -22,7 +22,10 @@ export const scopes = {
     calendar_orders: entries('customer',['details.logo'],['details.logoAssetId']),
   },
   invitationCatalog: {
-    einvite_themes: entries('public',['previewImage','revealVideoUrl','decorAssets.sectionImages.*']),
+    einvite_themes: entries('public',[
+      'previewImage','revealVideoUrl','decorAssets.sectionImages.*',
+      'decorAssets.musicUrl','decorAssets.revealVideoWebmUrl','decorAssets.revealVideoPosterUrl',
+    ]),
     einvite_templates: entries('public',['previewImage','pages[].backgroundImageUrl']),
     einvite_theme_colorways: entries('public',['previewImage']),
     einvite_theme_content_items: entries('public',['previewImage']),
