@@ -44,3 +44,34 @@ it("offers explicit retry after a recoverable service error", async () => {
   fireEvent.click(screen.getByRole("button", { name: /Retry PDF/ }));
   await waitFor(() => expect(fetchPdf).toHaveBeenCalledTimes(2));
 });
+
+it("customers edit only permitted text, colour and style with matching draft and visible preview", async () => {
+  fetchPdf.mockRejectedValue(new WeddingPdfDownloadError("Temporary error", true));
+  const doc = readWeddingPages([
+    { id: "cover", placeholders: [{ id: "names", field: "STATIC", editable: true, label: "Names", x: 10, y: 20, width: 80, staticText: "Original text" }] },
+    { id: "static", optional: true, repeatable: true, placeholders: [{ id: "title", field: "STATIC", x: 10, y: 20, width: 80, staticText: "Fixed caption" }] },
+  ]);
+  const themeId = "customer-demo";
+  localStorage.setItem("sk-wedding-pdf:" + themeId, JSON.stringify({
+    draft: [{ id: "copy", source: "static", included: true }, { id: "cover", source: "cover", included: true }],
+    values: { '["cover","names"]': "Own text", '["copy","title"]': "Forbidden copy" },
+  }));
+  try {
+    render(<WeddingPdfEditor themeId={themeId} pages={doc} />);
+    expect(screen.queryByText("Manage pages")).toBeNull();
+    expect(screen.getByLabelText("Names")).toHaveValue("Own text");
+    fireEvent.change(screen.getByLabelText("Text colour for Names"), { target: { value: "#245247" } });
+    fireEvent.change(screen.getByLabelText("Text style for Names"), { target: { value: "bold" } });
+    expect(screen.getByText("Own text", { selector: "span" })).toHaveStyle({ color: "#245247", fontWeight: "700" });
+    fireEvent.click(screen.getByRole("button", { name: /Download PDF/ }));
+    await waitFor(() => expect(fetchPdf).toHaveBeenCalledWith(expect.objectContaining({
+      adminPreview: false, values: { '["cover","names"]': "Own text" },
+      styles: { '["cover","names"]': { color: "#245247", emphasis: "bold" } },
+      pages: [{ id: "cover", source: "cover", included: true }, { id: "static", source: "static", included: true }],
+    })));
+    fireEvent.change(screen.getByLabelText("Preview page"), { target: { value: "static" } });
+    expect(screen.getByText("This page has no editable text.")).toBeVisible();
+    expect(screen.queryByLabelText(/Text style for/)).toBeNull();
+    expect(screen.queryByLabelText(/Text colour for/)).toBeNull();
+  } finally { localStorage.removeItem("sk-wedding-pdf:" + themeId); }
+});
