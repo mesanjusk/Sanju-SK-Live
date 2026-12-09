@@ -143,7 +143,7 @@ const options=`poweredByHeader: false,
         { key: "X-Frame-Options", value: "DENY" },
         ${preview ? 'noIndex,' : ''}
       ] },
-      ...${preview ? '[]' : '["/wedding-pdf-admin/:path*", "/calendar/admin/:path*", "/invitation-admin/:path*", "/sign-in"]'}.map(source => ({
+      ...${preview ? '[]' : '["/wedding-pdf-admin/:path*", "/calendar/admin/:path*", "/invitation-admin/:path*", "/einvite-studio/:path*", "/sign-in"]'}.map(source => ({
         source, headers: [
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },

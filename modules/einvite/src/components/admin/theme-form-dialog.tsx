@@ -306,6 +306,7 @@ export function ThemeFormDialog({
   imageLibrary = [],
   contentLibrary = [],
   standalone = false,
+  workspaceMode = false,
   returnHref = "/admin/library/themes",
 }: {
   theme?: ThemeRecord;
@@ -314,6 +315,7 @@ export function ThemeFormDialog({
   imageLibrary?: LibraryImage[];
   contentLibrary?: LibraryContent[];
   standalone?: boolean;
+  workspaceMode?: boolean;
   returnHref?: string;
 }) {
   const [aiEnabled, setAiEnabled] = useState(true);
@@ -1008,7 +1010,7 @@ export function ThemeFormDialog({
                   </div>
                 ) : (
                   <div className="grid gap-3">
-                    <div className="flex flex-wrap gap-2">
+                    {!workspaceMode && <div className="flex flex-wrap gap-2">
                       <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-violet-300 bg-white px-3 py-2 text-xs font-semibold text-[#6c4a7d]">
                         <Upload className="size-4" />
                         {assetUploading === "video" ? "Uploading…" : "Upload new reveal"}
@@ -1017,7 +1019,7 @@ export function ThemeFormDialog({
                       <Link prefetch={false} href="/admin/library/video-reveals" className="inline-flex items-center rounded-xl border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-[#76508c]">
                         Manage gallery
                       </Link>
-                    </div>
+                    </div>}
                     {revealVideoLibrary.length > 0 && (
                       <div className="grid grid-cols-2 gap-3">
                         {revealVideoLibrary.map((item) => (
@@ -1083,7 +1085,7 @@ export function ThemeFormDialog({
                         <div className="grid gap-2">
                           <div className="flex items-center justify-between">
                             <Label className="text-[10px]">Choose from Template Library</Label>
-                            <Link prefetch={false} href="/admin/library/templates" className="text-[9px] font-semibold text-[#76508c]">Manage library</Link>
+                            <Link prefetch={false} href={workspaceMode ? "/einvite-studio?section=artwork" : "/admin/library/templates"} className="text-[9px] font-semibold text-[#76508c]">Manage library</Link>
                           </div>
                           <div className="grid grid-cols-2 gap-3">
                             {imageLibrary.map((asset) => (
@@ -1607,7 +1609,7 @@ export function ThemeFormDialog({
                 )}
 
                 {mobileTool === "video" && <label className="mb-4 grid gap-2 text-xs">Transition from opening to invitation<select className="rounded-lg border p-2" value={form.watch("decorAssets.revealTransition") ?? "FADE"} onChange={(e) => form.setValue("decorAssets.revealTransition", e.target.value as "NONE" | "FADE" | "SLIDE" | "ZOOM", { shouldDirty: true })}><option value="NONE">No transition</option><option value="FADE">Soft fade</option><option value="SLIDE">Slide up</option><option value="ZOOM">Gentle zoom</option></select></label>}
-                {mobileTool === "ai" && <GeminiStylePanel projectSettings={<ProjectGeminiKeyForm />} enabled={aiEnabled} onEnabled={setAiEnabled} busy={aiBusy} ready={Boolean(aiSuggestion)} onApply={() => aiSuggestion && applyDesignSuggestion(aiSuggestion)} onAnalyze={(file) => void analyzeDesignFile(file)} />}
+                {mobileTool === "ai" && <GeminiStylePanel projectSettings={workspaceMode ? undefined : <ProjectGeminiKeyForm />} enabled={aiEnabled} onEnabled={setAiEnabled} busy={aiBusy} ready={Boolean(aiSuggestion)} onApply={() => aiSuggestion && applyDesignSuggestion(aiSuggestion)} onAnalyze={(file) => void analyzeDesignFile(file)} />}
                 {mobileTool === "sections" && <SectionManager names={draft.decorAssets?.sectionNames} onCustomSection={(key, name) => form.setValue("decorAssets.sectionNames", { ...form.getValues("decorAssets.sectionNames"), [key]: name }, { shouldDirty: true })} selected={sectionOrder} onChange={(next) => { form.setValue("sectionOrder", next, { shouldDirty: true }); if (!next.includes(previewSection)) selectSectionForEditing(next[0]); }} onSelect={selectSectionForEditing} />}
                 {mobileTool === "advanced" && canEditSectionText && (
                   <div className="grid gap-4 p-3">
@@ -1896,7 +1898,7 @@ export function ThemeFormDialog({
               ) : (
                 <div className="grid gap-3">
                   <div className="flex flex-wrap gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                    {!workspaceMode && <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
                       <Upload className="size-4" />
                       {assetUploading === "video" ? "Uploading…" : "Upload new video"}
                       <input
@@ -1906,7 +1908,7 @@ export function ThemeFormDialog({
                         disabled={assetUploading === "video"}
                         onChange={(e) => handleRevealVideo(e.target.files?.[0])}
                       />
-                    </label>
+                    </label>}
                     {form.watch("revealVideoUrl") && (
                       <a href={form.watch("revealVideoUrl")} target="_blank" rel="noreferrer" className="text-primary self-center text-xs underline">
                         Preview selected video
@@ -1918,9 +1920,9 @@ export function ThemeFormDialog({
                     <div className="grid gap-2">
                       <div className="flex items-center justify-between">
                         <Label>Reveal Video Gallery</Label>
-                        <Link prefetch={false} href="/admin/library/video-reveals" className="text-xs font-semibold text-violet-700">
+                        {!workspaceMode && <Link prefetch={false} href="/admin/library/video-reveals" className="text-xs font-semibold text-violet-700">
                           Manage gallery
-                        </Link>
+                        </Link>}
                       </div>
                       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
                         {revealVideoLibrary.map((item) => (

@@ -1,7 +1,7 @@
 import { getProjectGeminiKey } from "@/lib/project-gemini";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAdmin } from "@/lib/admin-guard";
+import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
 import { authorizeInvitationAccess } from "@/lib/invitation-access";
 import { suggestMediaDesign } from "@/lib/ai/design-assist";
 export const maxDuration = 60;
@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   let input;
   try { input = inputSchema.parse(await request.json()); } catch { return NextResponse.json({ error: "Invalid image preview." }, { status: 400 }); }
   const invitation = input.invitationId ? await authorizeInvitationAccess(input.invitationId) : null;
-  if (input.invitationId ? !invitation : !(await getAdmin())) return NextResponse.json({ error: "Access required." }, { status: 403 });
+  if (input.invitationId ? !invitation : !(await getInvitationAdmin())) return NextResponse.json({ error: "Access required." }, { status: 403 });
   try {
   const key = await getProjectGeminiKey();
   if (!key) return NextResponse.json({ skipped: true, message: "Ask the admin to configure the project Gemini key to enable automatic styling." });

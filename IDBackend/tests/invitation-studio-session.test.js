@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createStudioSessionHandlers } from '../utils/studioSessions.js';
+
+const id = '0123456789abcdef01234567';
+function response() {
+  return {
+    cookies: {}, cleared: [],
+    sendStatus(code) { this.status = code; return this; },
+    cookie(name, token, options) { this.cookies[name] = { token, options }; return this; },
+    clearCookie(name) { this.cleared.push(name); return this; },
+    json(body) { this.status = 200; this.body = body; return this; },
+  };
+}
+const bearerRequest = token => ({
+  get: name => name === 'authorization' && token ? 'Bearer ' + token : undefined,
+});
+
+test('invitation sessions require active admins, expire, are scope-separated and are cleared on logout', async () => {
+  let now = 1000;
+  let account = { role: 'admin', User_name: 'Workspace Admin' };
+  const tokens = new Map();
+  const jwt = {
+    sign(claims, secret, options) {
+      assert.equal(secret, 'test-secret');
+      assert.equal(options.algorithm, 'HS256');
+      const token = 'signed-' + tokens.size;
+      tokens.set(token, { ...claims, sub: options.subject, aud: options.audience, iss: options.issuer });
+      return token;
+    },
+    verify(token, secret, options) {
+      assert.equal(secret, 'test-secret');
+      assert.deepEqual(options.algorithms, ['HS256']);
+      const claims = tokens.get(token);
+      if (!claims || claims.exp <= now || claims.aud !== options.audience || claims.iss !== options.issuer) {
+        throw Error('invalid token');
+      }
+      return claims;
+    },
+  };
+  const { issueInvitation, verifyInvitation, issuePdf, verifyPdf, clear } = createStudioSessionHandlers({
+    jwt, getSecret: () => 'test-secret', isAccountId: value => value === id,
+    readAccount: async () => account, secure: true, nowSeconds: () => now,
+  });
+
+  assert.equal((await verifyInvitation(bearerRequest(), response())).status, 401);
+  assert.equal((await verifyInvitation(bearerRequest('forged'), response())).status, 401);
+  const request = { user: { id, role: 'admin', exp: now + 300 } };
+  const issued = await issueInvitation(request, response());
+  assert.equal(issued.status, 204);
+  const { token, options } = issued.cookies.sk_invite_admin;
+  assert.deepEqual(options, { httpOnly: true, sameSite: 'strict', secure: true, path: '/', maxAge: 300000 });
+  assert.deepEqual((await verifyInvitation(bearerRequest(token), response())).body, { id, name: 'Workspace Admin' });
+  assert.equal((await verifyPdf(bearerRequest(token), response())).status, 401);
+  const pdfToken = (await issuePdf(request, response())).cookies.sk_pdf_studio.token;
+  assert.equal((await verifyInvitation(bearerRequest(pdfToken), response())).status, 401);
+  assert.equal((await issueInvitation({ user: { ...request.user, role: 'staff' } }, response())).status, 403);
+  account = { role: 'admin', User_name: 'Revoked', isActive: false };
+  assert.equal((await verifyInvitation(bearerRequest(token), response())).status, 403);
+  assert.equal((await issueInvitation(request, response())).status, 403);
+  account = { role: 'admin', User_name: 'Workspace Admin' };
+  now += 300;
+  assert.equal((await verifyInvitation(bearerRequest(token), response())).status, 401);
+  assert.equal((await issueInvitation(request, response())).status, 401);
+  const signedOut = clear({}, response());
+  assert.equal(signedOut.status, 204);
+  assert.deepEqual(signedOut.cleared, ['sk_pdf_studio', 'sk_invite_admin']);
+});

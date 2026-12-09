@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 
 import { auth } from "@/lib/auth";
 import { getAdmin } from "@/lib/admin-guard";
+import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
 import { isAdminGroup } from "@/lib/user-groups";
 import { db } from "@/lib/db";
 import { deleteImage, isCloudinaryConfigured } from "@/lib/media/cloudinary";
@@ -63,7 +64,7 @@ async function requireAdmin() {
 }
 
 export async function upsertThemeAction(input: ThemeFormInput): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getInvitationAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const parsed = themeFormSchema.safeParse(input);
@@ -74,6 +75,12 @@ export async function upsertThemeAction(input: ThemeFormInput): Promise<ActionRe
     };
   }
   const data = parsed.data;
+  if (session.source === "workspace") {
+    if (data.type !== "WEBSITE") return { success: false, error: "Use Wedding PDF Studio to edit PDF templates." };
+    if (data.id && !(await db.theme.findFirst({ where: { id: data.id, type: "WEBSITE" }, select: { id: true } }))) {
+      return { success: false, error: "Website theme not found." };
+    }
+  }
 
   const cleanSlugBase =
     data.slug ||
@@ -115,7 +122,10 @@ export async function upsertThemeAction(input: ThemeFormInput): Promise<ActionRe
   };
 
   const theme = data.id
-    ? await db.theme.update({ where: { id: data.id }, data: themeFields })
+    ? await db.theme.update({
+      where: { id: data.id, ...(session.source === "workspace" ? { type: "WEBSITE" } : {}) },
+      data: themeFields,
+    })
     : await db.theme.create({ data: themeFields });
 
   await db.template.upsert({
@@ -136,6 +146,7 @@ export async function upsertThemeAction(input: ThemeFormInput): Promise<ActionRe
   const adminPath =
     data.type === "PDF" ? "/admin/library/pdf-themes" : "/admin/library/themes";
   revalidatePath(adminPath);
+  if (data.type === "WEBSITE") revalidatePath("/einvite-studio");
   revalidatePath("/dashboard/invitations/templates");
   revalidatePath("/dashboard/invitations/new");
   revalidatePath("/dashboard/publish/theme");
@@ -151,19 +162,26 @@ export async function setThemePublicationAction(
   themeId: string,
   isPublished: boolean,
 ): Promise<ActionResult> {
-  if (!(await requireAdmin())) return { success: false, error: "Unauthorized" };
+  const admin = await getInvitationAdmin();
+  if (!admin) return { success: false, error: "Unauthorized" };
 
   const theme = await db.theme.findUnique({
     where: { id: themeId },
     select: { id: true, type: true, templates: { select: { pages: true }, orderBy: { createdAt: "asc" }, take: 1 } },
   });
-  if (!theme) return { success: false, error: "Theme not found" };
+  if (!theme || (admin.source === "workspace" && theme.type !== "WEBSITE")) {
+    return { success: false, error: "Theme not found" };
+  }
   if (isPublished && theme.type === "PDF" && !readWeddingPages(theme.templates[0]?.pages).length) {
     return { success: false, error: "Save a PDF page layout before publishing." };
   }
 
-  await db.theme.update({ where: { id: theme.id }, data: { isPublished } });
+  await db.theme.update({
+    where: { id: theme.id, ...(admin.source === "workspace" ? { type: "WEBSITE" } : {}) },
+    data: { isPublished },
+  });
   revalidatePath("/admin/library/themes");
+  if (theme.type === "WEBSITE") revalidatePath("/einvite-studio");
   revalidatePath("/themes");
   revalidatePath("/dashboard/publish/theme");
   revalidatePath("/dashboard/invitations/templates");
@@ -488,7 +506,7 @@ export async function deleteVideoTemplateAction(
 export async function upsertThemeLibraryAssetAction(
   input: ThemeLibraryAssetFormInput,
 ): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getInvitationAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const parsed = themeLibraryAssetFormSchema.safeParse(input);
@@ -496,6 +514,9 @@ export async function upsertThemeLibraryAssetAction(
     return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid asset." };
   }
   const data = parsed.data;
+  if (session.source === "workspace" && (data.id || data.kind !== "IMAGE")) {
+    return { success: false, error: "This studio can only add template artwork." };
+  }
   const fields = {
     name: data.name,
     kind: data.kind,
@@ -514,6 +535,7 @@ export async function upsertThemeLibraryAssetAction(
 
   revalidatePath("/admin/library/video-reveals");
   revalidatePath("/admin/library/templates");
+  if (data.kind === "IMAGE") revalidatePath("/einvite-studio");
   revalidatePath("/admin/library/themes");
   return { success: true, data: undefined };
 }
