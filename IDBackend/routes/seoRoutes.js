@@ -2,7 +2,7 @@ import express from 'express';
 import Listing from '../models/Listing.js';
 import Category from '../models/Category.js';
 import {readCatalogCacheRevision} from '../utils/catalogCacheRevision.js';
-import {slugify,withSeoSlug} from '../utils/productSeo.js';
+import {searchIndexFilter,slugify,withSeoSlug} from '../utils/productSeo.js';
 const router=express.Router(),SITE='https://www.sanjusk.in';
 const guideSlugs=['visiting-cards','birthday','mementos','cutouts','name-plates','envelopes','id-cards'];
 const staticPages=['/','/products','/contact','/wedding-card-printing-gondia/',
@@ -16,7 +16,7 @@ async function data(){
  if(snapshot && Date.now()-loadedAt<120000)return snapshot;
  try{
   const [products,categories]=await Promise.all([
-   Listing.find({active:{$ne:false},published:{$ne:false}}).select('_id title slug category images description seoDescription price quantityPricing createdAt updatedAt').lean().maxTimeMS(15000),
+   Listing.find({active:{$ne:false},published:{$ne:false},...searchIndexFilter()}).select('_id title slug category images description seoDescription price quantityPricing createdAt updatedAt').lean().maxTimeMS(15000),
    Category.find().select('_id name').lean().maxTimeMS(15000)
   ]);
   snapshot={products:products.map(withSeoSlug),categories};loadedAt=Date.now();return snapshot;

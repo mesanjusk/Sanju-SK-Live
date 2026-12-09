@@ -42,6 +42,7 @@ const listingSchema = new mongoose.Schema({
   slug: { type:String, trim:true, lowercase:true },
   active: { type:Boolean, default:true },
   published: { type:Boolean, default:true },
+  searchIndexable: { type:Boolean, default:true },
   material: { type:String, default:'' },
   customizationDetails: { type:String, default:'' },
   updatedAt: { type:Date, default:Date.now },

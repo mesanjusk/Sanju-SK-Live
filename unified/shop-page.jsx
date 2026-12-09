@@ -26,6 +26,7 @@ export async function generateMetadata({ params }) {
     return {
       title: title + ' | ' + storeName,
       description,
+      ...(product.searchIndexable===false?{robots:{index:false,follow:true}}:{}),
       alternates: { canonical },
       openGraph: { title, description, url: canonical, images: product.image ? [product.image] : [] },
     };

@@ -20,3 +20,15 @@ export async function backfillListingSlugs(Listing) {
  if(batch.length){const r=await Listing.bulkWrite(batch,{ordered:false});updated+=r.modifiedCount;}
  return updated;
 }
+
+// Separate from publication or checkout. Legacy records without the flag
+// retain their previous eligibility until an authorized editor opts them out.
+export const listingSearchIndexable = listing => listing?.searchIndexable !== false;
+export const searchIndexFilter = () => ({searchIndexable:{$ne:false}});
+export const searchVisibilityExpectation = expected => expected ? searchIndexFilter() : {searchIndexable:false};
+
+export function parseSearchVisibilityUpdate(body) {
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(key=>!['expected','indexable'].includes(key))||
+    typeof body.expected!=='boolean'||typeof body.indexable!=='boolean'||body.expected===body.indexable)return null;
+ return {expected:body.expected,indexable:body.indexable};
+}
