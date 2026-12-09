@@ -23,13 +23,14 @@ const labels = {
 
 export default function WorkspacePayments() {
   const [order, setOrder] = useState('');
-  const [query, setQuery] = useState({});
+  const [query, setQuery] = useState(null);
   const [response, setResponse] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const request = useRef(null);
 
   useEffect(() => {
+    if (query === null) return;
     const controller = new AbortController();
     request.current = controller;
     setLoading(true); setResponse(null); setError('');
@@ -57,10 +58,11 @@ export default function WorkspacePayments() {
           <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5} alignItems={{ sm: 'center' }}>
             <TextField size="small" label="Exact order ID" value={order} onChange={e => setOrder(e.target.value)}
               inputProps={{ maxLength: 24, autoComplete: 'off' }} />
-            <Button type="submit" variant="contained" disabled={loading}>Find order</Button>
+            <Button type="submit" variant="contained" disabled={loading || !order.trim()}>Find order</Button>
             <Button type="button" disabled={loading} onClick={() => { setOrder(''); setQuery({}); }}>Latest orders</Button>
           </Stack>
         </Box>
+        {query === null && <Typography role="status">Enter an order ID or choose Latest orders to view payments.</Typography>}
         {loading && <Typography role="status">Loading payments…</Typography>}
         {error && <Alert severity="warning" action={<Button onClick={() => setQuery({ ...query })}>Retry</Button>}>{error}</Alert>}
         {response && !response.entries.length && <Typography role="status">No storefront orders matched.</Typography>}
