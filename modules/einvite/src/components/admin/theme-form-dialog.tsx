@@ -65,6 +65,9 @@ import { ThemeStudioShell, type StudioTool } from "@/components/admin/theme-stud
 import { ThemeRealSectionPreview } from "@/components/admin/theme-real-section-preview";
 import { ThemeDraftPreview } from "@/components/admin/theme-draft-preview";
 import { ThemeAssetReview } from "@/components/admin/theme-asset-review";
+import { SharedRevealPicker, type SharedRevealChoice } from "@/components/admin/shared-reveal-picker";
+import { SharedRevealReadiness } from "@/components/admin/shared-reveal-readiness";
+import { sharedRevealPreviewKey } from "@/lib/media/shared-reveal-readiness";
 import { contentPlacements, PREVIEW_SECTION_TYPES } from "@/lib/theme-preview";
 import {
   ThemeElementInspector,
@@ -90,6 +93,7 @@ type DecorAssets = {
   eventSections?: string[];
   musicUrl?: string;
   musicName?: string;
+  revealAssetId?: string;
   revealVideoWebmUrl?: string;
   revealVideoPosterUrl?: string;
   revealAnimation?: {
@@ -263,6 +267,7 @@ function defaultValues(type: ThemeType, theme?: ThemeRecord): ThemeFormValues {
       eventSections: decor.eventSections ?? ["Sangeet", "Mehendi", "Wedding"],
       musicUrl: decor.musicUrl ?? "",
       musicName: decor.musicName ?? "",
+      revealAssetId: decor.revealAssetId ?? "",
       revealVideoWebmUrl: decor.revealVideoWebmUrl ?? "",
       revealVideoPosterUrl: decor.revealVideoPosterUrl ?? "",
       revealAnimation: {
@@ -325,6 +330,7 @@ export function ThemeFormDialog({
   const aiVersion = useRef(0);
   const [open, setOpen] = useState(standalone);
   const [loading, setLoading] = useState(false);
+  const [readyRevealKey, setReadyRevealKey] = useState<string | null>(null);
   const [thumbUploading, setThumbUploading] = useState(false);
   const [assetUploading, setAssetUploading] = useState<string | null>(null);
   const [previewSection, setPreviewSection] = useState<string>("HERO");
@@ -343,6 +349,8 @@ export function ThemeFormDialog({
 
   const sectionOrder = form.watch("sectionOrder");
   const draft = form.watch();
+  const revealPreviewKey = sharedRevealPreviewKey(draft, theme);
+  const revealPreviewBlocked = revealPreviewKey !== null && revealPreviewKey !== readyRevealKey;
   function displaySectionName(section: string) { return draft.decorAssets?.sectionNames?.[section] ?? sectionDisplayName(section); }
   const history = useDraftHistory(draft, (next) => {
     form.reset(next);
@@ -648,9 +656,25 @@ export function ThemeFormDialog({
     if (thumbInputRef.current) thumbInputRef.current.value = "";
   }
 
+  function selectSharedReveal(item: SharedRevealChoice) {
+    setReadyRevealKey(null);
+    form.setValue("decorAssets.revealAssetId", item.id, { shouldDirty: true });
+    form.setValue("revealVideoUrl", item.url, { shouldDirty: true, shouldValidate: true });
+    form.setValue("decorAssets.revealVideoWebmUrl", item.webmUrl, { shouldDirty: true });
+    form.setValue("decorAssets.revealVideoPosterUrl", item.posterUrl, { shouldDirty: true });
+  }
+
+  function clearSharedReveal() {
+    if (!form.getValues("decorAssets.revealAssetId")) return;
+    form.setValue("decorAssets.revealAssetId", "", { shouldDirty: true });
+    form.setValue("decorAssets.revealVideoWebmUrl", "", { shouldDirty: true });
+    form.setValue("decorAssets.revealVideoPosterUrl", "", { shouldDirty: true });
+  }
+
   async function handleRevealVideo(file?: File) {
     const uploaded = await uploadAsset(file, "video");
     if (uploaded?.url) {
+      clearSharedReveal();
       form.setValue("revealVideoUrl", uploaded.url);
       form.setValue("previewImage", uploaded.posterUrl ?? "");
       form.setValue("decorAssets.revealVideoWebmUrl", uploaded.webmUrl ?? "");
@@ -880,6 +904,11 @@ export function ThemeFormDialog({
   }
 
   async function onSubmit(values: ThemeFormInput) {
+    const requiredPreview = sharedRevealPreviewKey(values, theme);
+    if (requiredPreview !== null && requiredPreview !== readyRevealKey) {
+      toast.error("Retry the shared video preview or choose a different video before saving.");
+      return;
+    }
     setLoading(true);
     try {
       const result = await upsertThemeAction(values);
@@ -1021,6 +1050,7 @@ export function ThemeFormDialog({
                         Manage gallery
                       </Link>
                     </div>}
+                    {draft.type === "WEBSITE" && <SharedRevealPicker selected={draft.decorAssets?.revealAssetId} onSelect={selectSharedReveal} />}
                     {revealVideoLibrary.length > 0 && (
                       <div className="grid grid-cols-2 gap-3">
                         {revealVideoLibrary.map((item) => (
@@ -1029,6 +1059,7 @@ export function ThemeFormDialog({
                             type="button"
                             aria-pressed={draft.revealVideoUrl === item.url}
                             onClick={() => {
+                              clearSharedReveal();
                               form.setValue("revealVideoUrl", item.url);
                               form.setValue("previewImage", item.thumbnailUrl ?? "");
                               form.setValue("decorAssets.revealVideoWebmUrl", "");
@@ -1051,7 +1082,7 @@ export function ThemeFormDialog({
                 )}
                 <p className="flex items-center gap-1 text-xs font-semibold text-violet-700">
                   <CheckCircle2 className="size-3.5" />
-                  {draft.revealMode === "VIDEO" ? (draft.revealVideoUrl ? `Selected: ${revealVideoLibrary.find((item) => item.url === draft.revealVideoUrl)?.label || "Uploaded or linked reveal video"}` : "Video mode selected — choose a video") : `Selected: ${ANIMATION_LABELS[draft.decorAssets?.revealAnimation?.preset ?? "MAGIC_BLOOM"]}`}
+                  {draft.revealMode === "VIDEO" ? (draft.revealVideoUrl ? `Selected: ${revealVideoLibrary.find((item) => item.url === draft.revealVideoUrl)?.label || (draft.decorAssets?.revealAssetId ? "Shared video" : "Uploaded or linked reveal video")}` : "Video mode selected — choose a video") : `Selected: ${ANIMATION_LABELS[draft.decorAssets?.revealAnimation?.preset ?? "MAGIC_BLOOM"]}`}
                 </p>
                 {form.formState.errors.revealVideoUrl && <p role="alert" className="text-xs text-destructive">{form.formState.errors.revealVideoUrl.message}</p>}
               </div>);
@@ -1783,6 +1814,11 @@ export function ThemeFormDialog({
           else if (errors.decorAssets?.musicUrl) chooseTool("music");
           toast.error(errors.name?.message ?? errors.revealVideoUrl?.message ?? "Check the highlighted theme settings before saving.");
         })} id={formId} className={type === "WEBSITE" ? "flex min-h-0 flex-1 flex-col" : "grid min-w-0 gap-6"}>
+          {revealPreviewKey !== null && <SharedRevealReadiness key={revealPreviewKey} url={draft.revealVideoUrl ?? ""}
+            onReady={ready => {
+              if (sharedRevealPreviewKey(form.getValues(), theme) !== revealPreviewKey) return;
+              setReadyRevealKey(ready ? revealPreviewKey : null);
+            }} />}
           {type === "WEBSITE" && <ThemeStudioShell
             canEditText={canEditSectionText}
             tool={mobileTool}
@@ -1792,7 +1828,7 @@ export function ThemeFormDialog({
             panel={toolPanel}
             onAddText={() => { addCustomText(); setMobileTool("content"); }}
             status="Draft preview · save theme to apply changes"
-            actions={<><ThemeDraftPreview draft={draft} /><Button type="submit" disabled={loading || Boolean(assetUploading)}>{loading ? "Saving…" : theme ? "Save changes" : "Create theme"}</Button></>}
+            actions={<><ThemeDraftPreview draft={draft} /><Button type="submit" disabled={loading || Boolean(assetUploading) || revealPreviewBlocked}>{loading ? "Saving…" : theme ? "Save changes" : "Create theme"}</Button></>}
           />}
 
           {Boolean(type === "PDF") && <div className="hidden">
@@ -1921,6 +1957,7 @@ export function ThemeFormDialog({
                     )}
                   </div>
 
+                  {draft.type === "WEBSITE" && <SharedRevealPicker selected={draft.decorAssets?.revealAssetId} onSelect={selectSharedReveal} />}
                   {revealVideoLibrary.length > 0 && (
                     <div className="grid gap-2">
                       <div className="flex items-center justify-between">
@@ -1935,7 +1972,7 @@ export function ThemeFormDialog({
                             key={item.url}
                             type="button"
                             aria-pressed={draft.revealVideoUrl === item.url}
-                            onClick={() => form.setValue("revealVideoUrl", item.url)}
+                            onClick={() => { clearSharedReveal(); form.setValue("revealVideoUrl", item.url); }}
                             className={
                               form.watch("revealVideoUrl") === item.url
                                 ? "overflow-hidden rounded-xl border-2 border-violet-600 bg-violet-50 text-left"
@@ -1957,7 +1994,7 @@ export function ThemeFormDialog({
 
                   <div className="grid gap-1.5">
                     <Label>Video URL</Label>
-                    <Input placeholder="https://…/reveal.mp4" {...form.register("revealVideoUrl")} />
+                    <Input placeholder="https://…/reveal.mp4" {...form.register("revealVideoUrl", { onChange: clearSharedReveal })} />
                   </div>
                 </div>
               )}

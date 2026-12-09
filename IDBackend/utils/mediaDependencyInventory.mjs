@@ -25,7 +25,7 @@ export const scopes = {
     einvite_themes: entries('public',[
       'previewImage','revealVideoUrl','decorAssets.sectionImages.*',
       'decorAssets.musicUrl','decorAssets.revealVideoWebmUrl','decorAssets.revealVideoPosterUrl',
-    ]),
+    ],['decorAssets.revealAssetId']),
     einvite_templates: entries('public',['previewImage','pages[].backgroundImageUrl']),
     einvite_theme_colorways: entries('public',['previewImage']),
     einvite_theme_content_items: entries('public',['previewImage']),
