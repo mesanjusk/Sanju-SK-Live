@@ -101,3 +101,11 @@ test('a retry preserves the request ID; an uncertain save does not retry with ch
   first.uncertain=false;
   assert.notEqual(getBrowserQuoteAttempt(first,{...input,quantity:10},newid).requestId,first.requestId);
 });
+
+test('an uncertain legacy fallback never retries a mutable quote',()=>{
+  const input={quantity:40,productId:'abcdef0123456789abcdef01'};
+  const attempt=getBrowserQuoteAttempt(null,input,()=>'first');
+  attempt.uncertain=true;attempt.legacy=true;
+  assert.throws(()=>getBrowserQuoteAttempt(attempt,input,()=>'retry'),/check before submitting/);
+  assert.throws(()=>getBrowserQuoteAttempt(attempt,{...input,quantity:41},()=>'retry'),/check before submitting/);
+});

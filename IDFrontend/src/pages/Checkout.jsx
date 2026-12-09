@@ -134,25 +134,37 @@ function ProductCheckout({ productId, queryQuantity }) {
     if(scoped){
       attempt=getBrowserQuoteAttempt(currentAttempt.current,input);
       currentAttempt.current=attempt;
-      if(!attempt.scope){
-        const {data}=await api.post('/api/orders/enquiries/browser-session',{}, {timeout:10000});
-        if(typeof data?.scope!=='string'||!/^[a-f0-9]{64}$/.test(data.scope))
-          throw Error('Unable to start a private browser quote.');
-        attempt.scope=data.scope;
+      if(!attempt.scope&&!attempt.legacy){
+        try{
+          const {data}=await api.post('/api/orders/enquiries/browser-session',{}, {timeout:10000});
+          if(typeof data?.scope!=='string'||!/^[a-f0-9]{64}$/.test(data.scope))
+            throw Error('Unable to start a private browser quote.');
+          attempt.scope=data.scope;
+        }catch(e){
+          // The handshake has no order side effect. Only its explicit
+          // negative capability may select the legacy first submission.
+          if(e.response?.data?.browserQuoteAvailable!==false)throw e;
+          attempt.legacy=true;
+        }
       }
     }
     let r;
     try{
       r=await api.post('/api/orders/enquiries',{
-        ...input,...(attempt?{browserQuote:{scope:attempt.scope,requestId:attempt.requestId}}:{})
+        ...input,...(attempt?.scope?{browserQuote:{scope:attempt.scope,requestId:attempt.requestId}}:{})
       },{timeout:25000});
     }catch(e){
-      if(attempt&&(!e.response||e.response.status>=500))attempt.uncertain=true;
+      if(attempt&&(!e.response||e.response.status>=500)){
+        attempt.uncertain=true;
+        if(attempt.legacy)throw Error('Quote confirmation was interrupted. Please ask the studio to check before submitting again.');
+      }
       throw e;
     }
     if(!r.data?.orderRef||!r.data?.trackingToken){
       if(attempt)attempt.uncertain=true;
-      throw Error('Quote confirmation was interrupted. Retry without changing your details.');
+      throw Error(attempt?.legacy?
+        'Quote confirmation was interrupted. Please ask the studio to check before submitting again.':
+        'Quote confirmation was interrupted. Retry without changing your details.');
     }
     if (template) clearDesignDraft(productId, template, values);
     trackAnalyticsEvent('quote_request',{productId});

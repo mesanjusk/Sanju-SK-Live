@@ -96,10 +96,22 @@ router.get('/estimate',throttle,async(req,res)=>{
 const quoteOriginAllowed=req=>quoteSameOrigin(req.get('origin'),process.env.PUBLIC_ORIGIN);
 const getQuoteSession=req=>verifyQuoteSession(readQuoteCookie(req.get('cookie')),process.env.JWT_SECRET);
 
-router.post('/enquiries/browser-session',throttle,(req,res)=>{
+async function browserQuoteIndexReady(){
+  try{
+    const indexes=await Order.collection.listIndexes({maxTimeMS:1800}).toArray();
+    return hasUniqueQuoteRequestIndex(indexes);
+  }catch{return false;}
+}
+
+router.post('/enquiries/browser-session',throttle,async(req,res)=>{
   res.set('Cache-Control','private, no-store');
-  if(!quoteOriginAllowed(req))return res.sendStatus(403);
-  if(!process.env.JWT_SECRET)return res.status(503).json({message:'Browser quote sessions are unavailable.'});
+  if(!quoteOriginAllowed(req)){
+    // This handshake cannot write an order. An older public workflow can be
+    // selected only before the first save, never after an uncertain POST.
+    return res.status(403).json({browserQuoteAvailable:false,message:'This site cannot start private browser quotes.'});
+  }
+  if(!process.env.JWT_SECRET||!await browserQuoteIndexReady())
+    return res.status(503).json({browserQuoteAvailable:false,message:'Private browser quotes are unavailable.'});
   const existing=getQuoteSession(req);
   if(existing)return res.json({scope:existing.scope});
   const issued=issueQuoteSession(process.env.JWT_SECRET);
@@ -157,8 +169,7 @@ router.post('/enquiries',throttle,async(req,res)=>{
       if(!attempt)return res.status(403).json({message:'This request does not belong to the current browser quote session.'});
       // Embedded legacy runs may disable automatic indexes. Never allow a
       // new browser-owned request without verifying the real unique barrier.
-      const indexes=await Order.collection.listIndexes({maxTimeMS:1800}).toArray();
-      if(!hasUniqueQuoteRequestIndex(indexes))
+      if(!await browserQuoteIndexReady())
         return res.status(503).json({message:'Safe quote saving is temporarily unavailable; try again later.'});
       const result=await saveOrReplayBrowserQuote({
         attempt,

@@ -17,6 +17,8 @@ export function orderQuoteWhatsApp({reference,productId,quantity}){
 // storage. Cookies never become readable by the frontend.
 export function getBrowserQuoteAttempt(previous,input,newId=()=>globalThis.crypto.randomUUID()){
   const fingerprint=JSON.stringify(input);
+  if(previous?.legacy&&previous.uncertain)
+    throw Error('This save may already have reached the studio. Please ask the studio to check before submitting again.');
   if(previous?.fingerprint===fingerprint)return previous;
   if(previous?.uncertain)
     throw Error('The first save may already have reached the studio. Restore the submitted details and retry before starting another request.');
