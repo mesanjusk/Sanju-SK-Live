@@ -1,3 +1,5 @@
+import { inspectPrintBackground } from "./printPreflight.mjs";
+
 // Same SVG geometry is used by checkout, proof and admin print. Text is escaped, no raw markup input.
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=v=>typeof v==='string'&&/^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/[\w./,%~-]+$/.test(v)&&!v.includes('..');
@@ -12,8 +14,80 @@ export function pageSvg(template,page,values={},physical=false,prefix='sk'){
  return '<defs><clipPath id="'+prefix+'-field-'+i+'"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/></clipPath></defs><text clip-path="url(#'+prefix+'-field-'+i+')" x="'+tx+'" y="'+(y+h/2)+'" dominant-baseline="central" text-anchor="'+anchor+'" font-family="'+(f.font==='serif'?'Georgia, Noto Serif Devanagari, serif':'Arial, Noto Sans Devanagari, sans-serif')+'" font-size="'+fontSize+'" fill="'+esc(f.color)+'">'+esc(value)+'</text>';
  }).join('')+'</svg>';
 }
-export function printDesign(design){if(!design?.template?.pages?.length)return false;const w=window.open('','_blank');if(!w)return false;w.opener=null;const t=design.template;
- w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>SK personalised artwork</title><style>@page{size:'+num(t.width)+'mm '+num(t.height)+'mm;margin:0}body{margin:0}section{width:'+num(t.width)+'mm;height:'+num(t.height)+'mm;break-after:page;overflow:hidden}section:last-child{break-after:auto}button{margin:10px}@media print{button,p{display:none}}</style></head><body><button id="print" disabled>Print / Save PDF</button><p id="status">Checking artwork assets…</p>'+t.pages.map((p,i)=>'<section>'+pageSvg(t,p,design.values,true,'print-'+i)+'</section>').join('')+'</body></html>');w.document.close();
- const images=t.pages.filter(p=>p.background).map(p=>new Promise((resolve,reject)=>{const img=new w.Image();img.onload=()=>resolve();img.onerror=reject;img.src=p.background}));
- Promise.all([...images,w.document.fonts.ready]).then(()=>{const button=w.document.getElementById('print');button.disabled=false;w.document.getElementById('status').textContent='Check physical size, source resolution and font appearance; print at 100% scale with margins off.';button.onclick=()=>w.print()}).catch(()=>{w.document.getElementById('status').textContent='Artwork image unavailable. Printing blocked.'});return true;
+
+const PREFLIGHT_TIMEOUT_MS = 12000;
+
+function loadRaster(win, src) {
+ return new Promise((resolve, reject) => {
+  const image = new win.Image();
+  function finish(result, failed) {
+   clearTimeout(timer);
+   image.onload = image.onerror = null;
+   if (failed) reject(new Error('Artwork image unavailable.'));
+   else resolve(result);
+  }
+  const timer = setTimeout(() => finish(null, true), PREFLIGHT_TIMEOUT_MS);
+  image.onload = () => finish({ widthPx: image.naturalWidth, heightPx: image.naturalHeight }, false);
+  image.onerror = () => finish(null, true);
+  image.src = src;
+ });
+}
+
+function checkFonts(doc) {
+ if (!doc.fonts?.ready) return Promise.resolve();
+ return new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error('Fonts did not finish loading.')), PREFLIGHT_TIMEOUT_MS);
+  Promise.resolve(doc.fonts.ready).then(
+   () => { clearTimeout(timer); resolve(); },
+   error => { clearTimeout(timer); reject(error); },
+  );
+ });
+}
+
+export function printDesign(design) {
+ const t = design?.template;
+ if (!t?.pages?.length) return false;
+ const w = window.open('', '_blank');
+ if (!w) return false;
+ w.opener = null;
+ const widthMm = num(t.width), heightMm = num(t.height);
+ const doc = w.document;
+ doc.open();
+ doc.write('<!doctype html><html><head><meta charset="utf-8"><title>SK personalised artwork</title><style>@page{size:'+widthMm+'mm '+heightMm+'mm;margin:0}body{margin:0}section{width:'+widthMm+'mm;height:'+heightMm+'mm;break-after:page;overflow:hidden}section:last-child{break-after:auto}aside{max-width:50rem;padding:12px;font:15px system-ui}#preflight-blocked{display:none}@media print{aside{display:none}body:not(.print-ready) section{display:none}body:not(.print-ready) #preflight-blocked{display:block}}</style></head><body><aside aria-label="Print preflight"><button id="print" disabled>Print / Save PDF</button><p id="status" role="status">Checking artwork assets…</p><ul id="background-checks"></ul><p>This browser export uses the trim size only and adds no bleed, crop marks or imposition. Review fonts and artwork before printing at 100% scale with margins off. DPI does not verify sharpness or whether a source was upscaled before upload.</p></aside><p id="preflight-blocked">Print preflight has not passed. Return to the preview and check the artwork.</p>'+t.pages.map((p,i)=>'<section>'+pageSvg(t,p,design.values,true,'print-'+i)+'</section>').join('')+'</body></html>');
+ doc.close();
+
+ const status = doc.getElementById('status');
+ const button = doc.getElementById('print');
+ const list = doc.getElementById('background-checks');
+ const loads = new Map();
+ const checks = t.pages.map(async page => {
+  const url = page.background;
+  if (!url || !safe(url)) return inspectPrintBackground({ widthMm, heightMm, url });
+  if (!loads.has(url)) loads.set(url, loadRaster(w, url).catch(() => ({})));
+  return inspectPrintBackground({ widthMm, heightMm, url, ...await loads.get(url) });
+ });
+
+ const fonts = checkFonts(doc).then(() => true, () => false);
+ Promise.all([Promise.all(checks), fonts]).then(([results, fontsReady]) => {
+  results.forEach((check, i) => {
+   const row = doc.createElement('li');
+   const label = check.kind === 'blocked' ? 'Blocked. ' : check.kind === 'warning' ? 'Review. ' : '';
+   row.textContent = 'Page '+(i+1)+' · '+label+check.detail;
+   list.append(row);
+  });
+  if (results.some(check => check.kind === 'blocked')) {
+   status.textContent = 'Printing blocked. Fix the page issues below and reopen this preview.';
+   return;
+  }
+  if (!fontsReady) {
+   status.textContent = 'Printing blocked. Fonts did not finish loading; reopen this preview to retry.';
+   return;
+  }
+  doc.body.classList.add('print-ready');
+  button.disabled = false;
+  status.textContent = widthMm+' × '+heightMm+' mm · '+(results.some(check => check.kind === 'warning')
+   ? 'Review the artwork warnings before printing.' : 'Review the proof before printing.');
+  button.onclick = () => w.print();
+ });
+ return true;
 }
