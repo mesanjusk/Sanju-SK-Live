@@ -13,6 +13,8 @@ import {withSeoSlug} from '../utils/productSeo.js';
 import {parseListingPage} from '../utils/listingPagination.js';
 import {CloudinaryStorage} from '../utils/cloudinaryStorage.js';
 import {planImageReplacement,isSupportedImage} from '../utils/imageReplacement.js';
+import {verifyToken} from '../utils/authMiddleware.js';
+import {masterRevisionFilter,parseProductMaster,productMasterView,ProductMasterInputError} from '../utils/productMaster.js';
 
 const router=express.Router();
 const upload=multer({storage:new CloudinaryStorage({cloudinary,params:{
@@ -159,6 +161,43 @@ router.get('/seo-index',async(_req,res)=>{
  }catch(e){
   if(item && Date.now()-item.at<STALE)return res.json(item.data);
   res.set('Retry-After','30').status(503).json({error:'SEO catalog unavailable'});
+ }
+});
+// The unversioned public listing and checkout contracts are untouched.
+function requireProductMasterAccess(req,res,next){
+ res.set('Cache-Control','private, no-store');
+ const authorized=()=>req.user?.role==='admin'||req.user?.permissions?.canManageProducts===true;
+ const respond=()=>authorized()?next():res.status(403).json({error:'Not authorized for product management.'});
+ // The store app already authenticates listing writes. Authenticate reads here.
+ return req.user?respond():verifyToken(req,res,respond);
+}
+router.get('/:id/master',requireProductMasterAccess,async(req,res)=>{
+ const id=req.params.id;
+ if(!/^[a-f0-9]{24}$/i.test(id))return res.status(400).json({error:'Invalid product ID.'});
+ try {
+  const product=await Listing.findById(id).select('+productMaster').lean().maxTimeMS(5000);
+  if(!product)return res.status(404).json({error:'Product not found.'});
+  return res.json(productMasterView(product));
+ } catch {
+  return res.status(503).json({error:'Product master temporarily unavailable.'});
+ }
+});
+router.put('/:id/master',requireProductMasterAccess,async(req,res)=>{
+ const id=req.params.id;
+ if(!/^[a-f0-9]{24}$/i.test(id))return res.status(400).json({error:'Invalid product ID.'});
+ try {
+  const {revision,...master}=parseProductMaster(req.body);
+  const product=await Listing.findOneAndUpdate(masterRevisionFilter(id,revision),
+   {$set:{productMaster:{...master,revision:revision+1}}},
+   {new:true,runValidators:true,maxTimeMS:5000}).select('+productMaster').lean();
+  if(!product){
+   if(!(await Listing.exists({_id:id}).maxTimeMS(5000)))return res.status(404).json({error:'Product not found.'});
+   return res.status(409).json({error:'Product master changed. Refresh before saving.'});
+  }
+  return res.json(productMasterView(product));
+ } catch(error) {
+  if(error instanceof ProductMasterInputError)return res.status(400).json({error:error.message});
+  return res.status(503).json({error:'Product master temporarily unavailable.'});
  }
 });
 router.get('/:key',async(req,res)=>{
