@@ -62,3 +62,30 @@ test('rejects invalid scope, bound, and Cloudinary config before reads',async()=
     await assert.rejects(collectDependencies(db,{scope:'library',limit:10,cloudName:'ours',...overrides}),/Invalid inventory configuration/);
   }
 });
+
+test('samples catalog theme soundtrack and alternate reveal media without returning any record data',async()=>{
+  const calls=[];
+  const report=await audit({einvite_themes:[
+    {decorAssets:{
+      musicUrl:'https://res.cloudinary.com/ours/video/upload/v3/soundtrack-secret.mp3',
+      revealVideoWebmUrl:'https://res.cloudinary.com/previous/video/upload/v3/reveal-secret.webm',
+      revealVideoPosterUrl:'/static/unique-secret-poster.jpg',
+      musicName:'Theme title not required for the inventory',
+    }},
+    {decorAssets:{musicUrl:'/static/different-secret.mp3',revealVideoPosterUrl:''}},
+    {decorAssets:{musicUrl:'https://example.invalid/not-sampled.mp3'}},
+  ]},'invitationCatalog',2,calls);
+  const themes=report.collections.einvite_themes;
+  assert.equal(themes.records,2);
+  assert.equal(themes.limitReached,true);
+  assert.deepEqual(themes.fields['decorAssets.musicUrl'].classes,{currentCloudinaryPublic:1,static:1});
+  assert.deepEqual(themes.fields['decorAssets.revealVideoWebmUrl'].classes,{otherCloudinary:1});
+  assert.deepEqual(themes.fields['decorAssets.revealVideoPosterUrl'].classes,{static:1});
+  const query=calls.find(call=>call.name==='einvite_themes');
+  assert.deepEqual(query.options.projection,{
+    _id:0,previewImage:1,revealVideoUrl:1,'decorAssets.sectionImages':1,
+    'decorAssets.musicUrl':1,'decorAssets.revealVideoWebmUrl':1,'decorAssets.revealVideoPosterUrl':1,
+  });
+  assert.doesNotMatch(JSON.stringify(report),/secret|Theme title|example\.invalid|https:\//);
+  assert.ok(calls.every(call=>!['einvite_invitations','einvite_media','einvite_family_members'].includes(call.name)));
+});
