@@ -3,6 +3,7 @@ import multer from 'multer';
 import mongoose from 'mongoose';
 import cloudinary from '../utils/cloudinary.js';
 import Listing from '../models/Listing.js';
+import calendarListingCrosswalk from './calendarListingCrosswalk.js';
 import {assetCollection,registerPublicUpload,registeredImageRefs} from '../utils/assetLibrary.js';
 import Category from '../models/Category.js';
 import Subcategory from '../models/Subcategory.js';
@@ -242,6 +243,7 @@ router.get('/:id/options',async(req,res)=>{
   return res.status(503).json({error:'Product options temporarily unavailable.'});
  }
 });
+router.use('/admin/calendar-links',calendarListingCrosswalk);
 router.get('/:key',async(req,res)=>{
  const key=String(req.params.key||'');
  if(key.length>150)return res.status(404).json({error:'Listing not found'});

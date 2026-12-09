@@ -170,7 +170,7 @@ export default function AdminDashboard() {
       case 'payments':      return <Suspense fallback={<CircularProgress size={24} aria-label="Loading payments" />}><WorkspacePayments /></Suspense>;
       case 'media-library': return <Suspense fallback={<CircularProgress size={24} aria-label="Loading media library" />}><MediaLibrary canEditMetadata={userRole === 'admin'} /></Suspense>;
       case 'media-maintenance': return <MediaMaintenance/>;
-      case 'listings':      return <CreateListing />;
+      case 'listings':      return <CreateListing canConfigureCalendarLinks={userRole==='admin'} />;
       case 'videos':        return <VideoManager />;
       case 'categories':    return <CategoryManager />;
       case 'subcategories': return <SubcategoryManager />;

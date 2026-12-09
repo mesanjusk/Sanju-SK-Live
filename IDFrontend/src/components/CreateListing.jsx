@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fa';
 
 const ProductMasterEditor = lazy(() => import('./ProductMasterEditor'));
+const CalendarCatalogueLinks = lazy(() => import('./CalendarCatalogueLinks'));
 const ProductSearchVisibility = lazy(() => import('./ProductSearchVisibility'));
 const NativeProductDiscovery = lazy(() => import('./NativeProductDiscovery'));
 const PrintDesignReference = lazy(() => import('./PrintDesignReference'));
@@ -44,7 +45,7 @@ const steps = [
   'Media & SEO',
 ];
 
-const CreateListing = () => {
+const CreateListing = ({canConfigureCalendarLinks=false}) => {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -72,6 +73,7 @@ const CreateListing = () => {
   const [searchVisibilityProduct,setSearchVisibilityProduct]=useState(null);
   const [printReferenceProduct, setPrintReferenceProduct] = useState(null);
   const [showNativeProducts, setShowNativeProducts] = useState(false);
+  const [showCalendarLinks,setShowCalendarLinks]=useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [modalImageSrc, setModalImageSrc] = useState(null);
@@ -438,6 +440,8 @@ const CreateListing = () => {
         <div className="flex flex-wrap items-center gap-2">
           {hasNativeProducts&&<button type="button" onClick={()=>setShowNativeProducts(true)}
             className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-900">Studio products</button>}
+          {hasNativeProducts&&canConfigureCalendarLinks&&<button type="button" onClick={()=>setShowCalendarLinks(true)}
+            className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-900">Calendar product links</button>}
           <button type="button"
             onClick={() => {
               resetForm();
@@ -571,6 +575,7 @@ const CreateListing = () => {
           }}/>
       </Suspense>}
       {printReferenceProduct&&<Suspense fallback={<p role="status">Opening design reference…</p>}><PrintDesignReference onClose={()=>setPrintReferenceProduct(null)} product={printReferenceProduct}/></Suspense>}
+      {showCalendarLinks&&<Suspense fallback={<p role="status">Opening Calendar links…</p>}><CalendarCatalogueLinks onClose={()=>setShowCalendarLinks(false)} products={listings}/></Suspense>}
       {showNativeProducts&&<Suspense fallback={<p role="status">Opening studio products…</p>}><NativeProductDiscovery onClose={()=>setShowNativeProducts(false)}/></Suspense>}
       {variantProduct&&<Suspense fallback={<p role="status" className="mt-3 text-sm text-gray-600">Opening variants…</p>}><ProductMasterEditor key={variantProduct._id} product={variantProduct} onClose={()=>setVariantProduct(null)}/></Suspense>}
       {replaceProduct&&<ReplaceProductImages key={replaceProduct._id} product={replaceProduct} onClose={()=>setReplaceProduct(null)} onSaved={updated=>{setListings(prev=>prev.map(item=>String(item._id)===String(updated._id)?{...item,...updated}:item));setReplaceProduct(null);}}/>}
