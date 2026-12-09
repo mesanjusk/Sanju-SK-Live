@@ -1,10 +1,18 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import {verifyToken} from '../utils/authMiddleware.js';
+import Users from '../models/User.js';
+import {createDependencyInventoryHandler,findActiveInventoryAdmin} from '../utils/mediaMaintenanceDependencies.js';
 import cloudinary from '../utils/cloudinary.js';
 import {maintenanceCounts,buildResetBatch,applyResetBatch,probePrivateStorage} from '../utils/mediaMaintenance.js';
 const router=express.Router();
 router.use(verifyToken,(req,res,next)=>{res.set('Cache-Control','private, no-store');if(req.user?.role!=='admin')return res.sendStatus(403);next()});
+router.get('/dependencies',createDependencyInventoryHandler({
+ connection:mongoose.connection,
+ lookupAdmin:(id,db)=>findActiveInventoryAdmin(db.collection(Users.collection.collectionName),new mongoose.Types.ObjectId(id)),
+ expectedDatabase:()=>process.env.MONGODB_DB,
+ cloudName:()=>process.env.CLOUDINARY_CLOUD_NAME,
+}));
 const probes=new Map();
 let busy=false;
 function db(){const database=mongoose.connection.db;if(!database||!['sanjusk','sanjusk_fresh'].includes(database.databaseName))throw Error('Unexpected database');return database}

@@ -1,7 +1,48 @@
-import {useEffect,useState} from 'react';
-import {Alert,Box,Button,Stack,Typography,TextField,Paper,Table,TableBody,TableRow,TableCell} from '@mui/material';
+import {useState} from 'react';
+import {Alert,Box,Button,Stack,Typography,TextField,Paper,Table,TableBody,TableRow,TableCell,MenuItem} from '@mui/material';
 import api from '../../api';
 const labels={calendarArtwork:'Unapproved legacy calendar artwork',approvedArtwork:'Approved legacy artwork (protected)',calendarProducts:'Calendar product images',centreLogos:'Centres with legacy logos',listings:'Products with non-Cloudinary image references',listingReferences:'Non-Cloudinary listing image references',publicImages:'Registered public images',publicVideos:'Registered public videos',privateMedia:'Registered private assets'};
+
+const scopes={library:'Shared library and storefront',print:'Print templates and order artwork',calendar:'Calendar artwork and logos',invitationCatalog:'Wedding PDF and E-Invite themes',invitationPersonal:'Customer invitation media'};
+const classes={currentCloudinaryPublic:'Shared account, public delivery',currentCloudinaryProtected:'Shared account, protected delivery',
+ otherCloudinary:'Other Cloudinary account',external:'External URL',inline:'Inline data',static:'Site-relative path',unsupported:'Unsupported value',
+ identifier:'Stored identifier',binary:'Stored bytes',missing:'Missing or invalid URL value'};
+
+function DependencyInventory(){
+ const [scope,setScope]=useState('library'),[report,setReport]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ async function scan(){
+  setBusy(true);setError('');setReport(null);
+  try{
+   const result=await api.get('/api/media-maintenance/dependencies',{params:{scope},timeout:60000});
+   setReport(result.data);
+  }catch(e){setError(e.response?.data?.message||'The read-only inventory could not finish.')}
+  finally{setBusy(false)}
+ }
+ return <Paper variant="outlined" sx={{p:2}}><Stack spacing={2}>
+  <Typography fontWeight={700}>Read-only media dependency sample</Typography>
+  <Alert severity="info">Counts cover selected media fields in up to 50 records per collection (5 for Calendar because old artwork can be large). This is not a complete audit. Zero does not mean unused, and no result authorizes removal.</Alert>
+  <Stack direction={{xs:'column',sm:'row'}} spacing={1}>
+   <TextField select size="small" label="Inventory area" value={scope} disabled={busy} onChange={e=>{setScope(e.target.value);setReport(null);setError('')}} sx={{minWidth:{sm:250}}}>
+    {Object.entries(scopes).map(([key,label])=><MenuItem key={key} value={key}>{label}</MenuItem>)}
+   </TextField>
+   <Button variant="outlined" onClick={scan} disabled={busy}>{busy?'Counting…':'Count media references'}</Button>
+  </Stack>
+  {error&&<Alert severity="error">{error}</Alert>}
+  {report&&<Stack spacing={1} aria-live="polite">
+   <Typography variant="body2">Database: {report.database} · {new Date(report.sampledAt).toLocaleString()} {report.cached?'(recent sample)':''}</Typography>
+   {Object.entries(report.collections).map(([name,collection])=><Box key={name} component="details" sx={{border:'1px solid',borderColor:'divider',p:1,borderRadius:1}}>
+    <Box component="summary" sx={{cursor:'pointer',overflowWrap:'anywhere'}}>{name}: {collection.records} record{collection.records===1?'':'s'} sampled{collection.limitReached?' (more records exist)':''}</Box>
+    {collection.records===0&&<Typography variant="caption">No records read; this does not establish whether the collection exists.</Typography>}
+    {Object.entries(collection.fields).map(([field,stats])=><Box key={field} sx={{my:1,pl:1,overflowWrap:'anywhere'}}>
+     <Typography variant="body2" fontWeight={600}>{field}: {stats.references} references</Typography>
+     <Typography variant="caption" component="p">{Object.entries(stats.classes).map(([key,count])=>`${classes[key]||key}: ${count}`).join(' · ')||'No references found in the sample'}</Typography>
+     {(stats.malformed>0||stats.truncatedArrays>0)&&<Typography variant="caption" color="warning.main">{stats.malformed} unexpected shapes · {stats.truncatedArrays} capped lists or maps</Typography>}
+    </Box>)}
+   </Box>)}
+  </Stack>}
+ </Stack></Paper>
+}
+
 export default function MediaMaintenance(){
  const [data,setData]=useState(null),[error,setError]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[confirmation,setConfirmation]=useState('');
  async function run(action){
@@ -13,13 +54,14 @@ export default function MediaMaintenance(){
   }catch(e){setError(e.response?.data?.message||'Maintenance action could not be verified. Refresh before retrying.');if(action==='reset')setData(null)}
   finally{setBusy(false)}
  }
- useEffect(()=>{run('preview')},[]);
  const verified=(data?.probeVerifiedUntil||0)>Date.now();
  return <Stack spacing={2} maxWidth={900}>
   <Typography variant="h5" fontWeight={700}>Media maintenance</Typography>
-  <Typography color="text.secondary">Cloudinary stores originals. MongoDB stores references and business records. This tool removes replaceable legacy media in small reviewed batches.</Typography>
+  <Typography color="text.secondary">Cloudinary stores originals. MongoDB stores references and business records.</Typography>
+  <DependencyInventory/>
+  <Typography variant="h6">Existing maintenance actions</Typography>
   {error&&<Alert severity="error">{error}</Alert>}{status&&<Alert severity="success">{status}</Alert>}
-  <Stack direction={{xs:'column',sm:'row'}} spacing={1}><Button variant="outlined" disabled={busy} onClick={()=>run('preview')}>Refresh inventory</Button><Button variant="contained" disabled={busy} onClick={()=>run('probe')}>Verify live Cloudinary</Button></Stack>
+  <Stack direction={{xs:'column',sm:'row'}} spacing={1}><Button variant="outlined" disabled={busy} onClick={()=>run('preview')}>Review reset inventory</Button><Button variant="contained" disabled={busy} onClick={()=>run('probe')}>Verify live Cloudinary</Button></Stack>
   {data&&<Paper variant="outlined" sx={{p:2}}><Typography fontWeight={600}>Database: {data.counts.database}</Typography><Table size="small"><TableBody>{Object.entries(labels).map(([key,label])=><TableRow key={key}><TableCell>{label}</TableCell><TableCell align="right">{data.counts[key]}</TableCell></TableRow>)}</TableBody></Table></Paper>}
   {data&&<Paper variant="outlined" sx={{p:2}}><Stack spacing={2}><Typography fontWeight={700}>Next reviewed reset batch</Typography><Alert severity="warning">Removes non-Cloudinary listing references, unapproved artwork, unregistered product images and inline centre logos only. Products, customers, orders and approved artwork remain. A seven-day recovery copy of changed media fields is saved in MongoDB within the same transaction.</Alert><Typography>{data.summary.records} records · {(data.summary.bytes/1048576).toFixed(2)} MB of selected fields</Typography>{Object.entries(data.summary.batch).map(([key,value])=><Typography key={key} variant="body2">{key}: {value}</Typography>)}<Typography variant="body2">{verified?'Live Cloudinary test verified for 15 minutes.':'Run the live Cloudinary test first.'}</Typography><TextField size="small" label="Type RESET REPLACEABLE MEDIA" value={confirmation} onChange={e=>setConfirmation(e.target.value)}/><Box><Button color="error" variant="contained" disabled={busy||!verified||!data.summary.records||confirmation!=='RESET REPLACEABLE MEDIA'} onClick={()=>run('reset')}>Reset reviewed batch</Button></Box><Typography variant="caption">Refresh and repeat for remaining batches. Other nested templates, invitation assets, and approved historical artwork require separate review.</Typography></Stack></Paper>}
  </Stack>
