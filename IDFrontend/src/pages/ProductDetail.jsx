@@ -188,6 +188,7 @@ export default function ProductDetail() {
     </div>
   );
 
+  const legacyProductRoute=location.pathname.startsWith('/product-view/');
   const activeIndex = Math.min(imgIdx,Math.max(0,images.length-1));
   const image = images[activeIndex] || null;
   const isSaved = favorites.some(item=>String(item._id)===String(product._id));
@@ -231,7 +232,8 @@ export default function ProductDetail() {
       <SEO title={product.seoTitle || product.title}
         description={product.seoDescription || product.description || product.title}
         image={images[0]} pathname={productPath(product)}
-        noIndex={location.pathname.startsWith('/product-view/')} />
+        noIndex={product.searchIndexable===false||legacyProductRoute}
+        followWhenNoIndex={product.searchIndexable===false&&!legacyProductRoute} />
       <ProductStructuredData product={product} categoryName={categoryName} />
       <ProductDetailLayout
         onBack={back}

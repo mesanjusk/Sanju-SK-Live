@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fa';
 
 const ProductMasterEditor = lazy(() => import('./ProductMasterEditor'));
+const ProductSearchVisibility = lazy(() => import('./ProductSearchVisibility'));
 const NativeProductDiscovery = lazy(() => import('./NativeProductDiscovery'));
 const PrintDesignReference = lazy(() => import('./PrintDesignReference'));
 const hasNativeProducts = import.meta.env.VITE_SK_STORE_EMBEDDED === '1';
@@ -68,6 +69,7 @@ const CreateListing = () => {
   const [imageFilter, setImageFilter] = useState('all');
   const [replaceProduct, setReplaceProduct] = useState(null);
   const [variantProduct, setVariantProduct] = useState(null);
+  const [searchVisibilityProduct,setSearchVisibilityProduct]=useState(null);
   const [printReferenceProduct, setPrintReferenceProduct] = useState(null);
   const [showNativeProducts, setShowNativeProducts] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -512,6 +514,10 @@ const CreateListing = () => {
 
                 <td className="px-4 py-3 font-medium">
                   {item.title}
+                  <button type="button" className="mt-1 block whitespace-nowrap text-xs font-medium text-violet-900 underline"
+                    onClick={()=>setSearchVisibilityProduct(item)} aria-label={'Search indexing settings for '+item.title}>
+                    {item.searchIndexable===false?'Excluded from indexing':'Search indexing settings'}
+                  </button>
                 </td>
 
                 <td className="px-4 py-3">
@@ -556,6 +562,14 @@ const CreateListing = () => {
         </table>
       </div>
 
+      {searchVisibilityProduct&&<Suspense fallback={<p role="status">Opening search settings…</p>}>
+        <ProductSearchVisibility product={searchVisibilityProduct} onClose={()=>setSearchVisibilityProduct(null)}
+          onUpdated={indexable=>{
+            setListings(rows=>rows.map(row=>row._id===searchVisibilityProduct._id?{...row,searchIndexable:indexable}:row));
+            setSearchVisibilityProduct(null);
+            toast.success(indexable?'Indexing allowed for this product.':'Product excluded from indexing.');
+          }}/>
+      </Suspense>}
       {printReferenceProduct&&<Suspense fallback={<p role="status">Opening design reference…</p>}><PrintDesignReference onClose={()=>setPrintReferenceProduct(null)} product={printReferenceProduct}/></Suspense>}
       {showNativeProducts&&<Suspense fallback={<p role="status">Opening studio products…</p>}><NativeProductDiscovery onClose={()=>setShowNativeProducts(false)}/></Suspense>}
       {variantProduct&&<Suspense fallback={<p role="status" className="mt-3 text-sm text-gray-600">Opening variants…</p>}><ProductMasterEditor key={variantProduct._id} product={variantProduct} onClose={()=>setVariantProduct(null)}/></Suspense>}

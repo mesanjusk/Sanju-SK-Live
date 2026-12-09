@@ -12,7 +12,7 @@ function upsertCanonical(url) {
   link.href = url;
 }
 
-export default function SEO({ title, description, pathname = '/', noIndex = false, image }) {
+export default function SEO({ title, description, pathname = '/', noIndex = false, followWhenNoIndex = false, image }) {
   // The homepage's full local-business and FAQ schema is generated in index.html
   // at build time. Do not inject duplicate or inconsistent LocalBusiness nodes.
   const isHome = pathname === '/';
@@ -33,7 +33,9 @@ export default function SEO({ title, description, pathname = '/', noIndex = fals
     })) upsertMeta(`meta[name="${key}"]`, { name: key, content: value });
     upsertMeta('meta[name="robots"]', {
       name: 'robots',
-      content: noIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1',
+      content: noIndex
+        ? (followWhenNoIndex ? 'noindex, follow' : 'noindex, nofollow')
+        : 'index, follow, max-image-preview:large, max-snippet:-1',
     });
     upsertCanonical(canonicalUrl);
     // Keep full FAQ schema on the homepage, and remove only the FAQ/WebPage
@@ -51,7 +53,7 @@ export default function SEO({ title, description, pathname = '/', noIndex = fals
         console.warn('Could not update route-specific structured data', error);
       }
     }
-  }, [canonicalUrl, isHome, noIndex, pageDescription, pageTitle, image]);
+  }, [canonicalUrl, isHome, noIndex, followWhenNoIndex, pageDescription, pageTitle, image]);
 
   return null;
 }

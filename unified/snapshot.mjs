@@ -26,7 +26,7 @@ export async function publicListing(db, key) {
  const id = /^[a-f0-9]{24}$/i.test(key);
  const doc = await db.collection('listings').findOne(
   {active:{$ne:false},published:{$ne:false},...(id ? {_id:new ObjectId(key)} : {slug:key})},
-  {projection:{title:1,slug:1,seoTitle:1,seoDescription:1,description:1,images:1}},
+  {projection:{title:1,slug:1,seoTitle:1,seoDescription:1,description:1,images:1,searchIndexable:1}},
  );
  if (!doc) return null;
  const listing = withSeoSlug(doc);

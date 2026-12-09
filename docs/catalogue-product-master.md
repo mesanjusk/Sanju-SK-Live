@@ -86,3 +86,16 @@ The read-only physical request is
 The Studio Products view returns native manifests additively alongside its existing rows.
 The default catalogue response remains unchanged. This contract supports discovery,
 not cross-editor import or modification.
+
+## Product search indexing
+
+An authorized product administrator can open **Search indexing settings** below an
+existing product name in the Products workspace. The setting defaults to existing
+indexing behavior and does not change any records on deployment. An explicit exclusion
+removes the product from the site’s SEO discovery list and product sitemaps, and requests
+`noindex, follow` on its existing product page. Search engines update on their own schedule.
+
+This is not a publication, privacy or sales toggle. The product remains on its current
+storefront paths, with the same availability, direct link, Google Merchant listing,
+checkout and price. Only the dedicated authenticated settings request can write this
+flag; a concurrent editor’s change is not overwritten.

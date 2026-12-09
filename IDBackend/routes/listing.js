@@ -9,7 +9,7 @@ import Subcategory from '../models/Subcategory.js';
 import {needsSeoEnrichment,createSeoPreview} from '../utils/enrichListingSeo.js';
 import {bumpCatalogCacheRevision,readCatalogCacheRevision} from '../utils/catalogCacheRevision.js';
 import {invalidateGoogleMerchantFeed} from '../utils/googleMerchantCache.js';
-import {withSeoSlug} from '../utils/productSeo.js';
+import {listingSearchIndexable,parseSearchVisibilityUpdate,searchIndexFilter,searchVisibilityExpectation,withSeoSlug} from '../utils/productSeo.js';
 import {parseListingPage} from '../utils/listingPagination.js';
 import {CloudinaryStorage} from '../utils/cloudinaryStorage.js';
 import {planImageReplacement,isSupportedImage} from '../utils/imageReplacement.js';
@@ -155,7 +155,7 @@ router.get('/seo-index',async(_req,res)=>{
  const key='seo-index',item=cache.get(key);
  if(item && Date.now()-item.at<TTL)return res.json(item.data);
  try{
-  const data=(await Listing.find(active).select('_id title slug category subcategory price quantityPricing images description seoTitle seoDescription createdAt updatedAt').lean().maxTimeMS(12000)).map(withSeoSlug);
+  const data=(await Listing.find({...active,...searchIndexFilter()}).select('_id title slug category subcategory price quantityPricing images description seoTitle seoDescription createdAt updatedAt').lean().maxTimeMS(12000)).map(withSeoSlug);
   setCached(key,data);
   res.set('Cache-Control','public, max-age=60, stale-while-revalidate=300');
   res.json(data);
@@ -172,6 +172,31 @@ function requireProductMasterAccess(req,res,next){
  // The store app already authenticates listing writes. Authenticate reads here.
  return req.user?respond():verifyToken(req,res,respond);
 }
+// Dedicated scope: never resend image, price, publication, or slug fields to edit SEO.
+router.get('/:id/search-visibility',requireProductMasterAccess,async(req,res)=>{
+ const id=req.params.id;
+ if(!/^[a-f0-9]{24}$/i.test(id))return res.status(400).json({error:'Invalid product ID.'});
+ try{
+  const product=await Listing.findById(id).select('_id searchIndexable').lean().maxTimeMS(5000);
+  if(!product)return res.status(404).json({error:'Product not found.'});
+  return res.json({indexable:listingSearchIndexable(product)});
+ }catch{return res.status(503).json({error:'Search settings temporarily unavailable.'});}
+});
+router.put('/:id/search-visibility',requireProductMasterAccess,async(req,res)=>{
+ const id=req.params.id,change=parseSearchVisibilityUpdate(req.body);
+ if(!/^[a-f0-9]{24}$/i.test(id)||!change)return res.status(400).json({error:'Invalid search visibility change.'});
+ try{
+  const product=await Listing.findOneAndUpdate(
+   {_id:id,...searchVisibilityExpectation(change.expected)},{$set:{searchIndexable:change.indexable}},
+   {new:true,runValidators:true,maxTimeMS:5000}).select('_id searchIndexable').lean();
+  if(!product){
+   if(!(await Listing.exists({_id:id}).maxTimeMS(5000)))return res.status(404).json({error:'Product not found.'});
+   return res.status(409).json({error:'Search settings changed. Reload before saving.'});
+  }
+  await afterCatalogWrite();
+  return res.json({indexable:listingSearchIndexable(product)});
+ }catch{return res.status(503).json({error:'Search settings temporarily unavailable.'});}
+});
 router.get('/:id/master',requireProductMasterAccess,async(req,res)=>{
  const id=req.params.id;
  if(!/^[a-f0-9]{24}$/i.test(id))return res.status(400).json({error:'Invalid product ID.'});
