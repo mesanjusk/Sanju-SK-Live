@@ -52,6 +52,8 @@ import WorkspaceOverview from './admin/WorkspaceOverview';
 const MediaLibrary = lazy(() => import('../pages/admin/MediaLibrary'));
 const CustomerOrders = lazy(() => import('../pages/admin/CustomerOrders'));
 
+const WorkspacePayments = lazy(() => import('../pages/admin/WorkspacePayments'));
+
 const DRAWER_WIDTH = 256;
 const MINI_WIDTH = 64;
 
@@ -98,6 +100,7 @@ const ALL_NAV = [
   { key: 'prices',        label: 'Prices',        Icon: AttachMoneyIcon,     permission: 'canManageProducts' },
   { key: 'religions',     label: 'Religions',     Icon: SelfImprovementIcon, permission: 'canManageProducts' },
   { key: 'banners',       label: 'Banners',       Icon: ImageIcon,           permission: 'canManageBanners' },
+  { key: 'payments', label: 'Payments', Icon: AttachMoneyIcon, permission: 'canManageOrders' },
   { key: 'whatsapp-bot',  label: 'WhatsApp Bot',  Icon: WhatsAppIcon,        permission: 'canManageWhatsApp' },
   { key: 'users',         label: 'Users',         Icon: PeopleIcon,          permission: 'canManageUsers' },
   { key: 'confis',        label: 'Settings',      Icon: SettingsIcon,        permission: 'canManageSettings' },
@@ -164,6 +167,7 @@ export default function AdminDashboard() {
       case 'wedding-pdfs':  return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="weddingPdf" workspace="weddingPdf" />;
       case 'einvite':       return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="einvite" workspace="einvite" />;
       case 'templates':     return <TemplateStudio />;
+      case 'payments':      return <Suspense fallback={<CircularProgress size={24} aria-label="Loading payments" />}><WorkspacePayments /></Suspense>;
       case 'media-library': return <Suspense fallback={<CircularProgress size={24} aria-label="Loading media library" />}><MediaLibrary canEditMetadata={userRole === 'admin'} /></Suspense>;
       case 'media-maintenance': return <MediaMaintenance/>;
       case 'listings':      return <CreateListing />;
