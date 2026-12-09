@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Download, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { appearanceKey, customerDraftEdits, customerTextColors, draftStylesSchema, draftValuesSchema, editable, fieldAppearance, fieldText, initialDraft, maxPdfPages, pageSize, resolveDraft, valueKey, type DraftStyles } from "@/lib/wedding-pdf";
 import type { PdfTemplatePage } from "@/lib/validations/pdf-template";
-import { fetchWeddingPdf, WeddingPdfDownloadError, weddingPdfDownloadTimeoutMs, type WeddingPdfTransfer } from "@/lib/wedding-pdf-download";
+import { fetchWeddingPdf, reviewWeddingPdf, WeddingPdfDownloadError, weddingPdfDownloadTimeoutMs, type WeddingPdfTransfer } from "@/lib/wedding-pdf-download";
 
 export function WeddingPdfPreview({ page, instance = page.id, values = {}, styles = {} }: {
   page: PdfTemplatePage; instance?: string; values?: Record<string, string>; styles?: DraftStyles;
@@ -68,6 +68,9 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
   const [phase, setPhase] = useState<"idle" | "checking" | "preparing" | "transfer" | "cancelled" | "requested">("idle");
   const [transfer, setTransfer] = useState<WeddingPdfTransfer>({ received: 0, total: null });
   const [error, setError] = useState<{ message: string; retry: boolean } | null>(null);
+  const [review, setReview] = useState<{ key: string; pageCount: number; layoutRevision: string } | null>(null);
+  const draftKey = JSON.stringify([themeId, draft, values, styles]);
+  const reviewed = !adminPreview && review?.key === draftKey ? review : null;
   const activeDownload = useRef<AbortController | null>(null);
   const busy = phase === "checking" || phase === "preparing" || phase === "transfer";
   const percent = transfer.total ? Math.min(99, Math.floor((transfer.received / transfer.total) * 100)) : null;
@@ -77,6 +80,7 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
 
   useEffect(() => {
     setPhase("idle");
+    setReview(null);
     setError(null);
     return () => {
       const previous = activeDownload.current;
@@ -94,6 +98,10 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
         // Legacy local drafts may contain customer rearrangements. Keep permitted
         // text on its original pages; never restore old unapproved geometry.
         const restored = customerDraftEdits(pages, savedValues.success ? savedValues.data : {}, savedStyles.success ? savedStyles.data : {});
+        for (const page of pages) for (const field of page.placeholders) {
+          const choice = restored.styles[appearanceKey(page.id, field)];
+          if (choice?.color && !customerTextColors(page, field).includes(choice.color.toLowerCase())) delete choice.color;
+        }
         setValues(restored.values);
         setStyles(restored.styles);
       } catch {}
@@ -114,7 +122,7 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
     setDraft(reordered);
   }
 
-  async function download() {
+  async function advance() {
     if (!ready || activeDownload.current) return;
     const operation = new AbortController();
     activeDownload.current = operation;
@@ -132,9 +140,17 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
       }
       const overflow = overflowIssue(resolved);
       if (overflow) throw new WeddingPdfDownloadError("Shorten " + overflow + " to fit its text box.", false);
+      if (!adminPreview && !reviewed) {
+        const approved = await reviewWeddingPdf({ themeId, pages: draft, values, styles, signal: operation.signal });
+        operation.signal.throwIfAborted();
+        if (!isCurrent()) return;
+        setReview({ ...approved, key: draftKey });
+        setPhase("idle");
+        return;
+      }
       setPhase("preparing");
       const { blob, filename } = await fetchWeddingPdf({
-        themeId, pages: draft, values, styles, adminPreview, signal: operation.signal,
+        themeId, pages: draft, values, styles, adminPreview, layoutRevision: reviewed?.layoutRevision, signal: operation.signal,
         onTransfer: (current) => {
           if (!isCurrent()) return;
           setTransfer(current);
@@ -161,7 +177,7 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
       else if (!operation.signal.aborted) {
         setError(problem instanceof WeddingPdfDownloadError
           ? { message: problem.message, retry: problem.retry }
-          : { message: "The PDF couldn’t be downloaded. Check your connection and try again.", retry: true });
+          : { message: "The PDF studio couldn’t finish this step. Check your connection and try again.", retry: true });
       }
     } finally {
       clearTimeout(timer);
@@ -174,13 +190,13 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
       <WeddingPdfPreview page={page} instance={active.id} values={values} styles={styles} />
     </div>
     <div className="min-w-0 space-y-4">
-      <h2 className="text-xl font-semibold">{adminPreview ? "Test PDF" : "Personalise your PDF"}</h2>
+      <h2 className="text-xl font-semibold">{adminPreview ? "Test PDF" : reviewed ? "Review your PDF" : "Personalise your PDF"}</h2>
       <label className="grid gap-1">Preview page
         <select className="rounded-lg border bg-white p-2" value={active.id} onChange={event => setSelected(event.target.value)}>
           {draft.map((row, index) => <option key={row.id} value={row.id}>{index + 1}. {byId.get(row.source)?.name || "Page"}{row.included ? "" : " (hidden)"}</option>)}
         </select>
       </label>
-      <div className="grid gap-3">
+      {!reviewed && <fieldset disabled={busy} className="grid gap-3">
         {page.placeholders.filter(editable).map(field => {
           const label = field.label || field.field;
           const key = appearanceKey(active.id, field);
@@ -215,8 +231,13 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
             </div>
           </div>;
         })}
-      </div>
-      {!page.placeholders.some(editable) && <p className="text-sm text-[#635363]">This page has no editable text.</p>}
+      </fieldset>}
+      {!reviewed && !page.placeholders.some(editable) && <p className="text-sm text-[#635363]">This page has no editable text.</p>}
+      {reviewed && <div className="space-y-2">
+        <p>{reviewed.pageCount} {reviewed.pageCount === 1 ? "page" : "pages"} ready for download. Use Preview page to check every page.</p>
+        <p className="text-sm">This downloads a PDF. It doesn’t place an order or send your design.</p>
+        <Button variant="outline" disabled={busy} onClick={() => { setReview(null); setError(null); setPhase("idle"); }}>Back to editing</Button>
+      </div>}
       {adminPreview && <details className="rounded-lg border bg-white p-3">
         <summary className="cursor-pointer font-medium">Manage pages</summary>
         <ol className="mt-3 space-y-2">{draft.map((row, index) => {
@@ -251,15 +272,15 @@ export function WeddingPdfEditor({ themeId, pages, adminPreview = false }: {
         {phase === "preparing" && "Preparing the PDF…"}
         {phase === "transfer" && "Receiving the PDF…"}
         {phase === "requested" && "Download started. Check your browser’s downloads."}
-        {phase === "cancelled" && "Download cancelled. Your changes are still here."}
+        {phase === "cancelled" && (adminPreview || reviewed ? "Download cancelled. Your changes are still here." : "Review cancelled. Your changes are still here.")}
       </div>
       {phase === "transfer" && <progress aria-label="PDF transfer" className="w-full"
         max={100} value={percent ?? undefined} />}
-      <Button onClick={download} disabled={busy || !ready} className="w-full"><Download />
-        {busy ? "Working…" : error?.retry ? "Retry PDF" : "Download PDF"} · {draft.filter(item => item.included).length} pages
+      <Button onClick={advance} disabled={busy || !ready} className="w-full"><Download />
+        {busy ? "Working…" : !adminPreview && !reviewed ? "Review PDF" : error?.retry ? "Retry PDF" : "Download PDF"} · {draft.filter(item => item.included).length} pages
       </Button>
       {busy && <Button variant="outline" onClick={() => activeDownload.current?.abort("cancelled")} className="w-full">
-        Cancel download
+        {adminPreview || reviewed ? "Cancel download" : "Cancel review"}
       </Button>}
     </div>
   </section>;

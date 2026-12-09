@@ -102,3 +102,48 @@ it("lets authenticated staff preview choose optional pages without giving anonym
   vi.mocked(canManageWeddingPdfs).mockResolvedValue(true);
   expect((await POST(request(undefined, body), context)).status).toBe(200);
 });
+
+it("reviews approved text and style with no render, then exports from the same approved layout", async () => {
+  const cover = { id: "cover", placeholders: [{ id: "names", label: "Names", field: "STATIC", editable: true,
+    required: true, x: 10, y: 20, width: 80 }] };
+  vi.mocked(db.theme.findFirst).mockResolvedValue({
+    slug: "demo", isPublished: true, templates: [{ pages: [cover] }],
+  } as never);
+  const key = '["cover","names"]';
+  const changed = { ...payload, values: { [key]: "Synthetic couple" }, styles: { [key]: { color: "#245247", emphasis: "bold" } } };
+  const result = await POST(request(undefined, { ...changed, review: true }), context);
+  expect(result.status).toBe(200);
+  expect(result.headers.get("cache-control")).toBe("private, no-store");
+  const review = await result.json();
+  expect(review).toEqual({ pageCount: 1, layoutRevision: expect.stringMatching(/^[a-f0-9]{64}$/) });
+  const another = await POST(request(undefined, { ...changed, review: true, values: { [key]: "Another synthetic couple" } }), context);
+  expect(await another.json()).toEqual(review);
+  expect(fetchPdfImage).not.toHaveBeenCalled();
+  expect(buildInvitationPdf).not.toHaveBeenCalled();
+  expect((await POST(request(undefined, { ...changed, layoutRevision: review.layoutRevision }), context)).status).toBe(200);
+  expect(buildInvitationPdf).toHaveBeenCalledWith([expect.objectContaining({ placeholders: [
+    expect.objectContaining({ staticText: "Synthetic couple", color: "#245247", bold: true }),
+  ] })], expect.any(Object));
+  vi.mocked(db.theme.findFirst).mockResolvedValueOnce({
+    slug: "demo", isPublished: true, templates: [{ pages: [{ ...cover, name: "Updated" }] }],
+  } as never);
+  expect((await POST(request(undefined, { ...changed, layoutRevision: review.layoutRevision }), context)).status).toBe(409);
+  expect(buildInvitationPdf).toHaveBeenCalledTimes(1);
+});
+
+it("rejects extra editable inputs, invalid colours and unpublished previews for review", async () => {
+  const key = '["cover","names"]';
+  const theme = { slug: "demo", isPublished: true, templates: [{ pages: [{ id: "cover", placeholders: [
+    { id: "names", field: "STATIC", editable: true, label: "Names", required: true, x: 10, y: 20, width: 80 },
+  ] }] }] };
+  vi.mocked(db.theme.findFirst).mockResolvedValue(theme as never);
+  for (const additions of [
+    { values: { [key]: "Fixture", unknown: "Not allowed" } },
+    { values: { [key]: "Fixture" }, styles: { [key]: { color: "#ff00ee" } } },
+    { values: { [key]: " " } },
+  ]) expect((await POST(request(undefined, { ...payload, ...additions, review: true }), context)).status).toBe(422);
+  vi.mocked(db.theme.findFirst).mockResolvedValueOnce({ ...theme, isPublished: false } as never);
+  expect((await POST(request(undefined, { ...payload, review: true }), context)).status).toBe(404);
+  expect((await POST(request(undefined, { ...payload, review: true, adminPreview: true }), context)).status).toBe(400);
+  expect(buildInvitationPdf).not.toHaveBeenCalled();
+});
