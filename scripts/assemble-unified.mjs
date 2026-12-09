@@ -67,7 +67,7 @@ write(calendarSession,read(calendarSession).replace("const accountOrigin='https:
  "const accountOrigin=['embedded','fresh'].includes(process.env.SK_STORE_RUNTIME) ? 'http://127.0.0.1:'+process.env.SK_EMBEDDED_PORT+'/_sk-store' : 'https://sanju-sk-live.onrender.com';"));
 // Use the existing React storefront, not an iframe. CSS is compiled using its existing Tailwind pipeline; Next compiles the component tree.
 const shopDir=join(out,'src/shop');cpSync(join(shop,'src'),shopDir,{recursive:true});
-modify(shopDir,(s,p)=>s.replace(/^\s*import\s+['"][^'"]*(?:\.css|swiper\/css(?:\/[^'"]*)?)['"];?\s*$/gm,'')
+modify(shopDir,(s,p)=>s.replace(/^\s*import\s+['"][^'"]*\.css['"];?\s*$/gm,'')
  .replace(/import\.meta\.env\.DEV\b/g,"(process.env.NODE_ENV!=='production')")
  .replace(/import\.meta\.env\.PROD\b/g,"(process.env.NODE_ENV==='production')")
  .replace(/import\.meta\.env\.VITE_([A-Z0-9_]+)/g,'process.env.NEXT_PUBLIC_$1')

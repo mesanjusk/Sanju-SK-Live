@@ -15,6 +15,12 @@ const product={
 };
 const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const siteMap=readFileSync(new URL('../public/sitemap-pages.xml',import.meta.url),'utf8');
+const storefrontPackage = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const storefrontLock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'));
+for (const removed of ['browser-image-compression', 'swiper']) {
+  assert(!Object.hasOwn(storefrontPackage.dependencies, removed), 'Unused storefront dependency returned: ' + removed);
+  assert(!storefrontLock.packages['node_modules/' + removed], 'Unused storefront package remains locked: ' + removed);
+}
 const appBootSource=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8');
 assert(appBootSource.includes("import Home from './components/Home'"), 'Homepage must render directly instead of flashing the suspense loader');
 assert(!appBootSource.includes("lazy(() => import('./components/Home'))"), 'Do not lazy load homepage behind a second skeleton');
