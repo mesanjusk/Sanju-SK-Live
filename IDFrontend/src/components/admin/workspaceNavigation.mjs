@@ -9,7 +9,13 @@ export const groups=[
 export const roleLabels={admin:'Administrator',manager:'Manager',staff:'Production staff',sales:'Sales',viewer:'User (read-only)'};
 export function visibleNavigation(items,session){
  if(!session||!Object.hasOwn(roleLabels,session.role))return [];
- return items.filter(item=>(!workspaceTabs.includes(item.key)||session.role==='admin')&&(session.role==='admin'||session.permissions?.[item.permission]===true));
+ return items.filter(item=>{
+  if(session.role==='admin')return true;
+  if(item.key==='wedding-pdfs'||item.key==='einvite'){
+   return ['manager','staff'].includes(session.role)&&session.permissions?.[item.permission]===true;
+  }
+  return !workspaceTabs.includes(item.key)&&session.permissions?.[item.permission]===true;
+ });
 }
 export function canManageFinance(session){
  return Boolean(session&&session.role!=='staff'&&(session.role==='admin'||session.permissions?.canManageOrders===true&&(session.role==='manager'||session.permissions?.canManageProducts===true)));

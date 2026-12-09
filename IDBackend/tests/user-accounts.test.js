@@ -50,3 +50,25 @@ test('only administrators can write accounts even with delegated account access'
     assert.equal(canAccessAccounts({ role: 'admin' }, method), true);
   }
 });
+
+test('studio grants are separately opt-in, boolean, and limited to Manager and Staff accounts', async () => {
+  const {visibleNavigation} = await import('../../IDFrontend/src/components/admin/workspaceNavigation.mjs');
+  const items = [
+    { key: 'wedding-pdfs', permission: 'canManageWeddingPdfStudio' },
+    { key: 'einvite', permission: 'canManageInvitationStudio' },
+    { key: 'calendar', permission: 'canManageUsers' },
+  ];
+  for (const role of ['manager', 'staff', 'viewer', 'sales']) {
+    assert.equal(ROLE_DEFAULTS[role].canManageWeddingPdfStudio, false);
+    assert.equal(ROLE_DEFAULTS[role].canManageInvitationStudio, false);
+    const account = parseAccount({ ...credentials, role, permissions: {
+      canManageWeddingPdfStudio: true, canManageInvitationStudio: 'true', canManageUsers: true,
+    }});
+    assert.equal(account.permissions.canManageWeddingPdfStudio, ['manager','staff'].includes(role));
+    assert.equal(account.permissions.canManageInvitationStudio, false);
+    assert.deepEqual(visibleNavigation(items, account).map(item => item.key),
+      ['manager','staff'].includes(role) ? ['wedding-pdfs'] : []);
+  }
+  assert.deepEqual(visibleNavigation(items, { role: 'admin' }).map(item => item.key),
+    ['wedding-pdfs','einvite','calendar']);
+});

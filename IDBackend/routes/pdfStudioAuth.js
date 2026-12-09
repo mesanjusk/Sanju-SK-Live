@@ -10,7 +10,7 @@ const handlers = createStudioSessionHandlers({
   jwt,
   getSecret: () => process.env.JWT_SECRET,
   isAccountId: value => mongoose.isValidObjectId(value),
-  readAccount: id => Users.findById(id).select('role User_name isActive').lean(),
+  readAccount: id => Users.findById(id).select('role User_name isActive permissions').lean(),
   secure: process.env.NODE_ENV === 'production',
 });
 

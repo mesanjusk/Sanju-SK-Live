@@ -16,7 +16,7 @@ const bearerRequest = token => ({
   get: name => name === 'authorization' && token ? 'Bearer ' + token : undefined,
 });
 
-test('invitation sessions require active admins, expire, are scope-separated and are cleared on logout', async () => {
+test('studio sessions check active accounts and scoped grants, expire, are scope-separated and are cleared on logout', async () => {
   let now = 1000;
   let account = { role: 'admin', User_name: 'Workspace Admin' };
   const tokens = new Map();
@@ -54,7 +54,28 @@ test('invitation sessions require active admins, expire, are scope-separated and
   assert.equal((await verifyPdf(bearerRequest(token), response())).status, 401);
   const pdfToken = (await issuePdf(request, response())).cookies.sk_pdf_studio.token;
   assert.equal((await verifyInvitation(bearerRequest(pdfToken), response())).status, 401);
-  assert.equal((await issueInvitation({ user: { ...request.user, role: 'staff' } }, response())).status, 403);
+  for (const role of ['manager', 'staff']) {
+    account = { role, User_name: 'Designer', permissions: { canManageInvitationStudio: true } };
+    const delegated = await issueInvitation(request, response());
+    assert.equal(delegated.status, 204);
+    const delegatedToken = delegated.cookies.sk_invite_admin.token;
+    assert.equal((await issuePdf(request, response())).status, 403);
+    assert.equal((await verifyInvitation(bearerRequest(delegatedToken), response())).status, 200);
+
+    account.permissions = { canManageWeddingPdfStudio: true };
+    assert.equal((await issueInvitation(request, response())).status, 403);
+    assert.equal((await verifyInvitation(bearerRequest(delegatedToken), response())).status, 403);
+    const delegatedPdf = await issuePdf(request, response());
+    assert.equal(delegatedPdf.status, 204);
+    assert.equal((await verifyPdf(bearerRequest(delegatedPdf.cookies.sk_pdf_studio.token), response())).status, 200);
+    account.isActive = false;
+    assert.equal((await verifyPdf(bearerRequest(delegatedPdf.cookies.sk_pdf_studio.token), response())).status, 403);
+  }
+  for (const role of ['viewer', 'sales']) {
+    account = { role, User_name: 'Restricted', permissions: { canManageInvitationStudio: true, canManageWeddingPdfStudio: true } };
+    assert.equal((await issueInvitation(request, response())).status, 403);
+    assert.equal((await issuePdf(request, response())).status, 403);
+  }
   account = { role: 'admin', User_name: 'Revoked', isActive: false };
   assert.equal((await verifyInvitation(bearerRequest(token), response())).status, 403);
   assert.equal((await issueInvitation(request, response())).status, 403);

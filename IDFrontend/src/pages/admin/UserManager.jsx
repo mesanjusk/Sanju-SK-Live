@@ -18,14 +18,17 @@ const ROLE_COLORS = { admin: 'error', manager: 'warning', staff: 'primary', sale
 const ROLE_LABELS = { admin: 'Administrator', manager: 'Manager', staff: 'Production staff', sales: 'Sales', viewer: 'User (read-only)' };
 
 const ROLE_DEFAULTS = {
-  admin:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: true, canManageSettings: true, canManageWhatsApp: true },
-  manager: { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: true },
-  staff:   { canViewDashboard: true, canViewAnalytics: false, canManageProducts: false, canManageOrders: true, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
-  sales:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
-  viewer:  { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false },
+  admin:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: true, canManageSettings: true, canManageWhatsApp: true, canManageWeddingPdfStudio: true, canManageInvitationStudio: true },
+  manager: { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: true, canManageWeddingPdfStudio: false, canManageInvitationStudio: false },
+  staff:   { canViewDashboard: true, canViewAnalytics: false, canManageProducts: false, canManageOrders: true, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false },
+  sales:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false },
+  viewer:  { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false },
 };
 
+const STUDIO_PERMISSIONS = ['canManageWeddingPdfStudio', 'canManageInvitationStudio'];
 const PERMISSION_LABELS = {
+  canManageWeddingPdfStudio: 'Wedding PDFs: manage and publish templates',
+  canManageInvitationStudio: 'E-Invite: manage and publish website themes',
   canViewDashboard:    'View Dashboard',
   canViewAnalytics:    'View Analytics',
   canManageProducts:   'Manage Products',
@@ -241,7 +244,9 @@ export default function UserManager() {
                 </AccordionSummary>
                 <AccordionDetails>
                   <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 0.5 }}>
-                    {Object.entries(PERMISSION_LABELS).map(([key, label]) => (
+                    {Object.entries(PERMISSION_LABELS).filter(([key]) =>
+                      !STUDIO_PERMISSIONS.includes(key) || ['manager', 'staff'].includes(form.role)
+                    ).map(([key, label]) => (
                       <FormControlLabel key={key}
                         control={<Switch size="small" checked={!!form.permissions[key]} onChange={() => togglePermission(key)} />}
                         label={<Typography variant="caption">{label}</Typography>}

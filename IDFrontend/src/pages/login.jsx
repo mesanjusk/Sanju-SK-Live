@@ -7,7 +7,7 @@ async function enterPdfStudio(token) {
   const response = await fetch('/_sk-store/api/pdf-studio-auth/session', {
     method: 'POST', headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok) throw new Error('Wedding PDF Studio requires a SANJUSK administrator account.');
+  if (!response.ok) throw new Error('Your SANJUSK workspace account needs Wedding PDF Studio access.');
   window.location.replace('/wedding-pdf-admin');
 }
 
