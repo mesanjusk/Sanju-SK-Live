@@ -11,6 +11,7 @@ import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
 import { isAdminGroup } from "@/lib/user-groups";
 import { db } from "@/lib/db";
 import { deleteImage, isCloudinaryConfigured } from "@/lib/media/cloudinary";
+import { resolveSharedReveal } from "@/lib/media/studio-reveal-library";
 import { fetchInstagramMedia, type InstagramMedia } from "@/lib/instagram";
 import { generateToken, hashToken } from "@/lib/otp";
 import { getAppUrl } from "@/lib/app-url";
@@ -82,6 +83,15 @@ export async function upsertThemeAction(input: ThemeFormInput): Promise<ActionRe
     }
   }
 
+  let selectedReveal: Awaited<ReturnType<typeof resolveSharedReveal>> = null;
+  const revealAssetId = data.decorAssets?.revealAssetId;
+  if (revealAssetId) {
+    if (data.type !== "WEBSITE") return { success: false, error: "Shared reveal videos are for website themes." };
+    try { selectedReveal = await resolveSharedReveal(revealAssetId); }
+    catch { return { success: false, error: "Shared reveal video storage is temporarily unavailable." }; }
+    if (!selectedReveal) return { success: false, error: "Choose an active public video from shared media." };
+  }
+
   const cleanSlugBase =
     data.slug ||
     data.name
@@ -109,7 +119,7 @@ export async function upsertThemeAction(input: ThemeFormInput): Promise<ActionRe
     description: data.description,
     previewImage: data.previewImage,
     revealMode: data.revealMode,
-    revealVideoUrl: data.revealVideoUrl,
+    revealVideoUrl: selectedReveal?.url ?? data.revealVideoUrl,
     category: data.category,
     eventCategory: primaryEventCategory,
     eventCategories: data.eventCategories,
@@ -118,7 +128,13 @@ export async function upsertThemeAction(input: ThemeFormInput): Promise<ActionRe
     colorPalette: data.colorPalette,
     fontPairing: data.fontPairing,
     content: data.content,
-    decorAssets: data.decorAssets,
+    // Persist the dependency in the same document update as its versioned preview URLs.
+    decorAssets: selectedReveal ? {
+      ...data.decorAssets,
+      revealAssetId: selectedReveal.id,
+      revealVideoWebmUrl: selectedReveal.webmUrl,
+      revealVideoPosterUrl: selectedReveal.posterUrl,
+    } : data.decorAssets,
   };
 
   const theme = data.id

@@ -46,6 +46,7 @@ export const themeDecorAssetsSchema = z.object({
   eventSections: z.array(z.string().trim().max(100)).max(20).transform((names) => names.filter(Boolean)).optional(),
   musicUrl: z.string().regex(/^$|^https?:\/\/|^\/(?!\/)/, "Use an uploaded file or an HTTP(S) music URL").optional(),
   musicName: z.string().optional(),
+  revealAssetId: z.string().regex(/^(?:[a-f0-9]{64})?$/, 'Choose a valid shared reveal video.').optional(),
   revealVideoWebmUrl: z.string().optional(),
   revealVideoPosterUrl: z.string().optional(),
   revealAnimation: z
@@ -194,7 +195,7 @@ export const themeFormSchema = z.object({
     .max(40)
     .min(1, "At least one section is required"),
 }).superRefine((value, context) => {
-  if (value.revealMode === "VIDEO" && !value.revealVideoUrl?.trim()) {
+  if (value.revealMode === "VIDEO" && !value.revealVideoUrl?.trim() && !value.decorAssets?.revealAssetId) {
     context.addIssue({ code: "custom", path: ["revealVideoUrl"], message: "Choose a reveal video or switch the opening to Animation." });
   }
 });

@@ -70,7 +70,7 @@ test('samples catalog theme soundtrack and alternate reveal media without return
       musicUrl:'https://res.cloudinary.com/ours/video/upload/v3/soundtrack-secret.mp3',
       revealVideoWebmUrl:'https://res.cloudinary.com/previous/video/upload/v3/reveal-secret.webm',
       revealVideoPosterUrl:'/static/unique-secret-poster.jpg',
-      musicName:'Theme title not required for the inventory',
+      musicName:'Theme title not required for the inventory', revealAssetId:'fixture-registry-id',
     }},
     {decorAssets:{musicUrl:'/static/different-secret.mp3',revealVideoPosterUrl:''}},
     {decorAssets:{musicUrl:'https://example.invalid/not-sampled.mp3'}},
@@ -81,11 +81,12 @@ test('samples catalog theme soundtrack and alternate reveal media without return
   assert.deepEqual(themes.fields['decorAssets.musicUrl'].classes,{currentCloudinaryPublic:1,static:1});
   assert.deepEqual(themes.fields['decorAssets.revealVideoWebmUrl'].classes,{otherCloudinary:1});
   assert.deepEqual(themes.fields['decorAssets.revealVideoPosterUrl'].classes,{static:1});
+  assert.deepEqual(themes.fields['decorAssets.revealAssetId'].classes,{identifier:1});
   const query=calls.find(call=>call.name==='einvite_themes');
   assert.deepEqual(query.options.projection,{
     _id:0,previewImage:1,revealVideoUrl:1,'decorAssets.sectionImages':1,
-    'decorAssets.musicUrl':1,'decorAssets.revealVideoWebmUrl':1,'decorAssets.revealVideoPosterUrl':1,
+    'decorAssets.musicUrl':1,'decorAssets.revealVideoWebmUrl':1,'decorAssets.revealVideoPosterUrl':1,'decorAssets.revealAssetId':1,
   });
-  assert.doesNotMatch(JSON.stringify(report),/secret|Theme title|example\.invalid|https:\//);
+  assert.doesNotMatch(JSON.stringify(report),/secret|Theme title|fixture-registry-id|example\.invalid|https:\//);
   assert.ok(calls.every(call=>!['einvite_invitations','einvite_media','einvite_family_members'].includes(call.name)));
 });
