@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import {assignNewProductUuid,canonicalProductUuid,productUuidIndexKey,productUuidIndexOptions} from '../utils/productUuid.js';
+import {assignNewProductUuid,canonicalProductUuid} from '../utils/productUuid.js';
 import {slugForListing} from '../utils/productSeo.js';
 
 const quantityPricingSchema = new mongoose.Schema({
@@ -75,7 +75,6 @@ listingSchema.pre('validate',function(next){
  if(!this.slug && this.title)this.slug=slugForListing(this.title,this._id);
  next();
 });
-listingSchema.index(productUuidIndexKey,productUuidIndexOptions);
 listingSchema.index({slug:1},{unique:true,partialFilterExpression:{slug:{$type:'string'}}});
 listingSchema.index({category:1,createdAt:-1});
 listingSchema.index({subcategory:1,createdAt:-1});

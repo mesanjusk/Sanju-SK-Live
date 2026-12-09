@@ -3,7 +3,7 @@ import multer from 'multer';
 import mongoose from 'mongoose';
 import cloudinary from '../utils/cloudinary.js';
 import Listing from '../models/Listing.js';
-import {ensureProductUuidIndex} from '../utils/productUuid.js';
+import {verifyProductUuidIndex} from '../utils/productUuid.js';
 import calendarListingCrosswalk from './calendarListingCrosswalk.js';
 import {assetCollection,registerPublicUpload,registeredImageRefs} from '../utils/assetLibrary.js';
 import Category from '../models/Category.js';
@@ -88,7 +88,7 @@ async function registerListingFiles(req){
  for(const f of req.files||[])await registerPublicUpload(f.uploadMetadata,{name:f.originalname,source:'catalogue'});
 }
 async function requireProductUuidIndex(_req,res,next){
- try{await ensureProductUuidIndex(Listing.collection);next();}
+ try{await verifyProductUuidIndex(Listing.collection);next();}
  catch(error){
   console.error('Product identity index unavailable',error?.code ?? 'unknown');
   res.status(503).json({error:'Product creation temporarily unavailable'});

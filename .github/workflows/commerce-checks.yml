@@ -41,6 +41,10 @@ jobs:
           node --check IDBackend/utils/growthAnalytics.js
       - name: Test server-authoritative pricing and payment verification
         run: node --test IDBackend/tests/*.test.js
+      - name: Test actual product creation route with synthetic persistence
+        run: |
+          npm ci --prefix IDBackend --ignore-scripts
+          node --test IDBackend/integration/productUuid.test.js
       - name: Test Wedding-first order, intent ranking and return caching
         run: |
           node --test IDFrontend/src/components/admin/mediaWorkspace.test.mjs

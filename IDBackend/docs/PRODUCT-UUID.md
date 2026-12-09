@@ -8,10 +8,13 @@ consumers must explicitly select it (Mongoose: `+productUuid`). Calendar, Weddin
 PDF and E-Invite require explicit catalogue mappings, not same-name inference.
 
 The named partial unique index only covers present strings. The canonical listing
-creation endpoint checks it before accepting uploads or creating a listing; it
-fails with 503 if the index is unavailable. Existing reads and updates do not
-depend on it. The index should be verified against the intended database during
-rollout; do not replace/remove another index if MongoDB reports an index conflict.
+creation endpoint only checks its definition via `listIndexes` before accepting
+uploads or creating a listing. This read has a 3-second server-side limit, shares
+overlapping checks, and caches success for 30 seconds. Existing reads and updates
+are independent. The application principal needs `listIndexes` (not `createIndex`)
+on `listings`. If the exact index cannot be verified, product creation returns
+503. Before deployment, provision it with the isolated command below, confirm
+the runtime principal can list it, and do not remove another index on conflict.
 
 ## Historical listings (separate maintenance step)
 
@@ -22,9 +25,12 @@ and prints counts, not rows or UUIDs. The audit should show zero invalid values
 and zero duplicate groups before any write. Investigate existing UUID values and
 do not reassign them.
 
-After backup/restore and target verification, an operator can repeat the command
-with `--apply --limit=200` (1–1000 per run). This requires index/write privileges
-and sets the UUID only where the field is absent at write time. Repeat the default
+After target verification, an operator with index privileges runs
+`--prepare-index` as a separate step; this does not change product documents
+and declines to proceed if the audit isn't clean. After backup/restore
+verification, use `--apply --limit=200` (1–1000 per run) with write and
+index-read privileges. It sets the UUID only where the field is absent at
+write time. Repeat the default
 read-only audit to confirm zero missing UUIDs, invalid results, and duplicates.
 A request racing the backfill cannot overwrite an assigned UUID. No migration
 runs automatically at application startup.

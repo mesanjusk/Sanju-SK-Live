@@ -1,12 +1,13 @@
 import mongoose from 'mongoose';
-import { backfillProductUuids } from '../utils/productUuid.js';
+import { backfillProductUuids, prepareProductUuidIndex } from '../utils/productUuid.js';
 
 const args = process.argv.slice(2);
 const dbName = args.find(arg => arg.startsWith('--database='))?.slice(11);
 const limit = args.find(arg => arg.startsWith('--limit='))?.slice(8);
 if (!dbName || !/^[a-zA-Z0-9_-]{1,63}$/.test(dbName) || !process.env.SK_PRODUCT_UUID_MONGO_URI ||
-    args.some(arg => arg !== '--apply' && arg !== '--database=' + dbName && arg !== '--limit=' + limit)) {
-  console.error('Usage: SK_PRODUCT_UUID_MONGO_URI=<protected URI> node scripts/backfillProductUuids.js --database=<verified db> [--limit=200] [--apply]');
+    (args.includes('--apply') && args.includes('--prepare-index')) ||
+    args.some(arg => arg !== '--apply' && arg !== '--prepare-index' && arg !== '--database=' + dbName && arg !== '--limit=' + limit)) {
+  console.error('Usage: SK_PRODUCT_UUID_MONGO_URI=<protected URI> node scripts/backfillProductUuids.js --database=<verified db> [--limit=200] [--prepare-index | --apply]');
   process.exit(2);
 }
 // Do not inherit application runtime DB settings or create any indexes in dry-run.
@@ -20,8 +21,14 @@ try {
     throw Object.assign(new Error('Expected listings collection is missing.'), { code: 'LISTINGS_MISSING' });
   }
   const apply = args.includes('--apply');
-  const report = await backfillProductUuids(db.collection('listings'), { apply, ...(limit !== undefined ? { limit: Number(limit) } : {}) });
-  console.log(JSON.stringify({ mode: apply ? 'apply' : 'dry-run', database: dbName, ...report }));
+  const collection = db.collection('listings');
+  const report = await backfillProductUuids(collection, { apply, ...(limit !== undefined ? { limit: Number(limit) } : {}) });
+  const prepare = args.includes('--prepare-index');
+  if (prepare) {
+    if (report.invalid || report.duplicateGroups) throw Object.assign(new Error('UUID audit is not clean.'), { code: 'UUID_AUDIT_NOT_CLEAN' });
+    await prepareProductUuidIndex(collection);
+  }
+  console.log(JSON.stringify({ mode: prepare ? 'prepare-index' : apply ? 'apply' : 'dry-run', database: dbName, ...report }));
 } catch (error) {
   // Do not print credentials, listing information or database connection errors.
   console.error('Product UUID backfill stopped:', error.code ?? 'BACKFILL_FAILED');
