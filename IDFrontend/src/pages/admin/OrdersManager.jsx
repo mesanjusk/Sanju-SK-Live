@@ -47,6 +47,7 @@ export default function OrdersManager({canFinance=false}){
   const [orders,setOrders]=useState([]),[loading,setLoading]=useState(true);
   const [error,setError]=useState(''),[feedback,setFeedback]=useState('');
   const [filter,setFilter]=useState(''),[page,setPage]=useState(1),[total,setTotal]=useState(0);
+  const [referenceText,setReferenceText]=useState(''),[reference,setReference]=useState('');
   const [taskScope,setTaskScope]=useState('all'),[taskAccess,setTaskAccess]=useState({ownOnly:false,manage:false});
   const [task,setTask]=useState({staffId:'',priority:'normal',dueDate:''});
   const [staffQuery,setStaffQuery]=useState(''),[staffList,setStaffList]=useState([]);
@@ -63,7 +64,7 @@ export default function OrdersManager({canFinance=false}){
     setLoading(true);setError('');
     try{
       const response=await api.get('/api/orders',{timeout:16000,params:{
-        page,limit:50,taskScope,...(filter?{workflowStatus:filter}:{})
+        page,limit:50,taskScope,...(filter?{workflowStatus:filter}:{}),...(reference?{reference}:{})
       }});
       const rows=Array.isArray(response.data?.result)?response.data.result:[];
       setOrders(rows);
@@ -74,7 +75,7 @@ export default function OrdersManager({canFinance=false}){
       'Backend order management must be deployed to Render before this view works.':
       'Cannot load orders. Check your signed-in admin permissions or backend deployment.');}
     finally{setLoading(false);}
-  },[page,filter,taskScope]);
+  },[page,filter,taskScope,reference]);
   useEffect(()=>{refresh();},[refresh]);
   useEffect(()=>{
     if(!taskAccess.manage){setCalendarSummary(null);return;}
@@ -193,6 +194,20 @@ export default function OrdersManager({canFinance=false}){
           </>}
         </Stack>}
     </Paper>}
+    <Stack component="form" direction={{xs:'column',sm:'row'}} spacing={1} mb={2}
+      onSubmit={event=>{
+        event.preventDefault();
+        const value=referenceText.trim();
+        if(!/^[a-f0-9]{24}$/i.test(value)){setError('Enter the complete 24-character order reference.');return;}
+        setError('');setPage(1);setFilter('');setTaskScope('all');setReference(value.toLowerCase());
+      }}>
+      <TextField size="small" label="Order reference from WhatsApp" value={referenceText}
+        onChange={event=>setReferenceText(event.target.value)} inputProps={{maxLength:24}}/>
+      <Button type="submit" variant="outlined">Find order</Button>
+      {(reference||referenceText)&&<Button type="button" onClick={()=>{
+        setReferenceText('');setReference('');setPage(1);setError('');
+      }}>Clear reference</Button>}
+    </Stack>
     <Stack direction={{xs:'column',sm:'row'}} spacing={1} mb={2}>
       {taskAccess.manage&&<TextField size="small" select label="Task queue" value={taskScope}
         onChange={e=>{setTaskScope(e.target.value);setPage(1);}} sx={{minWidth:180}}>
@@ -217,7 +232,8 @@ export default function OrdersManager({canFinance=false}){
       </TableRow></TableHead><TableBody>
         {loading?<TableRow><TableCell colSpan={canFinance?7:5}>Loading…</TableCell></TableRow>:
         orders.length===0?<TableRow><TableCell colSpan={canFinance?7:5}>
-          {taskAccess.ownOnly?'No tasks are assigned to you in this view.':'No orders in this view.'}
+          {reference?'No order found in your workspace for that reference.':
+            taskAccess.ownOnly?'No tasks are assigned to you in this view.':'No orders in this view.'}
         </TableCell></TableRow>:
         orders.map(o=><TableRow hover key={o._id} selected={selected?._id===o._id}>
           <TableCell><Typography variant="body2" fontWeight={750}>{o.title}</Typography>
@@ -298,7 +314,7 @@ export default function OrdersManager({canFinance=false}){
           Approval for this proof cannot be verified. Return the order to design and send a new proof.
         </Alert>}
       <Stack spacing={2}>
-        {selected.printDesign&&<Box><Typography variant="subtitle2">Saved personalised artwork</Typography><DesignPreview template={selected.printDesign.template} values={selected.printDesign.values}/><Stack direction="row" gap={1} flexWrap="wrap" sx={{mt:1}}><Button variant="outlined" disabled={actionBusy||!canSubmitProof(selected)} onClick={()=>apply('submit_template',null)}>Request approval of this design</Button><Button variant="contained" disabled={!selected.printArtworkAllowed||selected.approvalSource!=='template'} onClick={()=>{if(!printDesign(selected.printDesign))setError('Allow popups to print artwork.')}}>Print artwork / Save PDF</Button></Stack></Box>}
+        {selected.printDesign&&<Box><Typography variant="subtitle2">Saved personalised artwork</Typography><DesignPreview template={selected.printDesign.template} values={selected.printDesign.values} styles={selected.printDesign.styles}/><Stack direction="row" gap={1} flexWrap="wrap" sx={{mt:1}}><Button variant="outlined" disabled={actionBusy||!canSubmitProof(selected)} onClick={()=>apply('submit_template',null)}>Request approval of this design</Button><Button variant="contained" disabled={!selected.printArtworkAllowed||selected.approvalSource!=='template'} onClick={()=>{if(!printDesign(selected.printDesign))setError('Allow popups to print artwork.')}}>Print artwork / Save PDF</Button></Stack></Box>}
         {selected.printDesign&&<SheetStudio key={selected._id} order={selected}/>}
         <Box><Typography variant="subtitle2" mb={1}>Artwork proof for customer approval</Typography>
           <Stack direction={{xs:'column',md:'row'}} gap={1}>

@@ -1,3 +1,5 @@
+import { designStyles } from './customerTextStyle.mjs';
+
 const storageKey = productId => 'sk-print-draft:' + productId;
 const editableFields = template => template.pages.flatMap(page => page.fields);
 
@@ -13,24 +15,32 @@ export function designValues(template, candidate) {
   }));
 }
 
-export function loadDesignDraft(productId, template, navigationDraft) {
-  if (navigationDraft?.version === template.version) {
-    return designValues(template, navigationDraft.values);
-  }
+function matchingDraft(productId, template, navigationDraft) {
+  if (navigationDraft?.version === template.version) return navigationDraft;
   try {
     const draft = JSON.parse(window.localStorage.getItem(storageKey(productId)));
-    if (draft?.version === template.version) return designValues(template, draft.values);
+    if (draft?.version === template.version) return draft;
   } catch {
     // The editor is usable when storage is disabled or an old draft cannot be parsed.
   }
-  return designValues(template);
+  return null;
 }
 
-export function saveDesignDraft(productId, template, values) {
+export function loadDesignDraft(productId, template, navigationDraft) {
+  return designValues(template, matchingDraft(productId, template, navigationDraft)?.values);
+}
+
+export function loadDesignStyles(productId, template, navigationDraft) {
+  return designStyles(template, matchingDraft(productId, template, navigationDraft)?.styles);
+}
+
+export function saveDesignDraft(productId, template, values, styles = {}) {
   try {
+    const allowedStyles = designStyles(template, styles);
     window.localStorage.setItem(storageKey(productId), JSON.stringify({
       version: template.version,
       values: designValues(template, values),
+      ...(Object.keys(allowedStyles).length ? {styles:allowedStyles} : {}),
     }));
     return true;
   } catch {
@@ -38,12 +48,13 @@ export function saveDesignDraft(productId, template, values) {
   }
 }
 
-export function clearDesignDraft(productId, template, values) {
+export function clearDesignDraft(productId, template, values, styles = {}) {
   try {
     const key = storageKey(productId);
     const draft = JSON.parse(window.localStorage.getItem(key));
     if (draft?.version === template.version &&
-        JSON.stringify(draft.values) === JSON.stringify(designValues(template, values))) {
+        JSON.stringify(draft.values) === JSON.stringify(designValues(template, values)) &&
+        JSON.stringify(designStyles(template,draft.styles)) === JSON.stringify(designStyles(template,styles))) {
       window.localStorage.removeItem(key);
     }
   } catch {

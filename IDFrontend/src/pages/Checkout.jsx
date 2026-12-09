@@ -1,11 +1,14 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Link,useLocation,useNavigate,useSearchParams} from 'react-router-dom';
 import {FaArrowLeft,FaWhatsapp,FaCheckCircle} from 'react-icons/fa';
 import api from '../api';
 import {trackAnalyticsEvent} from '../hooks/useAnalytics';
 import SEO from '../components/SEO';
 import DesignEditor from '../components/print/DesignEditor';
-import { clearDesignDraft, loadDesignDraft } from '../components/print/designDraft.mjs';
+import DesignPreview from '../components/print/DesignPreview';
+import {hasLivePrintEditor} from './livePrintEditor.mjs';
+import { clearDesignDraft, loadDesignDraft, loadDesignStyles } from '../components/print/designDraft.mjs';
+import { getBrowserQuoteAttempt, orderQuoteWhatsApp } from '../components/print/quoteHandoff.mjs';
 import '../styles/pinterest-responsive-2026.css';
 
 export function sortedQuantityTiers(product){
@@ -49,14 +52,21 @@ function ProductCheckout({ productId, queryQuantity }) {
   const [estimateLoading,setEstimateLoading]=useState(false);
   const [form,setForm]=useState({name:'',phone:'',address:'',instructions:''});
   const [template,setTemplate]=useState(null),[values,setValues]=useState({}),[templateState,setTemplateState]=useState('loading');
+  const [styles,setStyles]=useState({});
   useEffect(() => {
     const controller = new AbortController();
     api.get('/api/print-templates/' + encodeURIComponent(productId), {
       signal: controller.signal, timeout: 18000,
     }).then(({ data }) => {
       if (controller.signal.aborted) return;
+      if(data.template&&!hasLivePrintEditor(data.template)){
+        setTemplate(null);setTemplateState('error');return;
+      }
       setTemplate(data.template);
-      if (data.template) setValues(loadDesignDraft(productId, data.template, location.state?.designDraft));
+      if(data.template){
+        setValues(loadDesignDraft(productId,data.template,location.state?.designDraft));
+        setStyles(loadDesignStyles(productId,data.template,location.state?.designDraft));
+      }else setStyles({});
       setTemplateState('ready');
     }).catch(() => {
       if (!controller.signal.aborted) setTemplateState('error');
@@ -66,6 +76,7 @@ function ProductCheckout({ productId, queryQuantity }) {
   const [imageIndex,setImageIndex]=useState(0),[customerOpen,setCustomerOpen]=useState(false);
   const [custom,setCustom]=useState({size:'',material:'',deadline:'',artworkNotes:''});
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[completion,setCompletion]=useState(null);
+  const currentAttempt=useRef(null),saving=useRef(false);
   useEffect(()=>{
     if(productId)trackAnalyticsEvent('checkout_start',{productId});
   },[productId]);
@@ -111,17 +122,6 @@ function ProductCheckout({ productId, queryQuantity }) {
 
   const accurateTotal=estimate&&!estimate.needsQuote&&estimate.quantity===quantity&&
     Number.isSafeInteger(estimate.totalPaise)?estimate.totalPaise:null;
-  const waLink='https://wa.me/919372333633?text='+encodeURIComponent(
-    'Hi SANJU SK Digital, please quote for '+(product?.title||'this design')+
-    '\nDesign: https://www.sanjusk.in/products/'+productId+
-    '\nQuantity: '+(validQuantity?quantity:'Please confirm')+
-    (form.name.trim()?'\nName: '+form.name.trim():'')+
-    (form.phone.trim()?'\nMobile: '+form.phone.trim():'')+
-    (custom.size?'\nSize: '+custom.size:'')+
-    (custom.material?'\nMaterial: '+custom.material:'')+
-    (custom.artworkNotes?'\nArtwork: '+custom.artworkNotes:'')+
-    '\nPlease confirm final price, artwork and delivery.');
-
   const selectQuantity=value=>{setQuantityTouched(true);setQty(String(Math.max(1,Math.min(100000,Number(value)||1))));};
   const buyer={...form,name:form.name.trim(),phone:form.phone.trim(),address:form.address.trim()};
   const customization={...custom,artworkNotes:[custom.artworkNotes,form.instructions].filter(Boolean).join(' · ').slice(0,500)};
@@ -136,20 +136,57 @@ function ProductCheckout({ productId, queryQuantity }) {
     if(!product||!validQuantity)throw Error('Select a valid design and quantity.');
     const missing=template?.pages.flatMap(page=>page.fields).find(field=>field.required&&!String(values[field.id]??field.defaultValue??'').trim());
     if(missing)throw Error('Please complete '+missing.label+' using the editing buttons.');
-    const r=await api.post('/api/orders/enquiries',
-      {productId,quantity,customer:buyer,customization,...(template?{personalisation:{version:template.version,values}}:{})},{timeout:25000});
-    if(!r.data?.orderRef||!r.data?.trackingToken)throw Error('Order reference missing.');
-    if (template) clearDesignDraft(productId, template, values);
+    const input={productId,quantity,customer:buyer,customization,
+      ...(template?{personalisation:{version:template.version,values,styles}}:{})};
+    const scoped=template&&api.defaults.baseURL==='/_sk-store';
+    let attempt;
+    if(scoped){
+      attempt=getBrowserQuoteAttempt(currentAttempt.current,input);
+      currentAttempt.current=attempt;
+      if(!attempt.scope&&!attempt.legacy){
+        try{
+          const {data}=await api.post('/api/orders/enquiries/browser-session',{}, {timeout:10000});
+          if(typeof data?.scope!=='string'||!/^[a-f0-9]{64}$/.test(data.scope))
+            throw Error('Unable to start a private browser quote.');
+          attempt.scope=data.scope;
+        }catch(e){
+          // The handshake has no order side effect. Only its explicit
+          // negative capability may select the legacy first submission.
+          if(e.response?.data?.browserQuoteAvailable!==false)throw e;
+          attempt.legacy=true;
+        }
+      }
+    }
+    let r;
+    try{
+      r=await api.post('/api/orders/enquiries',{
+        ...input,...(attempt?.scope?{browserQuote:{scope:attempt.scope,requestId:attempt.requestId}}:{})
+      },{timeout:25000});
+    }catch(e){
+      if(attempt&&(!e.response||e.response.status>=500)){
+        attempt.uncertain=true;
+        if(attempt.legacy)throw Error('Quote confirmation was interrupted. Please ask the studio to check before submitting again.');
+      }
+      throw e;
+    }
+    if(!r.data?.orderRef||!r.data?.trackingToken){
+      if(attempt)attempt.uncertain=true;
+      throw Error(attempt?.legacy?
+        'Quote confirmation was interrupted. Please ask the studio to check before submitting again.':
+        'Quote confirmation was interrupted. Retry without changing your details.');
+    }
+    if(template)clearDesignDraft(productId,template,values,styles);
     trackAnalyticsEvent('quote_request',{productId});
-    setCompletion({ref:r.data.orderRef,token:r.data.trackingToken});
+    setCompletion({ref:r.data.orderRef,token:r.data.trackingToken,productId,quantity});
+    currentAttempt.current=null;
   }
   async function submit(event){
     event.preventDefault();
-    if(busy)return;
-    setBusy(true);setError('');
+    if(saving.current)return;
+    saving.current=true;setBusy(true);setError('');
     try{await saveEnquiry();}
     catch(e){setError(e.response?.data?.message||e.message||'Could not save your order. Please retry.');}
-    finally{setBusy(false);}
+    finally{saving.current=false;setBusy(false);}
   }
   if(completion)return <main className="sk-commerce-checkout sk-commerce-checkout-compact">
     <SEO title="Order request received" pathname="/checkout" noIndex/>
@@ -159,7 +196,9 @@ function ProductCheckout({ productId, queryQuantity }) {
       <p>Continue to WhatsApp and send your order reference to the studio. Pricing, artwork and payment will be confirmed there.</p>
       <p>Order reference: <strong>{completion.ref}</strong></p>
       <p>Keep this private tracking link — anyone who has it can check your order, edit the design while it is being prepared, and approve artwork.</p>
-      <a className="sk-checkout-whatsapp" href={waLink+encodeURIComponent('\nOrder reference: '+completion.ref)} target="_blank" rel="noopener noreferrer"><FaWhatsapp/> Send order on WhatsApp</a>
+      <a className="sk-checkout-whatsapp" href={orderQuoteWhatsApp({
+        reference:completion.ref,productId:completion.productId,quantity:completion.quantity,
+      })} target="_blank" rel="noopener noreferrer"><FaWhatsapp/> Send order on WhatsApp</a>
       <Link to={trackUrl(completion.ref,completion.token)}>Track order & edit design</Link>
       <Link to="/">More designs</Link>
     </section>
@@ -170,12 +209,14 @@ function ProductCheckout({ productId, queryQuantity }) {
   return <main className="sk-commerce-checkout sk-commerce-checkout-compact sk-personalise-checkout">
     <SEO title="Personalise & order" pathname="/checkout" noIndex/>
     <header className="sk-checkout-header">
-      <button type="button" aria-label="Back to design" onClick={()=>navigate(-1)}><FaArrowLeft/></button>
-      <div><small>SK DIGITAL</small><h1>{product?.title||'Personalise your design'}</h1></div>
+      <button type="button" aria-label={customerOpen?'Back to editing':'Back to item details'}
+        onClick={()=>customerOpen?setCustomerOpen(false):navigate(productId?'/products/'+encodeURIComponent(productId):'/')}><FaArrowLeft/></button>
+      <div><small>{customerOpen?'REVIEW YOUR REQUEST':'SK DIGITAL'}</small><h1>{product?.title||'Personalise your design'}</h1></div>
     </header>
-    <div className="sk-personalise-stage">
+    {!customerOpen&&<div className="sk-personalise-stage">
       {(loading||templateState==='loading')?<div className="sk-personalise-skeleton" role="status" aria-label="Loading design"/>:
-        template?<DesignEditor key={template.version} productId={productId} template={template} values={values} onChange={setValues} inCheckout disabled={busy}/>:
+        template?<DesignEditor key={template.version} productId={productId} template={template} values={values} onChange={setValues}
+          styles={styles} onStylesChange={setStyles} inCheckout disabled={busy}/>:
         <>{images.length>0&&<img className="sk-personalise-artwork" src={images[activeImage]} alt={product?.title||'Product artwork'}/>}
           {images.length>1&&<><div className="sk-personalise-nav">
             <button type="button" aria-label="Previous artwork" onClick={()=>setImageIndex((activeImage+images.length-1)%images.length)}>‹</button>
@@ -183,27 +224,27 @@ function ProductCheckout({ productId, queryQuantity }) {
             <button type="button" aria-label="Next artwork" onClick={()=>setImageIndex((activeImage+1)%images.length)}>›</button>
           </div><div className="sk-personalise-dots">{images.map((_,i)=><button type="button" key={i} aria-label={'Design '+(i+1)} aria-pressed={i===activeImage} onClick={()=>setImageIndex(i)}/>)}</div></>}
         </>}
-      {templateState==='ready'&&product&&<details className="sk-personalise-public-matter">
-            <summary>✎ Edit matter / instructions</summary>
-            <label>Size<input maxLength="80" value={custom.size}
-              onChange={e=>setCustom({...custom,size:e.target.value})}/></label>
-            <label>Material<input maxLength="80" value={custom.material}
-              onChange={e=>setCustom({...custom,material:e.target.value})}/></label>
-            <label>Required by<input type="date" value={custom.deadline}
-              onChange={e=>setCustom({...custom,deadline:e.target.value})}/></label>
-            <label>Artwork wording / instructions<textarea rows="2" maxLength="500"
-              value={custom.artworkNotes}
-              onChange={e=>setCustom({...custom,artworkNotes:e.target.value})}/></label>
-
-          </details>}
       {templateState==='error'&&<p role="alert">Could not load personalisation settings. Reload before ordering.</p>}
       {!loading&&!product&&<p role="status">Design unavailable</p>}
       {error&&<p className="sk-checkout-error" role="alert">{error}</p>}
-    </div>
+    </div>}
     {customerOpen&&<section id="sk-personalise-customer" className="sk-checkout-panel sk-checkout-customer sk-personalise-customer">
-        <h2>Your details</h2>
+        <h2>Review your artwork and order details</h2>
+        {template&&<DesignPreview template={template} values={values} styles={styles}/>}
+        <p>Review the editable wording and styling before saving. The print layout remains unchanged.</p>
+        <button type="button" onClick={()=>setCustomerOpen(false)} disabled={busy}>
+          {template?'Back to live edit':'Back to design'}
+        </button>
         {error&&<p className="sk-checkout-error" role="alert">{error}</p>}
         <form id="sk-personalise-order-form" onSubmit={submit}>
+          <label>Size preference (does not change the layout)<input maxLength="80" value={custom.size}
+            onChange={e=>setCustom({...custom,size:e.target.value})}/></label>
+          <label>Material preference<input maxLength="80" value={custom.material}
+            onChange={e=>setCustom({...custom,material:e.target.value})}/></label>
+          <label>Required by<input type="date" value={custom.deadline}
+            onChange={e=>setCustom({...custom,deadline:e.target.value})}/></label>
+          <label>Notes for the studio<textarea rows="2" maxLength="500"
+            value={custom.artworkNotes} onChange={e=>setCustom({...custom,artworkNotes:e.target.value})}/></label>
           <label>Full name<input required maxLength="80" minLength="2" autoComplete="name"
             placeholder="Your name" value={form.name}
             onChange={e=>setForm({...form,name:e.target.value})}/></label>
@@ -233,7 +274,7 @@ function ProductCheckout({ productId, queryQuantity }) {
           {(!tiers.length||!tiers.some(t=>Number(t.minQty)===quantity))&&<input aria-label="Custom quantity" type="number" min="1" max="100000" step="1" inputMode="numeric" value={qty} onChange={e=>{setQuantityTouched(true);setQty(e.target.value);}}/>}
         </label>
         <div className="sk-personalise-total" aria-live="polite"><span>Total</span><strong>{accurateTotal!==null?rupees(accurateTotal):estimatedBasePaise!==null?rupees(estimatedBasePaise):'Quote'}</strong>{accurateTotal===null&&estimatedBasePaise!==null&&<small>Before tax/delivery</small>}</div>
-        {customerOpen?<button className="sk-checkout-pay" form="sk-personalise-order-form" type="submit" disabled={!canOrder}>{busy?'Saving…':'Order on WhatsApp'}</button>:<button className="sk-checkout-pay" type="button" disabled={!canOrder} onClick={openCustomer}>Order on WhatsApp</button>}
+        {customerOpen?<button className="sk-checkout-pay" form="sk-personalise-order-form" type="submit" disabled={!canOrder}>{busy?'Saving…':'Save quote request'}</button>:<button className="sk-checkout-pay" type="button" disabled={!canOrder} onClick={openCustomer}>Review order</button>}
       </div>
     </div>
   </main>;

@@ -117,3 +117,46 @@ test('imposition popup preflights artwork at trim, preserves paper size, and exp
  nodes.print.onclick();
  assert.equal(print.mock.callCount(),1);
 });
+
+test('customer style snapshots render the same allowed colour, bold and italic on canvas and print sheets',async t=>{
+ const field={...p.fields[0],customerStyle:{colors:['#663377'],allowBold:true,allowItalic:true},maxLength:80,defaultValue:'Names'};
+ const page={...p,background:'',fields:[field]};
+ const template={version:'template-v2',width:150,height:100,pages:[page]};
+ const styles={f_a:{color:'#663377',bold:true,italic:true}};
+ const design={template,values:{f_a:'Ada & Rohit'},styles};
+ const visual=pageSvg(template,page,design.values,false,'preview',styles);
+ const { doc }=previewWindow(t,{});
+ assert.equal(printDesign(design),true);
+ await new Promise(setImmediate);
+ const {sheetSvg}=await import('./sheetRender.mjs');
+ const geometry=sheetGeometry(template,{...defaults,cols:1,rows:1,copies:1});
+ const sheets=planSides(template,geometry);
+ const sheet=sheetSvg(design,geometry,sheets.sides[0],'styled-sheet');
+ for(const svg of [visual,doc.html,sheet]){
+  assert.match(svg,/fill="#663377" font-weight="bold" font-style="italic">Ada &amp; Rohit/);
+ }
+ const blocked=pageSvg(template,page,design.values,false,'preview',{f_a:{color:'#ffffff',bold:'yes',italic:1,scale:900}});
+ assert.match(blocked,/fill="#222222">Ada &amp; Rohit/);
+ assert.doesNotMatch(blocked,/font-weight="bold"|font-style="italic"|900/);
+ assert.equal(pageSvg(template,p,{},false,'legacy'),pageSvg(template,p,{},false,'legacy',{f_a:styles.f_a}));
+});
+
+test('browser draft restores only matching revision and current allowed style choices',async t=>{
+ const {loadDesignDraft,loadDesignStyles,saveDesignDraft,clearDesignDraft}=await import('./designDraft.mjs');
+ const data=new Map();
+ const savedWindow=globalThis.window;
+ globalThis.window={localStorage:{getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)}};
+ t.after(()=>{if(savedWindow===undefined)delete globalThis.window;else globalThis.window=savedWindow;});
+ const field={...p.fields[0],defaultValue:'Guest',maxLength:30,customerStyle:{colors:['#663377'],allowBold:true}};
+ const template={version:'v2',pages:[{fields:[field]}]};
+ const values={f_a:'Stored'}, styles={f_a:{bold:true,color:'#663377',italic:true,transform:'nope'},unknown:{bold:true}};
+ assert.equal(saveDesignDraft('product',template,values,styles),true);
+ assert.deepEqual(loadDesignDraft('product',template),values);
+ assert.deepEqual(loadDesignStyles('product',template),{f_a:{color:'#663377',bold:true}});
+ assert.deepEqual(loadDesignStyles('product',{...template,version:'new'}),{});
+ assert.deepEqual(loadDesignStyles('product',template,{version:'v2',styles:{f_a:{color:'#bbbbbb',italic:true}}}),{});
+ clearDesignDraft('product',template,values,{f_a:{bold:true}});
+ assert.equal(data.size,1,'Never clear a newer style selection after a save completes');
+ clearDesignDraft('product',template,values,styles);
+ assert.equal(data.size,0);
+});

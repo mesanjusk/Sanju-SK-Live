@@ -71,3 +71,9 @@
   color: #5b5068;
   font-size: .875rem;
 }
+
+.sk-design-text-field { display: grid; gap: 0.35rem; }
+.sk-design-text-style { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.9rem; }
+.sk-design-editor-fields .sk-design-text-style select { min-height: 2.5rem; padding: .4rem; border: 1px solid #ddd; border-radius: .5rem; background: #fff; }
+.sk-design-editor-fields label.sk-design-text-toggle { display: flex; align-items: center; gap: 0.35rem; min-height: 2.5rem; }
+.sk-design-editor-fields .sk-design-text-toggle input { width: 1rem; min-height: 0; padding: 0; margin: 0; }
