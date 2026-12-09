@@ -1,7 +1,7 @@
 const FILTERS = ['q', 'folder', 'tag', 'source'];
 
 export function mediaQuery(filters, page = 1) {
-  const type = ['image', 'video'].includes(filters.type) ? filters.type : 'all';
+  const type = ['image', 'video', 'audio'].includes(filters.type) ? filters.type : 'all';
   return {
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
     type,

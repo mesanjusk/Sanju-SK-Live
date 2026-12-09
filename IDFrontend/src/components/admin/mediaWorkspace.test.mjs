@@ -26,3 +26,9 @@ test('metadata saves contain only mutable fields with their expected revision', 
     { name: ' Fern ', folder: ' ', tags: ' paper, green, ,' }),
   { expectedRevision: 7, name: 'Fern', folder: '', tags: ['paper', 'green'] });
 });
+
+test('shared audio filters separately and is never rewritten as an image preview', () => {
+  assert.deepEqual(mediaQuery({ type: 'audio' }, 3), { type: 'audio', page: 3 });
+  const song='https://res.cloudinary.com/example/video/upload/v22/music/track.mp3';
+  assert.deepEqual(safeMediaUrls(song, 'audio'), { original: song });
+});

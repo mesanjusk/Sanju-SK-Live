@@ -74,14 +74,14 @@ export default function MediaLibrary({ canEditMetadata }) {
   return <PageContainer title="Shared media library" breadcrumb={['Workspace', 'Catalogue']}>
     <SurfaceCard>
       <Stack gap={2}>
-        <Typography color="text.secondary">Find reusable public images and registered videos. Private customer artwork is not listed here. Image previews are smaller copies; opening an original leaves it unchanged.</Typography>
+        <Typography color="text.secondary">Find reusable public images, registered videos, and shared music. Private customer artwork is not listed here. Image previews are smaller copies; opening an original leaves it unchanged.</Typography>
         <Box component="form" onSubmit={search} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(5, 1fr)' }, gap: 1.5 }}>
           {[['q','Search asset names',80],['folder','Folder',163],['tag','Tag',32],['source','Source',64]].map(([key, label, max]) =>
             <TextField key={key} size="small" label={label} value={draft[key]}
               onChange={e => setDraft({ ...draft, [key]: e.target.value })}
               inputProps={{ maxLength: max }} placeholder={key === 'folder' ? 'e.g. Wedding/Print or / for unfiled' : undefined} />)}
           <TextField select size="small" label="Media type" value={draft.type} onChange={e => setDraft({ ...draft, type: e.target.value })}>
-            <MenuItem value="all">Images and videos</MenuItem><MenuItem value="image">Images</MenuItem><MenuItem value="video">Videos</MenuItem>
+            <MenuItem value="all">All media</MenuItem><MenuItem value="image">Images</MenuItem><MenuItem value="video">Videos</MenuItem><MenuItem value="audio">Audio</MenuItem>
           </TextField>
           <Stack direction="row" gap={1} sx={{ gridColumn: '1 / -1', flexWrap: 'wrap' }}>
             <Button type="submit" variant="contained">Search</Button><Button onClick={reset}>Clear filters</Button>
@@ -101,7 +101,7 @@ export default function MediaLibrary({ canEditMetadata }) {
             return <Card variant="outlined" key={asset._id} component="article">
               <Box sx={{ height: 128, bgcolor: 'primary.light', display: 'grid', placeItems: 'center' }}>
                 {preview ? <Box component="img" src={preview} alt="" loading="lazy" decoding="async" sx={{ maxWidth: '100%', maxHeight: 128, objectFit: 'contain' }} />
-                  : <Typography color="text.secondary">{type === 'video' ? 'Video' : 'Preview unavailable'}</Typography>}
+                  : <Typography color="text.secondary">{type === 'video' ? 'Video' : type === 'audio' ? 'Audio' : 'Preview unavailable'}</Typography>}
               </Box>
               <CardContent>
                 <Typography component="h3" variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>{asset.name || 'Untitled asset'}</Typography>
