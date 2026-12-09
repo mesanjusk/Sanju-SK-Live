@@ -25,9 +25,12 @@ export default function CalendarCatalogueProduct({ product, formats, unavailable
       <ProductCreator category="Personalised calendars" />
       <h1>{current.title} · {formatLabel(product.format)}</h1>
       {unavailable && <p role="status">Calendar details are temporarily unavailable.</p>}
-      {!unavailable && <div className="sk-pin-commerce-actions">
-        <a className="sk-pin-buy-primary" href={current.href + '&edit=1'}>Personalise / order</a>
-      </div>}
+      {!unavailable && <>
+        <p>Change the header and footer text, preview your calendar, then order.</p>
+        <div className="sk-pin-commerce-actions">
+          <a className="sk-pin-buy-primary" href={current.href + '&edit=1'}>Live edit text</a>
+        </div>
+      </>}
     </>}>
       {related.length > 0 && <RelatedDesigns>
         {related.map((card, index) => <NativeDesignPin key={card.key} card={card} index={index} />)}
