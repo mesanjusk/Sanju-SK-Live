@@ -7,7 +7,8 @@ const num=v=>Number.isFinite(Number(v))?Number(v):0;
 export function pageSvg(template,page,values={},physical=false,prefix='sk'){
  prefix=String(prefix).replace(/[^a-zA-Z0-9_-]/g,'')||'sk';
  const W=num(template.width),H=num(template.height);
- return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+(physical?W+'mm':'100%')+'" height="'+(physical?H+'mm':'100%')+'" style="display:block;overflow:hidden" role="img"><rect width="'+W+'" height="'+H+'" fill="'+esc(page.color)+'"/>'+
+ const measure=n=>physical==='nested'?n:physical?n+'mm':'100%';
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+measure(W)+'" height="'+measure(H)+'" style="display:block;overflow:hidden" role="img"><rect width="'+W+'" height="'+H+'" fill="'+esc(page.color)+'"/>'+
  (safe(page.background)?'<image href="'+esc(page.background)+'" x="0" y="0" width="'+W+'" height="'+H+'" preserveAspectRatio="xMidYMid meet"/>':'')+
  page.fields.map((f,i)=>{const x=num(f.x),y=num(f.y),w=num(f.w),h=num(f.h),size=num(f.fontSize),anchor=f.align==='left'?'start':f.align==='right'?'end':'middle',tx=f.align==='left'?x:f.align==='right'?x+w:x+w/2;
  const value=String(values[f.id]??f.defaultValue??'');const approx=Array.from(value).length*size*.66;const fontSize=Math.min(size,approx>w&&approx>0?size*w/approx:size);
@@ -44,24 +45,24 @@ function checkFonts(doc) {
  });
 }
 
-export function printDesign(design) {
- const t = design?.template;
- if (!t?.pages?.length) return false;
+// Shared between single-artwork and sheet-imposition print windows. DPI is
+// measured at trim size, regardless of the surrounding physical paper.
+export function openCheckedPrint({ title, paperWidth, paperHeight, template, pageIndexes, sections, guidance }) {
  const w = window.open('', '_blank');
  if (!w) return false;
  w.opener = null;
- const widthMm = num(t.width), heightMm = num(t.height);
+ const widthMm = num(template.width), heightMm = num(template.height);
  const doc = w.document;
  doc.open();
- doc.write('<!doctype html><html><head><meta charset="utf-8"><title>SK personalised artwork</title><style>@page{size:'+widthMm+'mm '+heightMm+'mm;margin:0}body{margin:0}section{width:'+widthMm+'mm;height:'+heightMm+'mm;break-after:page;overflow:hidden}section:last-child{break-after:auto}aside{max-width:50rem;padding:12px;font:15px system-ui}#preflight-blocked{display:none}@media print{aside{display:none}body:not(.print-ready) section{display:none}body:not(.print-ready) #preflight-blocked{display:block}}</style></head><body><aside aria-label="Print preflight"><button id="print" disabled>Print / Save PDF</button><p id="status" role="status">Checking artwork assets…</p><ul id="background-checks"></ul><p>This browser export uses the trim size only and adds no bleed, crop marks or imposition. Review fonts and artwork before printing at 100% scale with margins off. DPI does not verify sharpness or whether a source was upscaled before upload.</p></aside><p id="preflight-blocked">Print preflight has not passed. Return to the preview and check the artwork.</p>'+t.pages.map((p,i)=>'<section>'+pageSvg(t,p,design.values,true,'print-'+i)+'</section>').join('')+'</body></html>');
+ doc.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>@page{size:'+num(paperWidth)+'mm '+num(paperHeight)+'mm;margin:0}body{margin:0}section{width:'+num(paperWidth)+'mm;height:'+num(paperHeight)+'mm;break-after:page;overflow:hidden}section:last-child{break-after:auto}aside{max-width:50rem;padding:12px;font:15px system-ui}#preflight-blocked{display:none}@media print{aside{display:none}body:not(.print-ready) section{display:none}body:not(.print-ready) #preflight-blocked{display:block}}</style></head><body><aside aria-label="Print preflight"><button id="print" disabled>Print / Save PDF</button><p id="status" role="status">Checking artwork assets…</p><ul id="background-checks"></ul><p>'+esc(guidance)+' DPI does not verify sharpness or whether a source was upscaled before upload.</p></aside><p id="preflight-blocked">Print preflight has not passed. Return to the preview and check the artwork.</p>'+sections.map(section=>'<section>'+section+'</section>').join('')+'</body></html>');
  doc.close();
 
  const status = doc.getElementById('status');
  const button = doc.getElementById('print');
  const list = doc.getElementById('background-checks');
  const loads = new Map();
- const checks = t.pages.map(async page => {
-  const url = page.background;
+ const checks = pageIndexes.map(async index => {
+  const url = template.pages[index].background;
   if (!url || !safe(url)) return inspectPrintBackground({ widthMm, heightMm, url });
   if (!loads.has(url)) loads.set(url, loadRaster(w, url).catch(() => ({})));
   return inspectPrintBackground({ widthMm, heightMm, url, ...await loads.get(url) });
@@ -72,7 +73,7 @@ export function printDesign(design) {
   results.forEach((check, i) => {
    const row = doc.createElement('li');
    const label = check.kind === 'blocked' ? 'Blocked. ' : check.kind === 'warning' ? 'Review. ' : '';
-   row.textContent = 'Page '+(i+1)+' · '+label+check.detail;
+   row.textContent = 'Page '+(pageIndexes[i]+1)+' · '+label+check.detail;
    list.append(row);
   });
   if (results.some(check => check.kind === 'blocked')) {
@@ -85,9 +86,20 @@ export function printDesign(design) {
   }
   doc.body.classList.add('print-ready');
   button.disabled = false;
-  status.textContent = widthMm+' × '+heightMm+' mm · '+(results.some(check => check.kind === 'warning')
+  status.textContent = widthMm+' × '+heightMm+' mm trim · '+(results.some(check => check.kind === 'warning')
    ? 'Review the artwork warnings before printing.' : 'Review the proof before printing.');
   button.onclick = () => w.print();
  });
  return true;
+}
+
+export function printDesign(design) {
+ const t = design?.template;
+ if (!t?.pages?.length) return false;
+ return openCheckedPrint({
+  title: 'SK personalised artwork', paperWidth: t.width, paperHeight: t.height, template: t,
+  pageIndexes: t.pages.map((_, i) => i),
+  sections: t.pages.map((page, i) => pageSvg(t, page, design.values, true, 'print-'+i)),
+  guidance: 'This browser export uses the trim size only and adds no bleed, crop marks or imposition. Review fonts and artwork before printing at 100% scale with margins off.',
+ });
 }
