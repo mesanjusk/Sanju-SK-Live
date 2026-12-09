@@ -2,7 +2,7 @@ import 'server-only';
 import {MongoClient,ObjectId} from 'mongodb';
 import {withSeoSlug} from './sk-product-seo.mjs';
 import {defaultPrices} from '../app/(calendar)/lib/orders.mjs';
-import {nativeProductPage,nativeProductSearch} from './sk-catalogue-cards.mjs';
+import {nativeProductPage,nativeProductSearch,printDesignManifest} from './sk-catalogue-cards.mjs';
 const uri=()=>process.env.SK_SNAPSHOT_URI;
 export async function snapshotDb(){
  if(!uri())throw Error('Snapshot connection not configured');
@@ -104,6 +104,25 @@ export async function publicNativeProductPage(db,options){
  }
  if(source==='wedding-pdf')return nativeProductPage({weddingPdfs:await publicWeddingPdfs(db,options)},options);
  return nativeProductPage({themes:await publicThemes(db,options)},options);
+}
+// Follow just one published storefront product and its current active pointer.
+// The immutable collection is authoritative for dimensions, page count, and version.
+export async function publicPrintDesignManifest(db,id){
+ if(typeof id!=='string'||!/^[a-f0-9]{24}$/i.test(id))return null;
+ const productId=new ObjectId(id);
+ const product=await db.collection('listings').findOne({_id:productId,active:{$ne:false},published:{$ne:false}},
+  {projection:{slug:1},maxTimeMS:4000});
+ if(!product)return null;
+ const pointer=await db.collection('print_templates').findOne({_id:productId,'template.enabled':true},
+  {projection:{'template.version':1},maxTimeMS:4000});
+ const version=pointer?.template?.version;
+ if(typeof version!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(version))return null;
+ const [revision]=await db.collection('print_template_revisions').aggregate([
+  {$match:{_id:String(productId)+':'+version,productId,version,published:true,'template.enabled':true,'template.version':version}},
+  {$project:{_id:0,version:1,schemaVersion:1,width:'$template.width',height:'$template.height',
+   pageCount:{$cond:[{$isArray:'$template.pages'},{$size:'$template.pages'},0]}}},
+ ],{maxTimeMS:4000}).toArray();
+ return printDesignManifest({id:String(productId),slug:product.slug,revision});
 }
 export async function readiness(db){
  const manifest=await db.collection('__sk_migration_manifest').find({_id:{$in:['snapshot:website','snapshot:calendar','snapshot:einvite']}},{projection:{state:1,verifiedAt:1}}).toArray();

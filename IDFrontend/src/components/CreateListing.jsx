@@ -15,6 +15,7 @@ import {
 
 const ProductMasterEditor = lazy(() => import('./ProductMasterEditor'));
 const NativeProductDiscovery = lazy(() => import('./NativeProductDiscovery'));
+const PrintDesignReference = lazy(() => import('./PrintDesignReference'));
 const hasNativeProducts = import.meta.env.VITE_SK_STORE_EMBEDDED === '1';
 
 const BADGE_OPTIONS = ['', 'NEW', 'POPULAR', 'HOT', 'HOT DEAL'];
@@ -67,6 +68,7 @@ const CreateListing = () => {
   const [imageFilter, setImageFilter] = useState('all');
   const [replaceProduct, setReplaceProduct] = useState(null);
   const [variantProduct, setVariantProduct] = useState(null);
+  const [printReferenceProduct, setPrintReferenceProduct] = useState(null);
   const [showNativeProducts, setShowNativeProducts] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -525,6 +527,8 @@ const CreateListing = () => {
 
                 <td className="px-4 py-3">
                   <div className="flex gap-2 items-center">
+                    {hasNativeProducts&&<button type="button" onClick={()=>setPrintReferenceProduct(item)}
+                      className="whitespace-nowrap rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-900">Design reference</button>}
                     <button type="button" onClick={()=>setVariantProduct(item)} className="whitespace-nowrap rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-900">Variants</button>
                     <button type="button" onClick={()=>setReplaceProduct(item)} className="whitespace-nowrap rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800">Replace images</button>
                     <button
@@ -552,6 +556,7 @@ const CreateListing = () => {
         </table>
       </div>
 
+      {printReferenceProduct&&<Suspense fallback={<p role="status">Opening design reference…</p>}><PrintDesignReference onClose={()=>setPrintReferenceProduct(null)} product={printReferenceProduct}/></Suspense>}
       {showNativeProducts&&<Suspense fallback={<p role="status">Opening studio products…</p>}><NativeProductDiscovery onClose={()=>setShowNativeProducts(false)}/></Suspense>}
       {variantProduct&&<Suspense fallback={<p role="status" className="mt-3 text-sm text-gray-600">Opening variants…</p>}><ProductMasterEditor key={variantProduct._id} product={variantProduct} onClose={()=>setVariantProduct(null)}/></Suspense>}
       {replaceProduct&&<ReplaceProductImages key={replaceProduct._id} product={replaceProduct} onClose={()=>setReplaceProduct(null)} onSaved={updated=>{setListings(prev=>prev.map(item=>String(item._id)===String(updated._id)?{...item,...updated}:item));setReplaceProduct(null);}}/>}
