@@ -1,3 +1,6 @@
+// @vitest-environment node
+
+// Use one native realm for Request, FormData and File when testing multipart uploads.
 import { beforeEach, expect, it, vi } from "vitest";
 const { native, invitation, register, read }=vi.hoisted(()=>({native:vi.fn(),invitation:vi.fn(),register:vi.fn(),read:vi.fn()}));
 vi.mock("@/lib/admin-guard",()=>({getAdmin:native}));
