@@ -74,3 +74,45 @@ test('timeouts are not retried and errors never print the request or endpoint',a
   assert.equal(calls,1);
   assert.deepEqual(warnings,[['MIS order sync failed','ETIMEDOUT']]);
 });
+
+test('reassignment and task planning never refresh the external snapshot or idempotency key',async()=>{
+  const messages=[];
+  const sync=createOrderSyncAdapter({env,post:async(_,raw,{headers})=>{
+    messages.push({body:JSON.parse(raw),key:headers['Idempotency-Key'],signature:headers['X-SK-Signature']});
+    return {status:200,data:{accepted:true}};
+  }});
+  const row={...order(first),history:[{event:'enquiry_created',createdAt:first}]};
+  await sync(row,'order.resync');
+  const taskAudit=[
+    {event:'task_assignment_changed',createdAt:second,
+      taskAfter:{staffId:'private-staff-id',priority:'urgent'}},
+    {event:'task_planning_changed',createdAt:'2026-12-10T00:00:00.000Z',
+      taskAfter:{dueDate:'2026-12-11'}},
+  ];
+  const tasked={...row,updatedAt:'2026-12-11T00:00:00.000Z',
+    assignedStaffName:'Private staff name',taskPriority:'urgent',taskDueDate:'2026-12-11',
+    history:[...row.history,...taskAudit]};
+  await sync(tasked,'order.resync');
+  assert.deepEqual(messages[1],messages[0]);
+  await sync({...tasked,artworkStatus:'approved',
+    history:[...tasked.history,{event:'artwork_approved',createdAt:'2026-12-12T00:00:00.000Z'}]},
+    'order.artwork.decision');
+  assert.equal(messages[2].body.occurredAt,'2026-12-12T00:00:00.000Z');
+  assert.notEqual(messages[2].key,messages[1].key);
+});
+
+test('no-history legacy resyncs use an immutable timestamp after the first task audit',async()=>{
+  for(const createdAt of [first,undefined]){
+    const messages=[];
+    const sync=createOrderSyncAdapter({env,post:async(_,raw,{headers})=>{
+      messages.push([JSON.parse(raw).occurredAt,headers['Idempotency-Key']]);
+      return {status:200,data:{accepted:true}};
+    }});
+    const legacy={...order(first),createdAt,history:[]};
+    await sync(legacy,'order.resync');
+    await sync({...legacy,updatedAt:'2026-12-11T00:00:00.000Z',
+      history:[{event:'task_assignment_changed',createdAt:second}]},'order.resync');
+    assert.deepEqual(messages[0],messages[1]);
+    assert.equal(messages[0][0],createdAt??new Date(parseInt(reference.slice(0,8),16)*1000).toISOString());
+  }
+});
