@@ -156,3 +156,6 @@ test('automatic sheet fit preserves geometry and chooses the best valid uniform 
   assert.ok(g.capacity>=candidate.capacity);
  }
 });
+
+// Run artwork export regressions in the existing commerce test step.
+import './artworkExport.test.mjs';
