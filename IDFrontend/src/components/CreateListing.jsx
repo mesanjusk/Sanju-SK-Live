@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { lazy, Suspense, useState, useRef, useEffect } from 'react';
 import api from '../api';
 import { useNavigate, useLocation } from 'react-router-dom';
 import MediaLibraryPicker from './MediaLibraryPicker';
@@ -12,6 +12,8 @@ import {
   FaChevronRight,
   FaCheck,
 } from 'react-icons/fa';
+
+const ProductMasterEditor = lazy(() => import('./ProductMasterEditor'));
 
 const BADGE_OPTIONS = ['', 'NEW', 'POPULAR', 'HOT', 'HOT DEAL'];
 
@@ -62,6 +64,7 @@ const CreateListing = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [imageFilter, setImageFilter] = useState('all');
   const [replaceProduct, setReplaceProduct] = useState(null);
+  const [variantProduct, setVariantProduct] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [modalImageSrc, setModalImageSrc] = useState(null);
@@ -515,6 +518,7 @@ const CreateListing = () => {
 
                 <td className="px-4 py-3">
                   <div className="flex gap-2 items-center">
+                    <button type="button" onClick={()=>setVariantProduct(item)} className="whitespace-nowrap rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-900">Variants</button>
                     <button type="button" onClick={()=>setReplaceProduct(item)} className="whitespace-nowrap rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800">Replace images</button>
                     <button
                       onClick={() =>
@@ -541,6 +545,7 @@ const CreateListing = () => {
         </table>
       </div>
 
+      {variantProduct&&<Suspense fallback={<p role="status" className="mt-3 text-sm text-gray-600">Opening variants…</p>}><ProductMasterEditor key={variantProduct._id} product={variantProduct} onClose={()=>setVariantProduct(null)}/></Suspense>}
       {replaceProduct&&<ReplaceProductImages key={replaceProduct._id} product={replaceProduct} onClose={()=>setReplaceProduct(null)} onSaved={updated=>{setListings(prev=>prev.map(item=>String(item._id)===String(updated._id)?{...item,...updated}:item));setReplaceProduct(null);}}/>}
       {/* MODAL */}
 
