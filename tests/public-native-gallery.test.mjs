@@ -81,3 +81,83 @@ test('real signed-out catalogue GET includes only source-published cards with le
     if(oldFresh===undefined)delete process.env.NEXT_PUBLIC_SK_FRESH_START;else process.env.NEXT_PUBLIC_SK_FRESH_START=oldFresh;
   }
 });
+
+test('the shared storefront loader recovers a cold 503 with one no-store GET',async()=>{
+  const {loadNativeGallery}=await import('../unified/native-gallery-client.mjs');
+  const response={version:1,galleryCards:[{key:'fixture'}]};
+  const state=new AbortController();
+  let calls=0,delays=0;
+  const result=await loadNativeGallery({signal:state.signal,wait:async(signal)=>{
+    assert.equal(signal,state.signal); delays++;
+  },fetchImpl:async(path,opts)=>{
+    assert.equal(path,'/api/sk-unified/catalogue?view=gallery');
+    assert.deepEqual(opts,{cache:'no-store',signal:state.signal});
+    return ++calls===1 ? new Response('booting',{status:503}) : Response.json(response);
+  }});
+  assert.deepEqual(result,response);
+  assert.equal(calls,2);
+  assert.equal(delays,1);
+});
+
+test('a repeated 503 is an error, while 403 and malformed success never retry',async()=>{
+  const {loadNativeGallery}=await import('../unified/native-gallery-client.mjs');
+  for(const [status,count] of [[503,2],[403,1],[200,1]]){
+    let calls=0;
+    await assert.rejects(loadNativeGallery({signal:new AbortController().signal,wait:async()=>{},fetchImpl:async()=>{
+      calls++; return Response.json({}, {status});
+    }}),/unavailable|Invalid studio catalogue/);
+    assert.equal(calls,count);
+  }
+});
+
+test('aborting during the real retry wait prevents the second GET',async()=>{
+  const {loadNativeGallery}=await import('../unified/native-gallery-client.mjs');
+  const controller=new AbortController();
+  let calls=0;
+  const promise=loadNativeGallery({signal:controller.signal,fetchImpl:async()=>{
+    calls++; setTimeout(()=>controller.abort(),10); return new Response('booting',{status:503});
+  }});
+  await assert.rejects(promise,{name:'AbortError'});
+  assert.equal(calls,1);
+});
+
+test('simultaneous Home and Products subscribers share one request but not settled content',async()=>{
+  const {createNativeGallerySubscriber}=await import('../unified/native-gallery-client.mjs');
+  const home=new AbortController(), products=new AbortController();
+  let starts=0,resolve;
+  let release;
+  const began=new Promise(r=>release=r);
+  const subscribe=createNativeGallerySubscriber(async({signal})=>{
+    starts++;
+    if(starts>1)return {version:1,galleryCards:[]};
+    return new Promise(r=>{resolve=r; release(signal);});
+  });
+  const abandoned=subscribe(home.signal);
+  const pending=subscribe(products.signal);
+  const endpoint=await began;
+  home.abort();
+  await assert.rejects(abandoned,{name:'AbortError'});
+  assert.deepEqual(starts,1);
+  assert.equal(endpoint.aborted,false);
+  resolve({version:1,galleryCards:[{key:'previously-published'}]});
+  assert.equal((await pending).galleryCards.length,1);
+  assert.deepEqual((await subscribe(new AbortController().signal)).galleryCards,[]);
+  assert.equal(starts,2);
+});
+
+test('cancelling the last subscriber aborts the underlying in-flight read',async()=>{
+  const {createNativeGallerySubscriber}=await import('../unified/native-gallery-client.mjs');
+  const controller=new AbortController();
+  let began, stopped;
+  const started=new Promise(resolve=>began=resolve);
+  const aborted=new Promise(resolve=>stopped=resolve);
+  const subscribe=createNativeGallerySubscriber(async({signal})=>new Promise((resolve,reject)=>{
+    signal.addEventListener('abort',()=>{stopped();reject(signal.reason);},{once:true});
+    began();
+  }));
+  const pending=subscribe(controller.signal);
+  await started;
+  controller.abort();
+  await assert.rejects(pending,{name:'AbortError'});
+  await aborted;
+});

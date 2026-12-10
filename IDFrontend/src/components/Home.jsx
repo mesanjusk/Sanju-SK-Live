@@ -99,7 +99,7 @@ export default function Home() {
   const [showVideos, setShowVideos] = useState(false);
   const [showBottomNav, setShowBottomNav] = useState(true);
   const deferredSearch = useDeferredValue(searchTerm);
-  const supplementalCatalogue = useSupplementalCatalogue(catalogRetry);
+  const supplementalCatalogue = useSupplementalCatalogue();
   const nativeCategory = Boolean(selectedCategory?.catalogueSource);
   const supplementalCards = filterSupplementalCards(supplementalCatalogue.cards, selectedCategory, deferredSearch);
   // All public enquiry links use the verified Gondia business WhatsApp number.
@@ -505,8 +505,14 @@ export default function Home() {
             hasMore={!nativeCategory && catalogLoaded && feedMeta.hasMore} loadingMore={loadingMore}
             loadError={moreFailed} onLoadMore={loadMore} />
         )}
+        {!selectedCategory && supplementalCatalogue.status === 'error' && (
+          <div className="sk-pin-end-note" role="status">
+            Calendar, Wedding PDF and E-Invite products are temporarily unavailable. Other products are still available.
+            <button type="button" className="sk-pin-show-more" onClick={supplementalCatalogue.retry}>Retry studio products</button>
+          </div>
+        )}
         {nativeCategory && ['loading','error'].includes(supplementalCatalogue.status) ? (
-          <PinterestFeedLoading error={supplementalCatalogue.status === 'error'} onRetry={retryCatalog} />
+          <PinterestFeedLoading error={supplementalCatalogue.status === 'error'} onRetry={supplementalCatalogue.retry} />
         ) : !nativeCategory && !catalogLoaded ? (
           <PinterestFeedLoading error={catalogFailed && !catalogPending} onRetry={retryCatalog} />
         ) : !supplementalCards.length && (nativeCategory || !distinctProducts.length) ? (

@@ -1,3 +1,4 @@
+import { subscribeNativeGallery } from '@/lib/sk-native-gallery-client.mjs';
 import { useEffect, useState } from 'react';
 
 const categories = [
@@ -10,20 +11,16 @@ function formatCatalogue(data = {}, status = 'loading') {
   return { categories, cards: data.galleryCards ?? [], status };
 }
 
-export function useSupplementalCatalogue(retry = 0) {
+export function useSupplementalCatalogue() {
+  const [attempt, setAttempt] = useState(0);
   const [catalogue, setCatalogue] = useState(() => formatCatalogue());
   useEffect(() => {
     const controller = new AbortController();
     setCatalogue(formatCatalogue());
-    fetch('/api/sk-unified/catalogue?view=gallery', { cache: 'no-store', signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error();
-        const data = await response.json();
-        if (data.version !== 1 || !Array.isArray(data.galleryCards)) throw new Error();
-        if (!controller.signal.aborted) setCatalogue(formatCatalogue(data, 'ready'));
-      })
+    subscribeNativeGallery(controller.signal)
+      .then(data => { if (!controller.signal.aborted) setCatalogue(formatCatalogue(data, 'ready')); })
       .catch(() => { if (!controller.signal.aborted) setCatalogue(formatCatalogue({}, 'error')); });
     return () => controller.abort();
-  }, [retry]);
-  return catalogue;
+  }, [attempt]);
+  return { ...catalogue, retry: () => setAttempt(value => value + 1) };
 }
