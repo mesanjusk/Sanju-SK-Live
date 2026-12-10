@@ -25,7 +25,7 @@ export default async function CalendarPage({ searchParams }) {
   if (!['table', 'wall'].includes(selectedType) || !['3', '6'].includes(selectedFormat)) notFound();
 
   const fresh = process.env.NEXT_PUBLIC_SK_FRESH_START === '1';
-  const catalogue = fresh && !process.env.SK_FRESH_DATABASE_URI
+  const catalogue = fresh && !process.env.MONGODB_URI
     ? []
     : await snapshotDb().then(publicCalendars).catch(() => null);
   if (fresh && catalogue?.length === 0) {

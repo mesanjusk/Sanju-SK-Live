@@ -1,4 +1,4 @@
-import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
+import {randomUUID,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import mongoose from 'mongoose';
 import { ROLE_DEFAULTS } from '../utils/userAccounts.js';
 
@@ -19,7 +19,7 @@ const permissionsSchema = new mongoose.Schema({
 }, { _id: false });
 
 const UsersSchema = new mongoose.Schema({
-  User_uuid:     { type: String },
+  User_uuid:     { type: String, default: randomUUID, immutable: true },
   User_name:     { type: String, required: true },
   usernameKey:   { type: String, unique: true, sparse: true, select: false },
   Password:      { type: String, required: true },
@@ -45,6 +45,7 @@ export function checkUserPassword(entered,stored) {
   const enteredBuffer=Buffer.from(entered),storedBuffer=Buffer.from(stored);
   return enteredBuffer.length===storedBuffer.length && timingSafeEqual(enteredBuffer,storedBuffer);
 }
+UsersSchema.index({User_uuid:1},{unique:true,sparse:true});
 UsersSchema.pre('save', function (next) {
   if(this.isModified('Password') && !this.Password.startsWith('scrypt$')){
     this.Password=hashUserPassword(this.Password);

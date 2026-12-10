@@ -1,5 +1,4 @@
 import {cpSync,existsSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs';
-import {stripTypeScriptTypes} from 'node:module';
 import {join,resolve,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildMode} from '../unified/runtime-mode.mjs';
@@ -33,7 +32,7 @@ mkdirSync(join(zone,'invitations'));renameSync(join(zone,'page.tsx'),join(zone,'
 const invitationLanding=join(zone,'invitations/page.tsx');
 write(invitationLanding,read(invitationLanding)
  .replace('const TITLE =','export const dynamic = "force-dynamic";\n\nconst TITLE =')
- .replace('  const [catalog, demos] = await Promise.all(', `  if (process.env.NEXT_PUBLIC_SK_FRESH_START === "1" && !process.env.SK_FRESH_DATABASE_URI) {
+ .replace('  const [catalog, demos] = await Promise.all(', `  if (process.env.NEXT_PUBLIC_SK_FRESH_START === "1" && !process.env.MONGODB_URI) {
     return <main className="mx-auto max-w-3xl space-y-4 px-6 py-10">
       <a href="/">← SK Digital catalogue</a>
       <h1 className="text-3xl font-semibold">Digital invitations</h1>
@@ -54,7 +53,7 @@ modify(join(out,'src'),(s,p)=>p.includes('/wedding-pdf-admin/')?s:s.replace(/(["
 const unifiedHealth=join(zone,'api/health/route.ts');
 write(unifiedHealth,read(unifiedHealth)
  .replace('"sk-digital-invites"', '"sanjusk-unified"')
- .replace('      ok: true,', '      ok: true,\n      mode: process.env.SK_STORE_RUNTIME || "preview",\n      ...(process.env.NEXT_PUBLIC_SK_FRESH_START === "1" ? { databaseConfigured: Boolean(process.env.SK_FRESH_DATABASE_URI) } : {}),'));
+ .replace('      ok: true,', '      ok: true,\n      mode: process.env.SK_STORE_RUNTIME || "preview",\n      ...(process.env.NEXT_PUBLIC_SK_FRESH_START === "1" ? { databaseConfigured: Boolean(process.env.MONGODB_URI) } : {}),'));
 const calendarZone=join(invApp,'(calendar)');
 cpSync(join(cal,'app'),join(calendarZone,'calendar'),{recursive:true});cpSync(join(cal,'lib'),join(calendarZone,'lib'),{recursive:true});
 cpSync(join(cal,'public'),join(out,'public/calendar-assets'),{recursive:true});
@@ -90,11 +89,6 @@ const source=join(root,'unified');
 for(const [src,dst] of [['catalogue-cards.mjs','src/lib/sk-catalogue-cards.mjs'],['native-gallery-client.mjs','src/lib/sk-native-gallery-client.mjs'],['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['catalogue-panel.jsx','src/shop/components/mobile/supplementalCatalogue.jsx'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
 for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(shop)/calendar/preview-editor.jsx'],['calendar-page.jsx','(shop)/calendar/page.js'],['public-calendar-editor.jsx','(shop)/calendar/public-editor.jsx'],['invitation-design.jsx','(shop)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
 write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/productSeo.js')));
-write(join(out,'starter-theme-data.mjs'),stripTypeScriptTypes(read(join(inv,'src/lib/seed-data.ts'))));
-cpSync(join(source,'catalogue-data'),join(out,'catalogue-data'),{recursive:true});
-write(join(out,'import-print-catalogue.mjs'),read(join(source,'import-print-catalogue.mjs')));
-write(join(out,'starter-wedding-pdfs.mjs'),read(join(source,'starter-wedding-pdfs.mjs')));
-write(join(out,'starter-invitations.mjs'),read(join(source,'starter-invitations.mjs')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
 write(join(out,'production-health.mjs'),read(join(source,'production-health.mjs')));
 write(join(out,'empty-store.mjs'),read(join(source,'empty-store.mjs')));

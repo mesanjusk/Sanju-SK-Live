@@ -1,13 +1,7 @@
-const targets = Object.freeze({fresh:'sanjusk_fresh',embedded:'sanjusk'});
+import {hasProductUuidIndex} from './productUuid.js';
+export {hasProductUuidIndex} from './productUuid.js';
 
-export function hasProductUuidIndex(indexes) {
- return indexes.some(index=>{
-  const key=index?.key??{},partial=index?.partialFilterExpression??{},type=partial.productUuid??{};
-  return index?.name==='listing_product_uuid_unique'&&index.unique===true&&
-   Object.keys(key).length===1&&key.productUuid===1&&
-   Object.keys(partial).length===1&&Object.keys(type).length===1&&type.$type==='string';
- });
-}
+const targets = Object.freeze({fresh:'sanjusk',embedded:'sanjusk'});
 
 export function createProductUuidReadinessHandler({connection,lookupAdmin,runtime}){
  let pending;

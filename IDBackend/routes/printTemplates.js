@@ -33,16 +33,16 @@ router.get('/admin/:id',staff,async(req,res)=>{try{const id=productId(req.params
 router.put('/admin/:id',staff,async(req,res)=>{try{
  const id=productId(req.params.id);if(!id)return res.sendStatus(400);
  res.set('Cache-Control','private, no-store');
- const product=await Listing.findById(id).select('images').lean();if(!product)return res.sendStatus(404);
+ const product=await Listing.findById(id).select('images productUuid').lean();if(!product)return res.sendStatus(404);
  const expectedVersion=req.body?.version;
  if(expectedVersion===undefined)return res.status(428).json({message:'Reload the template editor before saving. An expected version is required.'});
  if(expectedVersion!==null&&!isTemplateVersion(expectedVersion))return res.status(422).json({message:'Invalid expected template version.'});
  let template;try{const urls=Array.isArray(req.body?.pages)?req.body.pages.slice(0,12).map(p=>p?.background).filter(v=>typeof v==='string'):[];const shared=await assetCollection().find({originalUrl:{$in:urls},visibility:'public',status:'active'},{projection:{originalUrl:1}}).toArray();template=normalizeTemplate(req.body,[...(product.images||[]),...shared.map(a=>a.originalUrl)])}catch(e){return res.status(422).json({message:e.message})}
- const {designUuid}=await savePrintRevision({
-  templates:templates(),revisions:revisions(),client:mongoose.connection.getClient(),productId:product._id,
+ const identities=await savePrintRevision({
+  templates:templates(),revisions:revisions(),client:mongoose.connection.getClient(),productId:product._id,productUuid:product.productUuid,
   next:template,expectedVersion,actorId:String(req.user.id),
  });
- return res.json({template,designUuid});
+ return res.json({template,...identities});
 }catch(e){
  if(e instanceof PrintRevisionPreconditionRequired)return res.status(428).json({message:e.message});
  if(e instanceof StalePrintTemplate||e instanceof PrintRevisionConflict)return res.status(409).json({message:e.message});

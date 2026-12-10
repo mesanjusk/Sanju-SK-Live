@@ -39,11 +39,22 @@ The public empty catalogue uses `NEXT_PUBLIC_SK_FRESH_START=1`,
 the catalogue without contacting the legacy databases. Until a new database is
 connected, upload, login and order requests return a setup response.
 
-Set `SK_FRESH_DATABASE_URI` to a writable MongoDB replica set URI that explicitly
-selects `sanjusk_fresh`. The app creates storefront indexes and accepts
-`JWT_SECRET`, `APP_SECRET` and `AUTH_SECRET` for its runtime. To initialize
-the first storefront administrator, also supply `SK_ADMIN_NAME`,
-`SK_ADMIN_PASSWORD` and `SK_ADMIN_MOBILE` through Render secrets. The
-initializer leaves existing administrators in place. Configure the application
-media credentials before uploading images and verify invitation authentication
-and storage before opening those workflows to customers.
+Set Render's server-side `MONGODB_URI` to the runtime account's MongoDB
+replica set URI. The URI must explicitly select `sanjusk`. Retain the
+`JWT_SECRET`, `APP_SECRET` and `AUTH_SECRET` server-side settings.
+
+Before switching the runtime, run `npm run db:initialize --prefix IDBackend`
+with `SK_PROVISIONING_MONGODB_URI` pointing to the same database, using an
+account authorized to create indexes. For the first storefront administrator,
+supply `SK_ADMIN_NAME`, `SK_ADMIN_PASSWORD` and `SK_ADMIN_MOBILE` to that one-time
+process through secure environment bindings. Use a unique password of at least
+16 characters. The command can run again to verify or reapply index definitions
+and preserves any existing administrator. The process requires network access
+to Atlas. Use a separate least-privileged account for application operations,
+including listing index definitions for the product and browser-quote checks.
+
+The initializer creates the storefront model indexes, Calendar centre import key,
+media lookup and asset UUID indexes, and template/design/revision UUID indexes.
+It does not seed products, orders or media. The runtime will not provision indexes
+at startup. Verify that `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and
+`CLOUDINARY_API_SECRET` are present on the existing service before testing uploads.

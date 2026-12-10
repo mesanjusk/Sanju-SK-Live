@@ -9,7 +9,7 @@ const field=(t)=>({id:'f_'+crypto.randomUUID(),label:'Name',defaultValue:'Your n
 export default function TemplateStudio({initialProductId=''}={}){const [products,setProducts]=useState([]),[id,setId]=useState(/^[a-f0-9]{24}$/i.test(initialProductId)?initialProductId:''),[t,setT]=useState(fresh),[loadedId,setLoadedId]=useState(''),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[bad,setBad]=useState(false);
  const product=products.find(p=>p._id===id);
  const ready=Boolean(id&&loadedId===id);
- useEffect(()=>{api.get('/api/listings').then(r=>setProducts(Array.isArray(r.data)?r.data:r.data?.result||[])).catch(()=>{setBad(true);setMsg('Cannot load products.')})},[]);
+ useEffect(()=>{api.get('/api/listings/admin/products').then(r=>setProducts(Array.isArray(r.data)?r.data:r.data?.result||[])).catch(()=>{setBad(true);setMsg('Cannot load products.')})},[]);
  useEffect(()=>{
   setLoadedId('');setMsg('');
   if(!id)return;

@@ -1,4 +1,6 @@
+import {randomUUID} from 'node:crypto';
 import mongoose from 'mongoose';
+import {canonicalProductUuid,productUuidIndexKey,productUuidIndexOptions} from '../utils/productUuid.js';
 import {slugForListing} from '../utils/productSeo.js';
 
 const quantityPricingSchema = new mongoose.Schema({
@@ -31,6 +33,7 @@ const productMasterSchema = new mongoose.Schema({
 }, { _id: false });
 
 const listingSchema = new mongoose.Schema({
+  productUuid: {type:String,immutable:true,match:canonicalProductUuid},
   title: { type: String, required: true },
   // Permanently preserve the pre-enrichment title/description for safe rollback.
   originalTitle: {type:String},
@@ -69,9 +72,11 @@ const listingSchema = new mongoose.Schema({
 
 
 listingSchema.pre('validate',function(next){
+ if(this.isNew && !this.productUuid)this.productUuid=randomUUID();
  if(!this.slug && this.title)this.slug=slugForListing(this.title,this._id);
  next();
 });
+listingSchema.index(productUuidIndexKey,productUuidIndexOptions);
 listingSchema.index({slug:1},{unique:true,partialFilterExpression:{slug:{$type:'string'}}});
 listingSchema.index({category:1,createdAt:-1});
 listingSchema.index({subcategory:1,createdAt:-1});

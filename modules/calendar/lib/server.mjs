@@ -7,7 +7,7 @@ export function equal(a,b){const x=Buffer.from(String(a||'')),y=Buffer.from(Stri
 export async function database(){if(!process.env.MONGODB_URI)throw new Error('Configure MONGODB_URI');if(!globalThis.skMongo)globalThis.skMongo=new MongoClient(process.env.MONGODB_URI).connect().catch(e=>{delete globalThis.skMongo;throw e});return (await globalThis.skMongo).db(process.env.MONGODB_DB||'sk_calendar')}
 export async function centers(){
  const collection=(await database()).collection('centers');
- if(process.env.SK_STORE_RUNTIME==='embedded')return collection;
+ if(['embedded','fresh'].includes(process.env.SK_STORE_RUNTIME))return collection;
  if(!globalThis.skIndex)globalThis.skIndex=collection.createIndex({importKey:1},{unique:true}).catch(e=>{delete globalThis.skIndex;throw e});
  await globalThis.skIndex;
  return collection;

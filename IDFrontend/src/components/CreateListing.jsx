@@ -36,6 +36,7 @@ const emptyForm = {
   seoTitle: '',
   seoDescription: '',
   seoKeywords: '',
+  publication: 'draft',
 };
 
 const steps = [
@@ -96,7 +97,7 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
             api.get('/api/categories'),
             api.get('/api/subcategories'),
             api.get('/api/religions/GetReligionList'),
-            api.get('/api/listings'),
+            api.get('/api/listings/admin/products'),
           ]);
 
         setDropdownData({
@@ -269,8 +270,11 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
 
     // Append all form fields except price (price is derived from tiers)
     Object.entries(form).forEach(([k, v]) => {
-      if (k !== 'price') formData.append(k, v);
+      if (!['price','publication'].includes(k)) formData.append(k, v);
     });
+
+    formData.append('active', String(form.publication !== 'hidden'));
+    formData.append('published', String(form.publication === 'published'));
 
     images.forEach((img) =>
       formData.append('images', img)
@@ -335,7 +339,7 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
       resetForm();
       if (configureTemplate && savedId) { openProductStudio(savedId); return; }
 
-      const updated = await api.get('/api/listings');
+      const updated = await api.get('/api/listings/admin/products');
 
       setListings(updated.data || []);
     } catch {
@@ -380,6 +384,7 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
       seoTitle: item.seoTitle || '',
       seoDescription: item.seoDescription || '',
       seoKeywords: item.seoKeywords || '',
+      publication: item.active === false ? 'hidden' : item.published === false ? 'draft' : 'published',
     });
 
     setExistingImageURLs(item.images || []);
@@ -997,7 +1002,16 @@ const CreateListing = ({canConfigureCalendarLinks=false}) => {
                 </button>
 
                 {currentStep === steps.length - 1 ? (
-                  <div className="flex flex-wrap gap-2"><button type="submit" value="template" disabled={loading} className="rounded-xl border border-violet-300 px-4 py-2.5 text-sm font-semibold text-violet-900">Save &amp; configure template</button><button
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-2 text-sm font-semibold">
+                      Status
+                      <select value={form.publication} onChange={handleInput('publication')} className="rounded-xl border px-3 py-2">
+                        <option value="draft">Draft</option>
+                        <option value="hidden">Hidden</option>
+                        <option value="published">Published</option>
+                      </select>
+                    </label>
+                    <button type="submit" value="template" disabled={loading} className="rounded-xl border border-violet-300 px-4 py-2.5 text-sm font-semibold text-violet-900">Save &amp; configure template</button><button
                     type="submit"
                     className="rounded-xl bg-[#25D366] px-6 py-2.5 text-sm font-semibold text-white"
                   >

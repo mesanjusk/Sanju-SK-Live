@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 const storeName = 'SANJU SK Digital – Mahi Creation';
 const preview = process.env.NEXT_PUBLIC_SK_PREVIEW === '1';
 const listingFor = cache(async id => {
-  if (process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.SK_FRESH_DATABASE_URI) return null;
+  if (process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.MONGODB_URI) return null;
   return snapshotDb().then(db => publicListing(db, id)).catch(() => undefined);
 });
 
