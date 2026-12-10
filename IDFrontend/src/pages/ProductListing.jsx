@@ -67,7 +67,7 @@ export default function ProductListing() {
   );
 
   const [currentPage, setCurrentPage] = useState(1);
-  const supplemental = useSupplementalCatalogue(retryTick);
+  const supplemental = useSupplementalCatalogue();
   const nativeCategory = supplemental.categories.find(category => category._id === filters.category);
   const nativeCards = filters.subcategory || filters.religion ? [] : filterSupplementalCards(
     supplemental.cards, nativeCategory || (filters.category ? {} : null), filters.search,
@@ -555,6 +555,12 @@ export default function ProductListing() {
 
           {/* Products */}
           <main className="min-w-0 flex-1">
+            {!filters.category && supplemental.status === 'error' && (
+              <div role="status" className="mb-4 rounded-xl bg-white p-3 text-sm">
+                Calendar, Wedding PDF and E-Invite products are temporarily unavailable.
+                <button type="button" className="sk-order-button ml-2" onClick={supplemental.retry}>Retry studio products</button>
+              </div>
+            )}
             {catalogueLoading ? (
               <div role="status" aria-live="polite" aria-label="Loading product page">
                 <div className="sk-catalog-grid">
@@ -570,7 +576,7 @@ export default function ProductListing() {
             ) : nativeError ? (
               <div role="alert" className="rounded-xl bg-white p-8 text-center">
                 <p>This category is temporarily unavailable. Other product categories are still available.</p>
-                <button type="button" className="sk-order-button mt-3" onClick={() => setRetryTick(n => n + 1)}>Retry this category</button>
+                <button type="button" className="sk-order-button mt-3" onClick={supplemental.retry}>Retry this category</button>
               </div>
             ) : error ? (
               <p className="rounded-xl bg-white p-8 text-center text-sm text-[#536656]">Products will be displayed here when the catalog server is back online.</p>
