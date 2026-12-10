@@ -20,3 +20,11 @@ export function imageCandidates(src,width=720){
   const original=src.trim().replace(/^http:\/\/res\.cloudinary\.com\//i,'https://res.cloudinary.com/');
   return [...new Set([optimizedImage(original,width),original].filter(Boolean))];
 }
+
+
+// Prefer every published photo belonging to this listing over an empty pin.
+// Keep the original for each failed transform, then try the next photo.
+export function listingPreviewCandidates(product, width = 540) {
+  const primary = Array.isArray(product?.images) ? product.images : [product?.images];
+  return [...new Set([...primary, product?.imageUrl].flatMap(src => imageCandidates(src, width)))];
+}
