@@ -28,7 +28,7 @@ export async function sendProductionHealth(req, res, { databaseReady, mode, env 
     commit: env.VERCEL_GIT_COMMIT_SHA ?? env.RENDER_GIT_COMMIT ?? null,
     mode,
     database: ok ? 'ready' : 'unavailable',
-    ...(mode === 'fresh' ? { databaseConfigured: Boolean(env.SK_FRESH_DATABASE_URI) } : {}),
+    ...(mode === 'fresh' ? { databaseConfigured: Boolean(env.MONGODB_URI) } : {}),
   };
   res.writeHead(ok ? 200 : 503, {
     'Content-Type': 'application/json; charset=utf-8',

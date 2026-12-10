@@ -14,7 +14,7 @@ export function parseListingPage(query={}){
  const subcategory=String(query.subcategory||'').trim().slice(0,100);
  const subcategoryName=String(query.subcategoryName||'').trim().slice(0,100);
  const search=String(query.search||'').trim().slice(0,80);
- const filter={active:{$ne:false}};
+ const filter={active:{$ne:false},published:{$ne:false}};
  if(categories.length)filter.category=categories.length===1?categories[0]:{$in:categories};
  if(subcategory){
   filter.subcategory=subcategoryName?{$in:[subcategory,subcategoryName]}:subcategory;

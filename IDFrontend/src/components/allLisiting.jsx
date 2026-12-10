@@ -19,7 +19,7 @@ const AllListing = () => {
 
   const fetchListings = async () => {
     try {
-      const res = await api.get(API_URL);
+      const res = await api.get(API_URL + '/admin/products');
       setListings(res.data);
     } catch (err) {
       console.error('Fetch error:', err);

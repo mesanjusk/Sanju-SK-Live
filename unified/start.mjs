@@ -11,13 +11,12 @@ import { createDatabaseReadiness, sendProductionHealth } from './production-heal
 const { mode } = JSON.parse(readFileSync(new URL('./sk-build.json', import.meta.url), 'utf8'));
 validateRuntime(mode, process.env);
 const fresh = mode === 'fresh';
-let hasDatabase = mode === 'embedded' || (fresh && Boolean(process.env.SK_FRESH_DATABASE_URI));
+let hasDatabase = mode === 'embedded' || (fresh && Boolean(process.env.MONGODB_URI));
 
 function clearDatabaseEnvironment() {
   for (const key of ['MONGO_URI', 'MONGODB_URI', 'MONGODB_DB', 'DATABASE_URL']) delete process.env[key];
   if (fresh) {
     delete process.env.SK_SNAPSHOT_URI;
-    delete process.env.SK_FRESH_DATABASE_URI;
   }
 }
 
@@ -117,33 +116,11 @@ async function connectStore() {
   try {
     await mongoose.connect(uri, {
       dbName: databaseName,
-      autoIndex: fresh,
-      autoCreate: fresh,
+      autoIndex: false,
+      autoCreate: false,
       serverSelectionTimeoutMS: 10000,
       maxPoolSize: 8,
     });
-    if (fresh) {
-      await Promise.all(Object.values(mongoose.models).map(model => model.init()));
-      await createFirstAdmin(mongoose);
-      try {
-        const { publishStarterWeddingPdfs } = await import('./starter-wedding-pdfs.mjs');
-        await publishStarterWeddingPdfs(mongoose.connection);
-      } catch {
-        console.error('Starter wedding PDFs could not be published.');
-      }
-      try {
-        const { importPrintCatalogue } = await import('./import-print-catalogue.mjs');
-        await importPrintCatalogue(mongoose.connection, mongoose.mongo.BSON.EJSON);
-      } catch (error) {
-        console.error('Print catalogue import failed:', error.name, error.code ?? '');
-      }
-      try {
-        const { publishStarterInvitations } = await import('./starter-invitations.mjs');
-        await publishStarterInvitations(mongoose.connection.db);
-      } catch {
-        console.error('Starter invitation themes could not be published.');
-      }
-    }
   } catch (error) {
     await mongoose.disconnect().catch(() => {});
     throw error;
@@ -156,25 +133,4 @@ async function connectStore() {
       return mongoose.connection.db.command({ ping: 1 }, { maxTimeMS: 1500 });
     }),
   };
-}
-
-async function createFirstAdmin(mongoose) {
-  const { SK_ADMIN_NAME: name, SK_ADMIN_PASSWORD: password, SK_ADMIN_MOBILE: mobile } = process.env;
-  if (!(name || password || mobile)) return;
-  if (!name?.trim() || !password || password.length < 16 || !/^[6-9][0-9]{9}$/.test(mobile ?? '')) {
-    throw new Error('Provide a name, strong password and ten-digit mobile number for the first admin.');
-  }
-  const { default: User, hashUserPassword } = await import('../IDBackend/models/User.js');
-  if (await User.exists({ role: 'admin' })) return;
-  const firstAdmin = new User({
-    User_name: name.trim(),
-    Password: hashUserPassword(password),
-    Mobile_number: Number(mobile),
-    role: 'admin',
-  });
-  await User.updateOne(
-    { _id: new mongoose.Types.ObjectId('000000000000000000000001') },
-    { $setOnInsert: firstAdmin.toObject({ transform: (_document, value) => { delete value._id; return value; } }) },
-    { upsert: true },
-  );
 }

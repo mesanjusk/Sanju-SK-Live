@@ -8,6 +8,7 @@
     "start": "node index.js",
     "dev": "nodemon index.js",
     "test": "node --test tests/*.test.js",
+    "db:initialize": "node scripts/initializeFreshDatabase.js",
     "migrate:slugs": "node scripts/backfillSlugs.js",
     "enrich:preview": "node scripts/enrichCatalog.js --dry-run",
     "enrich:examples": "node scripts/enrichCatalog.js --examples",

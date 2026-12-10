@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import mongoose from 'mongoose';
 import {quoteRequestIndex} from '../utils/browserQuote.js';
 
@@ -14,6 +15,11 @@ const historyEntry=new mongoose.Schema({
   createdAt:{type:Date,default:Date.now}
 },{_id:false});
 const OrderSchema=new mongoose.Schema({
+  orderUuid: {type:String,immutable:true},
+  productUuid:{type:String,immutable:true},
+  templateUuid:{type:String,immutable:true},
+  designUuid:{type:String,immutable:true},
+  designRevisionUuid:{type:String,immutable:true},
   listing:{type:mongoose.Schema.Types.ObjectId,ref:'Listing',required:true},
   title:{type:String,required:true},
   quantity:{type:Number,required:true,min:1},
@@ -70,6 +76,11 @@ const OrderSchema=new mongoose.Schema({
   refundedPaise:{type:Number,default:0,min:0},
   paidAt:Date
 },{timestamps:true,optimisticConcurrency:true});
+OrderSchema.pre('validate',function(next){
+  if(this.isNew && !this.orderUuid)this.orderUuid=randomUUID();
+  next();
+});
+OrderSchema.index({orderUuid:1},{unique:true,sparse:true});
 OrderSchema.index({createdAt:-1,workflowStatus:1});
 OrderSchema.index({trackingTokenHash:1},{sparse:true});
 OrderSchema.index({browserQuoteRequestKey:1},{name:quoteRequestIndex,sparse:true,unique:true});

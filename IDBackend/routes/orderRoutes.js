@@ -133,11 +133,13 @@ async function captureEnquiry({productId,quantity,client,custom,personalisation,
   try{price=calculateFinalPricing(product,Number(quantity));}catch{}
   const access=browser?{token:browser.trackingToken,hash:hashTrackingToken(browser.trackingToken)}:makeTrackingToken();
   const order=new Order({
-    listing:product._id,title:cleanInput(product.title,200),
+    listing:product._id,productUuid:product.productUuid,title:cleanInput(product.title,200),
     quantity:Number(quantity),unitPrice:price.unitPrice||0,
     basePaise:price.basePaise||0,taxPaise:price.taxPaise||0,
     deliveryPaise:price.deliveryPaise||0,amountPaise:price.finalAmountPaise||0,
-    customer:client,customization:custom,...(printDesign?{printDesign}:{}),
+    customer:client,customization:custom,...(printDesign?{
+      printDesign,templateUuid:doc?.templateUuid,designUuid:doc?.designUuid,designRevisionUuid:doc?.revisionUuid,
+    }:{}),
     ...(browser?{browserQuoteRequestKey:browser.key,browserQuoteFingerprint:browser.fingerprint,
       originalPrintDesign:printDesign,originalQuoteCustomization:custom}:{}),
     trackingTokenHash:access.hash,status:'pending_quote',workflowStatus:'new_order'

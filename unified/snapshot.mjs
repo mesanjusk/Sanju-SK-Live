@@ -7,7 +7,7 @@ const uri=()=>process.env.SK_SNAPSHOT_URI;
 export async function snapshotDb(){
  if(!uri())throw Error('Snapshot connection not configured');
  if(!globalThis.skSnapshotClient)globalThis.skSnapshotClient=new MongoClient(uri(),{serverSelectionTimeoutMS:8000,connectTimeoutMS:8000,maxPoolSize:3}).connect().catch(e=>{delete globalThis.skSnapshotClient;throw e});
- return (await globalThis.skSnapshotClient).db(process.env.NEXT_PUBLIC_SK_FRESH_START === '1' ? 'sanjusk_fresh' : 'sanjusk');
+ return (await globalThis.skSnapshotClient).db('sanjusk');
 }
 const text=(v,n=100)=>typeof v==='string'?v.slice(0,n):'';
 export function cloudImage(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='res.cloudinary.com'&&/^\/[\w-]+\/image\/upload\//.test(u.pathname)&&!u.username&&!u.password?u.href:null}catch{return null}}
@@ -49,13 +49,14 @@ export async function publicCalendars(db) {
  const settings = await db.collection('calendar_settings')
   .find({_id:{$in:['prices','formats']}},{projection:{items:1,published:1}}).toArray();
  const published = settings.find(x=>x._id==='formats')?.published || {};
+ const fresh = process.env.NEXT_PUBLIC_SK_FRESH_START === '1';
  const prices = (settings.find(x=>x._id==='prices')?.items ?? defaultPrices)
   .filter(x=>['table','wall'].includes(x.type)&&Number.isInteger(x.qty)&&x.qty>0&&Number.isFinite(x.price)&&x.price>0)
   .map(x=>({type:x.type,qty:x.qty,price:x.price}))
   .sort((a,b)=>a.qty-b.qty);
  // Publish format and pricing metadata independently of private artwork.
  return ['table','wall'].flatMap(type => ['3','6']
-  .filter(format => published[type+'-'+format] !== false)
+  .filter(format => fresh ? published[type+'-'+format] === true : published[type+'-'+format] !== false)
   .map(format => ({ type, format, packages: prices.filter(row => row.type === type) })));
 
 }

@@ -20,8 +20,8 @@ export function validateRuntime(mode, environment) {
       (environment.NEXT_PUBLIC_SK_FRESH_START === '1' && mode !== fresh)) {
     throw new Error('The built storefront does not match SK_STORE_RUNTIME and the preview flags.');
   }
-  if (mode === embedded || (mode === fresh && environment.SK_FRESH_DATABASE_URI)) {
-    const databaseKey = mode === fresh ? 'SK_FRESH_DATABASE_URI' : 'SK_SHARED_DATABASE_URI';
+  if (mode === embedded || (mode === fresh && environment.MONGODB_URI)) {
+    const databaseKey = mode === fresh ? 'MONGODB_URI' : 'SK_SHARED_DATABASE_URI';
     const required = [databaseKey, 'JWT_SECRET', 'APP_SECRET', 'AUTH_SECRET'];
     const missing = required.filter(key => !environment[key]?.trim());
     if (missing.length) throw new Error('Set the required embedded environment variables: ' + missing.join(', '));

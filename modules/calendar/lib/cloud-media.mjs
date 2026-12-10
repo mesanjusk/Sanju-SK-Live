@@ -37,7 +37,7 @@ export async function storeCalendarMedia(db,bytes,format,scope,role,{client=clou
  });
  if(upload?.type!=='authenticated'||upload.resource_type!=='image'||upload.public_id!==publicId||!upload.asset_id||!Number.isInteger(upload.version)||upload.bytes!==bytes.length||!['png','jpg','jpeg','webp'].includes(upload.format))throw Error('Private Cloudinary upload verification failed');
  const _id=hash(cloudName+':'+upload.asset_id+':'+String(upload.version));
- const record={_id,provider:'cloudinary',cloudName,providerAssetId:upload.asset_id,publicId,version:upload.version,resourceType:'image',deliveryType:'authenticated',visibility:'private',status:'active',source:'calendar',scope,role,checksum:hash(bytes),bytes:bytes.length,width:upload.width,height:upload.height,format:upload.format,createdAt:new Date()};
+ const record={_id,assetUuid:randomUUID(),provider:'cloudinary',cloudName,providerAssetId:upload.asset_id,publicId,version:upload.version,resourceType:'image',deliveryType:'authenticated',visibility:'private',status:'active',source:'calendar',scope,role,checksum:hash(bytes),bytes:bytes.length,width:upload.width,height:upload.height,format:upload.format,createdAt:new Date()};
  await readProtected(record,client,fetcher);
  await db.collection('assets').updateOne({_id},{$setOnInsert:record},{upsert:true});
  return _id;

@@ -13,7 +13,7 @@ export async function GET(request) {
     if(params.get('source')!=='print'||typeof id!=='string'||!/^[a-f0-9]{24}$/i.test(id)){
       return NextResponse.json({error:'Invalid design reference.'},{status:400,headers});
     }
-    if(process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.SK_FRESH_DATABASE_URI){
+    if(process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.MONGODB_URI){
       return NextResponse.json({manifest:null},{headers});
     }
     try{
@@ -23,7 +23,7 @@ export async function GET(request) {
     }
   }
   if(params.get('view') === 'gallery'){
-    if(process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.SK_FRESH_DATABASE_URI) {
+    if(process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.MONGODB_URI) {
       return NextResponse.json({version:1,galleryCards:[]},{headers});
     }
     try {
@@ -36,7 +36,7 @@ export async function GET(request) {
   if(discovery){
     const query=parseNativeProductQuery(params);
     if(!query)return NextResponse.json({error:'Invalid studio, search or page.'}, {status:400,headers});
-    if (process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.SK_FRESH_DATABASE_URI) {
+    if (process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.MONGODB_URI) {
       return NextResponse.json(nativeProductPage({},query),{headers});
     }
     try{
@@ -45,7 +45,7 @@ export async function GET(request) {
       return NextResponse.json({error:'Studio products temporarily unavailable.'},{status:503,headers});
     }
   }
-  if (process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.SK_FRESH_DATABASE_URI) {
+  if (process.env.NEXT_PUBLIC_SK_FRESH_START === '1' && !process.env.MONGODB_URI) {
     return NextResponse.json({ themes: [], calendars: [] }, { headers });
   }
   try {

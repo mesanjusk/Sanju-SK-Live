@@ -3,6 +3,7 @@ import multer from 'multer';
 import mongoose from 'mongoose';
 import cloudinary from '../utils/cloudinary.js';
 import Listing from '../models/Listing.js';
+import {canonicalProductUuid,verifyProductUuidIndex} from '../utils/productUuid.js';
 import calendarListingCrosswalk from './calendarListingCrosswalk.js';
 import {assetCollection,registerPublicUpload,registeredImageRefs} from '../utils/assetLibrary.js';
 import Category from '../models/Category.js';
@@ -65,7 +66,7 @@ function setCached(key,data){
  if(cache.size>=LIMIT)cache.delete(cache.keys().next().value);
  cache.set(key,{data,at:Date.now()});
 }
-const active={active:{$ne:false}};
+const active={active:{$ne:false},published:{$ne:false}};
 function imageList(req){
  const old=req.body.existingImages?JSON.parse(req.body.existingImages):[];
  return [...(Array.isArray(old)?old:[]),...(req.files||[]).map(f=>f.path)].slice(0,4);
@@ -86,7 +87,12 @@ function payload(req){
 async function registerListingFiles(req){
  for(const f of req.files||[])await registerPublicUpload(f.uploadMetadata,{name:f.originalname,source:'catalogue'});
 }
-router.post('/',upload.array('images',4),async(req,res)=>{
+async function requireFreshProductIndex(_req,res,next){
+ if(process.env.SK_STORE_RUNTIME!=='fresh')return next();
+ try{await verifyProductUuidIndex(Listing.collection);return next();}
+ catch{return res.status(503).json({error:'Product storage needs initialization.'});}
+}
+router.post('/',requireFreshProductIndex,upload.array('images',4),async(req,res)=>{
  try {
   await registerListingFiles(req);
   const data=payload(req);data.imageAssetIds=await registeredImageRefs(data.images);
@@ -108,7 +114,7 @@ router.get('/',async(req,res)=>{
    const [total,items]=await Promise.all([
     Listing.countDocuments(filter).maxTimeMS(12000),
     Listing.find(filter)
-     .select('_id title slug category subcategory description images imageUrl price quantityPricing size material badge seoTitle seoDescription createdAt updatedAt')
+     .select('_id productUuid title slug category subcategory description images imageUrl price quantityPricing size material badge seoTitle seoDescription createdAt updatedAt')
      .sort(sort).skip(skip).limit(limit).lean().maxTimeMS(12000)
    ]);
    res.set('Cache-Control','no-store');
@@ -243,14 +249,21 @@ router.get('/:id/options',async(req,res)=>{
   return res.status(503).json({error:'Product options temporarily unavailable.'});
  }
 });
+router.get('/admin/products',requireProductMasterAccess,async(_req,res)=>{
+ try{
+  const products=await Listing.find({}).sort({createdAt:-1}).lean().maxTimeMS(12000);
+  return res.json(products.map(withSeoSlug));
+ }catch{return res.status(503).json({error:'Products temporarily unavailable.'});}
+});
 router.use('/admin/calendar-links',calendarListingCrosswalk);
 router.get('/:key',async(req,res)=>{
  const key=String(req.params.key||'');
  if(key.length>150)return res.status(404).json({error:'Listing not found'});
- const id=mongoose.isValidObjectId(key),cacheKey='item:'+key,item=cache.get(cacheKey);
+ const identity=canonicalProductUuid.test(key)?{productUuid:key}:mongoose.isValidObjectId(key)?{_id:key}:{slug:key};
+ const cacheKey='item:'+key,item=cache.get(cacheKey);
  if(item && Date.now()-item.at<TTL)return res.json(item.data);
  try{
-  const p=await Listing.findOne({...active,...(id?{_id:key}:{slug:key})}).lean().maxTimeMS(12000);
+  const p=await Listing.findOne({...active,...identity}).lean().maxTimeMS(12000);
   if(!p)return res.status(404).json({error:'Listing not found'});
   const categoryId=String(p.category?._id||p.category||'');
   let categoryName='';

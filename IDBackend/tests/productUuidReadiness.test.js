@@ -5,8 +5,8 @@ import { createProductUuidReadinessHandler,hasProductUuidIndex } from '../utils/
 const index={name:'listing_product_uuid_unique',key:{productUuid:1},unique:true,partialFilterExpression:{productUuid:{$type:'string'}}};
 function fixture(run=async()=>[index]){
  const calls=[];
- const config={mode:'fresh',database:'sanjusk_fresh'};
- const db={databaseName:'sanjusk_fresh',collection(name){
+ const config={mode:'fresh',database:'sanjusk'};
+ const db={databaseName:'sanjusk',collection(name){
   calls.push(name);
   return {listIndexes(options){assert.deepEqual(options,{maxTimeMS:3000});return {toArray:run};}};
  }};
@@ -36,13 +36,13 @@ test('only a registered active admin can run the GET-only, input-free UUID readi
 
 test('incorrect or inactive database is rejected before looking up an account or index',async()=>{
  const f=fixture();
- f.config.database='sanjusk';
+ f.config.database='sanjusk_fresh';
  assert.deepEqual(await f.request(),{status:503,headers:{'Cache-Control':'private, no-store'},body:{
   target:'unverified',index:'unchecked',runtimeRead:'unchecked'}});
  f.config.mode='preview';
  assert.equal((await f.request()).status,503);
  f.config.mode='fresh';
- f.config.database='sanjusk_fresh';
+ f.config.database='sanjusk';
  f.connection.readyState=0;
  assert.equal((await f.request()).status,503);
  assert.deepEqual(f.calls,[]);

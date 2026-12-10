@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import cloudinary from './cloudinary.js';
 import {libraryMetadataView} from './assetMetadata.js';
 
@@ -9,13 +9,17 @@ export function assetRecord(upload, {name='',checksum=null,source='catalogue'}={
   if(url.protocol!=='https:' || url.hostname!=='res.cloudinary.com' || !/^\/[\w-]+\/image\/upload\//.test(url.pathname) || url.username || url.password) throw Error('Invalid Cloudinary delivery URL.');
   // The provider asset ID is stable; version identifies the immutable original.
   const id=createHash('sha256').update(url.pathname.split('/')[1]+':'+upload.asset_id+':'+String(upload.version)).digest('hex');
-  return {_id:id,provider:'cloudinary',providerAssetId:upload.asset_id,publicId:upload.public_id,version:upload.version,originalUrl:url.href,resourceType:'image',visibility:'public',status:'active',name:String(name).slice(0,180),checksum,width:upload.width,height:upload.height,bytes:upload.bytes,format:upload.format,source,createdAt:new Date()};
+  return {_id:id,assetUuid:randomUUID(),provider:'cloudinary',providerAssetId:upload.asset_id,publicId:upload.public_id,version:upload.version,originalUrl:url.href,resourceType:'image',visibility:'public',status:'active',name:String(name).slice(0,180),checksum,width:upload.width,height:upload.height,bytes:upload.bytes,format:upload.format,source,createdAt:new Date()};
 }
 export function assetCollection(){return mongoose.connection.db.collection('assets');}
 export async function registerPublicUpload(upload, options){
  const asset=assetRecord(upload,options);
- await assetCollection().updateOne({_id:asset._id},{$setOnInsert:asset},{upsert:true});
- return asset;
+ return persistAsset(asset);
+}
+async function persistAsset(asset){
+ const collection=assetCollection();
+ const result=await collection.findOneAndUpdate({_id:asset._id},{$setOnInsert:asset},{upsert:true,returnDocument:'after'});
+ return result.value;
 }
 export async function registeredImageRefs(urls){
  if(!urls?.length)return [];
@@ -39,7 +43,7 @@ export async function registerPublicVideoUpload(upload,{name='',source='video'}=
  const url=new URL(upload.secure_url);
  if(url.protocol!=='https:'||url.hostname!=='res.cloudinary.com'||!/^\/[\w-]+\/video\/upload\//.test(url.pathname)||url.username||url.password)throw Error('Invalid Cloudinary video URL.');
  const _id=createHash('sha256').update(url.pathname.split('/')[1]+':'+upload.asset_id+':'+String(upload.version)).digest('hex');
- const asset={_id,provider:'cloudinary',providerAssetId:upload.asset_id,publicId:upload.public_id,version:upload.version,originalUrl:url.href,resourceType:'video',visibility:'public',status:'active',name:String(name).slice(0,180),width:upload.width,height:upload.height,bytes:upload.bytes,format:upload.format,duration:upload.duration,source,createdAt:new Date()};
- await assetCollection().updateOne({_id},{$setOnInsert:asset},{upsert:true});return asset;
+ const asset={_id,assetUuid:randomUUID(),provider:'cloudinary',providerAssetId:upload.asset_id,publicId:upload.public_id,version:upload.version,originalUrl:url.href,resourceType:'video',visibility:'public',status:'active',name:String(name).slice(0,180),width:upload.width,height:upload.height,bytes:upload.bytes,format:upload.format,duration:upload.duration,source,createdAt:new Date()};
+ return persistAsset(asset);
 }
-export function publicAssetView(a){return {_id:a._id,name:a.name,originalUrl:a.originalUrl,width:a.width,height:a.height,bytes:a.bytes,format:a.format,createdAt:a.createdAt,...libraryMetadataView(a)};}
+export function publicAssetView(a){return {_id:a._id,assetUuid:a.assetUuid,name:a.name,originalUrl:a.originalUrl,width:a.width,height:a.height,bytes:a.bytes,format:a.format,createdAt:a.createdAt,...libraryMetadataView(a)};}

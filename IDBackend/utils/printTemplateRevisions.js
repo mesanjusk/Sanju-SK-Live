@@ -30,7 +30,7 @@ function revisionKey(productId, version) {
 
 export function getPrintRevision({ revisions, productId, version }) {
   return revisions.findOne({ _id: revisionKey(productId, version) }, {
-    projection: { _id: 0, designUuid: 1, template: 1, templateSha256: 1, recordedAt: 1, origin: 1 },
+    projection: { _id: 0, designUuid: 1, templateUuid: 1, revisionUuid: 1, productUuid: 1, template: 1, templateSha256: 1, recordedAt: 1, origin: 1 },
   });
 }
 
@@ -41,13 +41,13 @@ export async function listPrintRevisions({ revisions, productId, after }) {
   if (after !== undefined && !isTemplateVersion(after)) throw new Error('Invalid revision cursor.');
   const idRange = { $lt: start.slice(0, -1) + ';', ...(after === undefined ? { $gte: start } : { $gt: start + after }) };
   const rows = await revisions.find({ _id: idRange }, {
-    projection: { _id: 0, designUuid: 1, version: 1, schemaVersion: 1, published: 1, recordedAt: 1, origin: 1 },
+    projection: { _id: 0, designUuid: 1, templateUuid: 1, revisionUuid: 1, productUuid: 1, version: 1, schemaVersion: 1, published: 1, recordedAt: 1, origin: 1 },
   }).sort({ _id: 1 }).limit(PAGE_SIZE + 1).toArray();
   const items = rows.slice(0, PAGE_SIZE);
   return { items, nextCursor: rows.length > PAGE_SIZE ? items.at(-1).version : null };
 }
 
-async function preserveRevision({ revisions, session, productId, template, recordedAt, actorId, origin, designUuid }) {
+async function preserveRevision({ revisions, session, productId, template, recordedAt, actorId, origin, designUuid, templateUuid, revisionUuid, productUuid }) {
   const _id = revisionKey(productId, template.version);
   const templateSha256 = templateHash(template);
   try {
@@ -56,7 +56,7 @@ async function preserveRevision({ revisions, session, productId, template, recor
     await revisions.updateOne({ _id, templateSha256 }, { $setOnInsert: {
       productId, template: structuredClone(template), version: template.version,
       schemaVersion: template.schemaVersion, published: template.enabled === true,
-      recordedAt, actorId, origin, ...(designUuid === undefined ? {} : { designUuid }),
+      recordedAt, actorId, origin, ...(revisionUuid ? {revisionUuid, templateUuid, productUuid} : {}), ...(designUuid === undefined ? {} : { designUuid }),
     } }, { session, upsert: true });
   } catch (error) {
     if (error?.code === 11000 && !error.hasErrorLabel?.('TransientTransactionError'))
@@ -65,12 +65,14 @@ async function preserveRevision({ revisions, session, productId, template, recor
   }
 }
 
-export async function savePrintRevision({ templates, revisions, client, productId, next, expectedVersion, actorId, now = new Date() }) {
+export async function savePrintRevision({ templates, revisions, client, productId, productUuid, next, expectedVersion, actorId, now = new Date() }) {
   if (expectedVersion !== null && !isTemplateVersion(expectedVersion))
     throw new PrintRevisionPreconditionRequired('Reload the template editor before saving. A saved version or explicit new-template confirmation is required.');
   // Outside the retry callback: one candidate identity per save attempt.
   const newDesignUuid = randomUUID();
-  let designUuid;
+  const newTemplateUuid = randomUUID();
+  const revisionUuid = randomUUID();
+  let designUuid, templateUuid;
   const session = client.startSession();
   try {
     await session.withTransaction(async () => {
@@ -83,17 +85,18 @@ export async function savePrintRevision({ templates, revisions, client, productI
       if (current?.designUuid !== undefined && !isDesignUuid(current.designUuid))
         throw new PrintRevisionConflict('The saved design identity is invalid. Ask an administrator to review this template.');
       designUuid = current?.designUuid ?? newDesignUuid;
+      templateUuid = current?.templateUuid ?? newTemplateUuid;
       if (stored !== null) await preserveRevision({
         revisions, session, productId, template: stored,
         recordedAt: current.updatedAt instanceof Date ? current.updatedAt : now, actorId: null, origin: 'legacy-capture', designUuid: current.designUuid,
       });
       await preserveRevision({
-        revisions, session, productId, template: next, recordedAt: now, actorId, origin: 'editor-save', designUuid,
+        revisions, session, productId, template: next, recordedAt: now, actorId, origin: 'editor-save', designUuid, ...(productUuid ? {templateUuid, revisionUuid, productUuid} : {}),
       });
       // The active pointer and both historical records commit together; no
       // standalone fallback can publish a template without its revision.
       try {
-        await templates.updateOne({ _id: productId }, { $set: { template: next, updatedAt: now, designUuid } }, { session, upsert: true });
+        await templates.updateOne({ _id: productId }, { $set: { template: next, updatedAt: now, designUuid, ...(productUuid ? {templateUuid, revisionUuid, productUuid} : {}) } }, { session, upsert: true });
       } catch (error) {
         if (error?.code === 11000 && !error.hasErrorLabel?.('TransientTransactionError'))
           throw new StalePrintTemplate('This template changed. Reload before saving again.');
@@ -103,5 +106,5 @@ export async function savePrintRevision({ templates, revisions, client, productI
   } finally {
     await session.endSession();
   }
-  return { designUuid };
+  return { designUuid, ...(productUuid ? {templateUuid, revisionUuid} : {}) };
 }

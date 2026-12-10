@@ -12,7 +12,7 @@ test('build and runtime modes cannot switch a preview build to embedded producti
   assert.throws(() => validateRuntime('embedded', { SK_STORE_RUNTIME: 'embedded', JWT_SECRET: 'local fixture' }), /APP_SECRET, AUTH_SECRET/);
 });
 
-test('a fresh public build starts without data and refuses to use the old database', async () => {
+test('a fresh public build starts without data and refuses to use a different database', async () => {
   const { buildMode, validateRuntime } = await import('../unified/runtime-mode.mjs');
   const { configureSharedDatabase } = await import('../unified/shared-database.mjs');
   const { emptyStore } = await import('../unified/empty-store.mjs');
@@ -24,11 +24,11 @@ test('a fresh public build starts without data and refuses to use the old databa
   class DatabaseClient {
     constructor(uri) { this.options = { dbName: new URL(uri).pathname.slice(1) }; }
   }
-  const databaseEnv = { ...env, SK_FRESH_DATABASE_URI: 'mongodb://localhost/sanjusk' };
-  assert.throws(() => configureSharedDatabase(databaseEnv, DatabaseClient, true), /sanjusk_fresh/);
+  const databaseEnv = { ...env, MONGODB_URI: 'mongodb://localhost/sanjusk_fresh' };
+  assert.throws(() => configureSharedDatabase(databaseEnv, DatabaseClient, true), /select the sanjusk database/);
   assert.equal(databaseEnv.DATABASE_URL, undefined);
-  databaseEnv.SK_FRESH_DATABASE_URI += '_fresh';
-  assert.equal(configureSharedDatabase(databaseEnv, DatabaseClient, true).databaseName, 'sanjusk_fresh');
+  databaseEnv.MONGODB_URI = 'mongodb://localhost/sanjusk';
+  assert.equal(configureSharedDatabase(databaseEnv, DatabaseClient, true).databaseName, 'sanjusk');
 
   const response = {
     writeHead(status) { assert.equal(status, 200); },
@@ -45,7 +45,7 @@ async function health(databaseReady, method = 'GET') {
     end(body) { this.body = body; },
   };
   await sendProductionHealth({ method }, response, {
-    databaseReady, mode: 'fresh', env: { RENDER: '1', SK_FRESH_DATABASE_URI: 'private connection string' },
+    databaseReady, mode: 'fresh', env: { RENDER: '1', MONGODB_URI: 'private connection string' },
   });
   return response;
 }
