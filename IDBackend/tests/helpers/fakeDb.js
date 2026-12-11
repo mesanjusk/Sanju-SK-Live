@@ -7,6 +7,7 @@ function get(doc, path) {
 
 function matches(doc, filter) {
   return Object.entries(filter).every(([key, cond]) => {
+    if (key === '$or') return cond.some(sub => matches(doc, sub));
     const value = get(doc, key);
     if (cond && typeof cond === 'object' && !Array.isArray(cond) && Object.keys(cond).some(k => k.startsWith('$'))) {
       if ('$exists' in cond) return (value !== undefined) === cond.$exists;
@@ -80,6 +81,7 @@ class Collection {
     Object.assign(doc, next);
     return { matchedCount: 1, modifiedCount: 1 };
   }
+  async countDocuments(filter = {}) { return this.docs.filter(d => matches(d, filter)).length; }
   async estimatedDocumentCount() { return this.docs.length; }
 }
 

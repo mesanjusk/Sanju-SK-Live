@@ -129,6 +129,18 @@ function TemplatePanel({ ctrl, head, template, setTemplate, notify, save, onOpen
         setBusy(false);
       }
     }
+    async function changeOrderMode(orderMode) {
+      setBusy(true);
+      try {
+        const result = await studioApi.setOrderMode(template.templateUuid, orderMode);
+        setTemplate(t => ({ ...t, orderMode: result.orderMode }));
+        notify(result.orderMode === 'whatsapp' ? 'Customers will send this order on WhatsApp.' : 'Customers will place this order online.', 'ok');
+      } catch (err) {
+        notify(messageOf(err, 'The ordering option could not be changed.'), 'error');
+      } finally {
+        setBusy(false);
+      }
+    }
     return (
       <div>
         <h3>Product template</h3>
@@ -139,6 +151,13 @@ function TemplatePanel({ ctrl, head, template, setTemplate, notify, save, onOpen
             {published && <p className="sks-note">{upToDate ? 'Customers see the current version.' : 'You have changes customers do not see yet.'}</p>}
             <button type="button" className="sks-btn primary" disabled={busy || !editable} onClick={publish}>{busy ? 'Publishing…' : published ? 'Publish latest changes' : 'Publish template'}</button>
             {!editable && <p className="sks-note">Mark at least one layer as customer-editable before publishing.</p>}
+            <label className="sks-label" style={{ marginTop: 14 }}>How customers order
+              <select className="sks-input" value={template.orderMode ?? 'online'} disabled={busy} onChange={e => changeOrderMode(e.target.value)}>
+                <option value="online">Online order (saved with tracking)</option>
+                <option value="whatsapp">Send the order on WhatsApp</option>
+              </select>
+            </label>
+            <p className="sks-note">Either way, customers fill in their details and check the preview first, and the order is saved here before WhatsApp opens.</p>
           </>
         )}
       </div>

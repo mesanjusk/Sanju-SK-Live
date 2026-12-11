@@ -8,7 +8,7 @@
 // designs record the template revision they were started from.
 
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { applyCustomerEdits, customerFields, designAssetUuids, designHash, normalizeDesign } from './designDocument.js';
+import { DesignInputError, applyCustomerEdits, customerFields, designAssetUuids, designHash, normalizeDesign } from './designDocument.js';
 
 export class NotFound extends Error {}
 export class Conflict extends Error {}
@@ -72,6 +72,7 @@ function headView(head, revisionRow) {
     revision: head.revision,
     revisionUuid: head.currentRevisionUuid,
     updatedAt: head.updatedAt,
+    locked: Boolean(head.lockedForOrder),
     ...(revisionRow ? { document: revisionRow.document } : {}),
   };
 }
@@ -210,7 +211,7 @@ export async function createTemplate(db, { productUuid, title, document, actor }
   const now = new Date();
   await db.collection(TEMPLATES).insertOne({
     templateUuid, productUuid, designUuid: design.designUuid,
-    title: design.title, status: 'draft', publishedRevisionUuid: null,
+    title: design.title, status: 'draft', publishedRevisionUuid: null, orderMode: 'online',
     createdAt: now, updatedAt: now,
   });
   await audit(db, { entity: 'template', entityUuid: templateUuid, action: 'created', actor });
@@ -227,6 +228,20 @@ export async function publishTemplate(db, { templateUuid, revisionUuid, actor })
   await db.collection(TEMPLATES).updateOne({ templateUuid }, { $set: { status: 'published', publishedRevisionUuid: rev.revisionUuid, updatedAt: new Date() } });
   await audit(db, { entity: 'template', entityUuid: templateUuid, action: 'published', revisionUuid: rev.revisionUuid, actor });
   return { templateUuid, publishedRevisionUuid: rev.revisionUuid };
+}
+
+/** How customers finish ordering this product: saved online order, or sent on WhatsApp. */
+export const ORDER_MODES = Object.freeze(['online', 'whatsapp']);
+export function orderModeOf(template) {
+  return ORDER_MODES.includes(template?.orderMode) ? template.orderMode : 'online';
+}
+
+export async function setTemplateOrderMode(db, { templateUuid, orderMode, actor }) {
+  if (!ORDER_MODES.includes(orderMode)) throw new DesignInputError('Choose online or WhatsApp ordering.');
+  const result = await db.collection(TEMPLATES).updateOne({ templateUuid: requireUuid(templateUuid, 'Template') }, { $set: { orderMode, updatedAt: new Date() } });
+  if (result.matchedCount !== 1) throw new NotFound('Template not found.');
+  await audit(db, { entity: 'template', entityUuid: templateUuid, action: 'order_mode', orderMode, actor });
+  return { templateUuid, orderMode };
 }
 
 export async function publishedTemplateFor(db, productUuid) {
@@ -278,9 +293,10 @@ export async function customerEdit(db, { designUuid, guest, expectedRevision, ed
 }
 
 /** Mark a design as used by an order; its current revision is the order snapshot. */
-export async function lockForOrder(db, { designUuid, guest, orderUuid }) {
+export async function lockForOrder(db, { designUuid, guest, orderUuid, productUuid }) {
   const head = await loadHead(db, designUuid);
   if (guest !== undefined) assertGuestOwns(head, guest);
+  if (productUuid !== undefined && head.productUuid !== productUuid) throw new Conflict('This design was made for a different product.');
   const result = await db.collection(DESIGNS).updateOne(
     { designUuid: head.designUuid, revision: head.revision, lockedForOrder: { $exists: false } },
     { $set: { lockedForOrder: orderUuid, updatedAt: new Date() } },

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { FaArrowLeft, FaChevronLeft, FaChevronRight, FaHeart, FaRegHeart, FaRegThumbsUp, FaThumbsUp, FaShare, FaWhatsapp, FaYoutube, FaEllipsisH } from 'react-icons/fa';
 import api from '../api';
+import { customerApi } from '../studio/customerApi.js';
 import {productQuoteMessage} from './productQuote.mjs';
 import SEO from '../components/SEO';
 import {hasLivePrintEditor} from './livePrintEditor.mjs';
@@ -52,6 +53,7 @@ export default function ProductDetail() {
   const [design, setDesign] = useState(null);
   const [optionResult, setOptionResult] = useState(null);
   const [quoteSelection, setQuoteSelection] = useState(null);
+  const [personalisable, setPersonalisable] = useState(null);
   const listingId = product?._id;
   const currentDesign = design?.listingId === listingId ? design : null;
 
@@ -69,6 +71,17 @@ export default function ProductDetail() {
     }).catch(() => { /* The standard product and quotation still work. */ });
     return () => controller.abort();
   }, [listingId, reloadKey]);
+
+  // SK Design Studio template published for this product?
+  const productUuid = product?.productUuid;
+  useEffect(() => {
+    if (!productUuid) return undefined;
+    let live = true;
+    customerApi.personalization(productUuid)
+      .then(info => { if (live) setPersonalisable(info.available ? productUuid : null); })
+      .catch(() => { /* ordering and quotes still work without it */ });
+    return () => { live = false; };
+  }, [productUuid]);
 
   useEffect(() => {
     if (!listingId) return;
@@ -307,9 +320,13 @@ export default function ProductDetail() {
                     onClick={()=>enquire()}>Request a custom quote</a>
                 </div>
               </details>
-              <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>
-                {currentDesign?'Live edit':'Order or request a quote'}
-              </button>
+              {personalisable && personalisable === productUuid
+                ? <button type="button" className="sk-pin-buy-primary" onClick={()=>{recordDesignInterest(product,'enquire');navigate('/personalise/'+productUuid);}}>
+                    Personalise this design
+                  </button>
+                : <button type="button" className="sk-pin-buy-primary" onClick={buyNow}>
+                    {currentDesign?'Live edit':'Order or request a quote'}
+                  </button>}
             </div>
             <ProductCreator category={categoryName || 'Custom made to order'} />
             <h1>{product.title}</h1>

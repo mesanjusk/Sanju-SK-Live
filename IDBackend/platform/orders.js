@@ -75,7 +75,7 @@ export async function createPlatformOrder(deps, { guest, input }) {
   const orderUuid = randomUUID();
   let snapshot = null;
   if (body.designUuid) {
-    snapshot = await lockForOrder(deps.db, { designUuid: body.designUuid, guest, orderUuid });
+    snapshot = await lockForOrder(deps.db, { designUuid: body.designUuid, guest, orderUuid, productUuid: listing.productUuid });
   }
   const tracking = makeTrackingToken();
   const now = new Date();

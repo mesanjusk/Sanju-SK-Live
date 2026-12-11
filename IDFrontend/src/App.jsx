@@ -42,6 +42,7 @@ const ProductDetail  = lazy(() => import('./pages/ProductDetail'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const TrackOrder = lazy(() => import('./pages/TrackOrder'));
 const OrderInformation = lazy(() => import('./pages/OrderInformation'));
+const Personalise = lazy(() => import('./pages/Personalise'));
 
 const PageWithSeo = ({ children }) => {
   const { pathname } = useLocation();
@@ -140,6 +141,7 @@ function AppRoutes() {
           {/* Direct Buy Now checkout; legacy cart remains a catalog redirect. */}
           <Route path="/cart"      element={<Navigate to="/products" replace />} />
           <Route path="/checkout"  element={<Checkout />} />
+          <Route path="/personalise/:productUuid" element={<Personalise />} />
           <Route path="/track-order" element={<TrackOrder />} />
           <Route path="/order-information" element={<OrderInformation />} />
           <Route path="/home"      element={<Navigate to={localStorage.getItem('User_name') ? '/admin' : '/'} replace />} />

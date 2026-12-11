@@ -104,7 +104,13 @@ export default function StudioEditor({ designUuid, onExit, onOpen }) {
     const ctrl = new StudioController({
       onChange: v => setVersion(v),
       onDirty: () => scheduleSave(),
-      resolveAssets: studioApi.resolveAssets,
+      // Design-scoped first (covers customer photos), then public library assets.
+      resolveAssets: async uuids => {
+        const found = await studioApi.designAssets(designUuid).catch(() => new Map());
+        const rest = uuids.filter(id => !found.has(id));
+        if (rest.length) for (const [id, asset] of await studioApi.resolveAssets(rest)) found.set(id, asset);
+        return found;
+      },
     });
     ctrlRef.current = ctrl;
     ctrl.mount(canvasRef.current, hostRef.current);

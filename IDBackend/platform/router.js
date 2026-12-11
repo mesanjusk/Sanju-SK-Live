@@ -10,13 +10,14 @@ import { platformCounts } from './collections.js';
 import { DesignInputError, customerFields } from './designDocument.js';
 import {
   Conflict, Forbidden, NotFound, createDesign, createTemplate, customerEdit, getDesign, guestKey, isUuid,
-  issueGuestToken, listDesigns, listRevisions, listTemplates, publishTemplate, publishedTemplateFor, renameDesign,
+  issueGuestToken, listDesigns, orderModeOf, setTemplateOrderMode, listRevisions, listTemplates, publishTemplate, publishedTemplateFor, renameDesign,
   restoreRevision, saveRevision, startPersonalization, templateForDesign,
 } from './designStore.js';
 import { ImpositionError, autoGrid, cropMarks, duplexBack, packMixed, sequence } from './imposition.js';
 import { EXPORT_FORMATS, PrintInputError, STANDARD_DPI, effectiveDpi, outputPixels, renderStrategy, resolutionCheck } from './printMath.js';
 import { OrderInputError, createPlatformOrder, whatsappOrderText } from './orders.js';
 import { rateLimit } from './rateLimit.js';
+import { CUSTOMER_PHOTO_MAX_BYTES, designAssets, editedImageUuids, ownedAssetUuids, saveCustomerPhoto } from './customerAssets.js';
 
 // Render appends the connecting client as the last X-Forwarded-For entry.
 export const clientAddress = req => {
@@ -43,6 +44,8 @@ const wrap = fn => (req, res) => Promise.resolve(fn(req, res)).catch(error => se
  *   verify,          // workspace session middleware (sets req.user)
  *   getDb(),         // MongoDB Db
  *   findProduct(productUuid), findByIdempotency(key), insertOrder(doc),
+ *   parsePhoto(req, res) -> { buffer, mimetype, originalname } | null,  // multipart 'photo'
+ *   uploadCustomerPhoto(buffer) -> provider upload result,
  *   limits?          // override rate limits in tests
  * }
  */
@@ -82,6 +85,9 @@ export function createPlatformRouter(deps) {
   router.post('/templates/:templateUuid/publish', staff('templates.manage'), wrap(async (req, res) => {
     res.json(await publishTemplate(deps.getDb(), { templateUuid: req.params.templateUuid, revisionUuid: req.body?.revisionUuid, actor: actorOf(req) }));
   }));
+  router.patch('/templates/:templateUuid', staff('templates.manage'), wrap(async (req, res) => {
+    res.json(await setTemplateOrderMode(deps.getDb(), { templateUuid: req.params.templateUuid, orderMode: req.body?.orderMode, actor: actorOf(req) }));
+  }));
   router.get('/designs', staff('designs.edit'), wrap(async (req, res) => {
     const { kind, productUuid, before, limit } = req.query;
     res.json(await listDesigns(deps.getDb(), { kind, productUuid, before, limit }));
@@ -108,6 +114,24 @@ export function createPlatformRouter(deps) {
   }));
   router.post('/designs/:designUuid/restore', staff('designs.edit'), wrap(async (req, res) => {
     res.json(await restoreRevision(deps.getDb(), { designUuid: req.params.designUuid, revisionUuid: req.body?.revisionUuid, expectedRevision: req.body?.expectedRevision, actor: actorOf(req) }));
+  }));
+
+  // ---- shared: images of a design (staff bearer or owning guest) ---------
+  // Public assets plus private photos uploaded by the design's own owner.
+  router.get('/designs/:designUuid/assets', editLimiter, wrap(async (req, res) => {
+    const respond = async () => {
+      const head = await deps.getDb().collection('design_documents').findOne({ designUuid: req.params.designUuid });
+      if (!head || !isUuid(req.params.designUuid)) throw new NotFound('Design not found.');
+      return head;
+    };
+    if (req.headers.authorization) {
+      return staff('designs.edit', 'orders.approve_customer', 'production.print')(req, res, () =>
+        respond().then(head => designAssets(deps.getDb(), head)).then(assets => res.json({ assets }), error => sendError(res, error)));
+    }
+    const key = guest(req);
+    if (!key) throw new Forbidden('This design belongs to another session.');
+    await getDesign(deps.getDb(), req.params.designUuid, { guest: key }); // ownership check
+    res.json({ assets: await designAssets(deps.getDb(), await respond()) });
   }));
 
   // ---- shared: read a design (staff bearer or owning guest) --------------
@@ -144,7 +168,7 @@ export function createPlatformRouter(deps) {
     if (!product || product.published === false || product.active === false) throw new NotFound('Product not found.');
     const published = await publishedTemplateFor(deps.getDb(), req.params.productUuid);
     if (!published) return res.json({ available: false });
-    res.json({ available: true, templateUuid: published.template.templateUuid, revisionUuid: published.revision.revisionUuid, document: published.revision.document, fields: customerFields(published.revision.document) });
+    res.json({ available: true, orderMode: orderModeOf(published.template), templateUuid: published.template.templateUuid, revisionUuid: published.revision.revisionUuid, document: published.revision.document, fields: customerFields(published.revision.document) });
   }));
   router.post('/products/:productUuid/designs', guestLimiter, wrap(async (req, res) => {
     const key = guest(req);
@@ -156,7 +180,18 @@ export function createPlatformRouter(deps) {
   router.patch('/designs/:designUuid/customer', editLimiter, wrap(async (req, res) => {
     const key = guest(req);
     if (!key) throw new Forbidden('This design belongs to another session.');
-    res.json(await customerEdit(deps.getDb(), { designUuid: req.params.designUuid, guest: key, expectedRevision: req.body?.expectedRevision, edits: req.body?.edits }));
+    const ownedAssets = await ownedAssetUuids(deps.getDb(), key, editedImageUuids(req.body?.edits));
+    res.json(await customerEdit(deps.getDb(), { designUuid: req.params.designUuid, guest: key, expectedRevision: req.body?.expectedRevision, edits: req.body?.edits, ownedAssets }));
+  }));
+  router.post('/designs/:designUuid/photos', guestLimiter, wrap(async (req, res) => {
+    const key = guest(req);
+    if (!key) throw new Forbidden('This design belongs to another session.');
+    if (!deps.parsePhoto || !deps.uploadCustomerPhoto) return res.status(503).json({ message: 'Photo upload is not available right now.' });
+    const file = await deps.parsePhoto(req, res);
+    if (!file) return res.status(400).json({ message: 'Choose one photo under ' + CUSTOMER_PHOTO_MAX_BYTES / 1024 / 1024 + ' MB.' });
+    res.status(201).json(await saveCustomerPhoto(deps.getDb(), {
+      designUuid: req.params.designUuid, guest: key, buffer: file.buffer, mimetype: file.mimetype, name: file.originalname, upload: deps.uploadCustomerPhoto,
+    }));
   }));
   router.post('/orders', orderLimiter, wrap(async (req, res) => {
     const key = guest(req);
@@ -168,6 +203,8 @@ export function createPlatformRouter(deps) {
       amountPaise: order.amountPaise,
       ...(trackingToken ? { trackingToken } : {}),
       whatsappText: whatsappOrderText(order),
+      // With the tracking key this opens /track-order; neither alone is enough.
+      ...(trackingToken && order._id ? { trackingRef: String(order._id) } : {}),
       replayed,
     });
   }));
