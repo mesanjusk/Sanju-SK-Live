@@ -7,7 +7,7 @@ const uri=()=>process.env.SK_SNAPSHOT_URI;
 export async function snapshotDb(){
  if(!uri())throw Error('Snapshot connection not configured');
  if(!globalThis.skSnapshotClient)globalThis.skSnapshotClient=new MongoClient(uri(),{serverSelectionTimeoutMS:8000,connectTimeoutMS:8000,maxPoolSize:3}).connect().catch(e=>{delete globalThis.skSnapshotClient;throw e});
- return (await globalThis.skSnapshotClient).db('sanjusk');
+ return (await globalThis.skSnapshotClient).db(process.env.NEXT_PUBLIC_SK_FRESH_START === '1' ? 'sanjusk_fresh' : 'sanjusk');
 }
 const text=(v,n=100)=>typeof v==='string'?v.slice(0,n):'';
 export function cloudImage(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='res.cloudinary.com'&&/^\/[\w-]+\/image\/upload\//.test(u.pathname)&&!u.username&&!u.password?u.href:null}catch{return null}}

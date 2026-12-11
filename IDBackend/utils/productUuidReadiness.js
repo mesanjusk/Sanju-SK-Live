@@ -1,7 +1,7 @@
 import {hasProductUuidIndex} from './productUuid.js';
 export {hasProductUuidIndex} from './productUuid.js';
 
-const targets = Object.freeze({fresh:'sanjusk',embedded:'sanjusk'});
+const targets = Object.freeze({fresh:'sanjusk_fresh',embedded:'sanjusk'});
 
 export function createProductUuidReadinessHandler({connection,lookupAdmin,runtime}){
  let pending;

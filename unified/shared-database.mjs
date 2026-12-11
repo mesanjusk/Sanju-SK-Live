@@ -1,6 +1,6 @@
 export function configureSharedDatabase(environment, MongoClient, fresh = false) {
   const key = fresh ? 'MONGODB_URI' : 'SK_SHARED_DATABASE_URI';
-  const expected = 'sanjusk';
+  const expected = fresh ? 'sanjusk_fresh' : 'sanjusk';
   const uri = environment[key];
   if (!uri) throw new Error('Set ' + key + ' for the embedded runtime.');
 
