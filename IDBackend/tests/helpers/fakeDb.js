@@ -76,10 +76,17 @@ class Collection {
     const next = structuredClone(doc);
     for (const [k, v] of Object.entries(update.$set ?? {})) next[k] = v;
     for (const k of Object.keys(update.$unset ?? {})) delete next[k];
+    for (const [k, v] of Object.entries(update.$inc ?? {})) next[k] = (next[k] ?? 0) + v;
     this.checkUnique(next, doc);
     Object.keys(doc).forEach(k => delete doc[k]);
     Object.assign(doc, next);
     return { matchedCount: 1, modifiedCount: 1 };
+  }
+  async deleteOne(filter) {
+    const i = this.docs.findIndex(d => matches(d, filter));
+    if (i < 0) return { deletedCount: 0 };
+    this.docs.splice(i, 1);
+    return { deletedCount: 1 };
   }
   async countDocuments(filter = {}) { return this.docs.filter(d => matches(d, filter)).length; }
   async estimatedDocumentCount() { return this.docs.length; }

@@ -32,6 +32,42 @@ const productMasterSchema = new mongoose.Schema({
   showForQuotes: { type: Boolean, default: false },
 }, { _id: false });
 
+// Product form sections B, C, D and E (see utils/productForm.js).
+const displayMediaSchema = new mongoose.Schema({
+  assetUuid: String,
+  legacyUrl: String,
+  url: String,
+  kind: { type: String, enum: ['thumbnail','photo','mockup','sample','video'], required: true },
+  alt: { type: String, default: '' },
+  resourceType: String,
+}, { _id: false });
+const templateMediaSchema = new mongoose.Schema({
+  assetUuid: { type: String, required: true },
+  url: String,
+  name: String,
+  role: { type: String, enum: ['blank','front','back','page','png','svg','background','decorative','logo','layers'], required: true },
+  page: Number,
+}, { _id: false });
+const designSpecSchema = new mongoose.Schema({
+  unit: { type: String, enum: ['mm','cm','in'] },
+  width: Number,
+  height: Number,
+  pages: Number,
+}, { _id: false });
+const productionSchema = new mongoose.Schema({
+  unit: { type: String, enum: ['mm','cm','in'] },
+  printWidth: Number,
+  printHeight: Number,
+  dpi: Number,
+  bleed: Number,
+  safeMargin: Number,
+  paperSize: String,
+  paperMaterial: String,
+  duplex: { type: String, enum: ['single','double'] },
+  digitalFormats: [String],
+  deliveryMethods: [String],
+}, { _id: false });
+
 const listingSchema = new mongoose.Schema({
   productUuid: {type:String,immutable:true,match:canonicalProductUuid},
   title: { type: String, required: true },
@@ -67,6 +103,12 @@ const listingSchema = new mongoose.Schema({
   seoDescription: { type: String, default: '' },
   seoKeywords: { type: String, default: '' },
   favorite: { type: String, default: '0' },
+  sku: { type: String, trim: true },
+  renderer: { type: String, enum: ['print','calendar','wedding-pdf','einvite'] },
+  displayMedia: { type: [displayMediaSchema], default: undefined },
+  templateMedia: { type: [templateMediaSchema], default: undefined },
+  designSpec: { type: designSpecSchema, default: undefined },
+  production: { type: productionSchema, default: undefined },
   createdAt: { type: Date, default: Date.now },
 });
 

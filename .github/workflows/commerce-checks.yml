@@ -57,7 +57,7 @@ jobs:
           node --test IDFrontend/src/hooks/consentPreference.test.mjs
           node --test IDFrontend/src/components/mobile/galleryAspect.test.mjs
           node --test IDFrontend/src/components/mobile/listingPreview.test.mjs
-          node --test IDFrontend/src/studio/studioModel.test.mjs IDFrontend/src/studio/customerModel.test.mjs
+          node --test IDFrontend/src/studio/studioModel.test.mjs IDFrontend/src/studio/customerModel.test.mjs IDFrontend/src/admin/productForm/productFormModel.test.mjs
       - name: Print 15 safe illustrative SEO enrichment previews
         run: node IDBackend/scripts/enrichCatalog.js --examples --limit=15
       - name: Review up to 50 live catalog proposals (read-only QA, no writes)

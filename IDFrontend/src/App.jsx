@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { armSplashTimeout, hideSplash } from './splash/splash';
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import api from './api';
 import SEO from './components/SEO';
@@ -87,6 +88,17 @@ function LegacyCategoryRedirect() {
   return <Navigate to={'/products?category=' + encodeURIComponent(id || '')} replace />;
 }
 
+// The home feed releases the splash itself once its first designs are loaded;
+// every other page releases it as soon as its screen has loaded.
+function SplashRelease({ pathname }) {
+  useEffect(() => { if (pathname !== '/') hideSplash(); }, [pathname]);
+  return null;
+}
+// While the splash is up it is the only loading screen; afterwards, route changes show a skeleton.
+function RouteLoading() {
+  return typeof document !== 'undefined' && document.getElementById('sk-splash') ? null : <div className="p-8"><LoadingSkeleton count={3} /></div>;
+}
+
 function AppRoutes() {
   useAnalytics();
   const { pathname } = useLocation();
@@ -95,7 +107,8 @@ function AppRoutes() {
     <PageWithSeo>
       <div className={isPrivateRoute ? undefined : 'sk-public-site'}>
         {!isPrivateRoute && <PinterestDesktopRail />}
-        <Suspense fallback={<div className="p-8"><LoadingSkeleton count={3} /></div>}>
+        <Suspense fallback={<RouteLoading />}>
+        <SplashRelease pathname={pathname} />
         <Routes>
           {/* Main pages */}
           <Route path="/"              element={<Home />} />
@@ -160,6 +173,8 @@ function AppRoutes() {
 function App() {
   const [backendReady, setBackendReady] = useState(false);
   const [warming, setWarming] = useState(false);
+
+  useEffect(() => { armSplashTimeout(); }, []);
 
   useEffect(() => {
     // After 2 s with no response, show the "waking up" message (Render cold start)
