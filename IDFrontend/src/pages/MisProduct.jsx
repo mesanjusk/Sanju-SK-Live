@@ -27,6 +27,13 @@ export default function MisProduct() {
     return () => { active = false; };
   }, [productUuid]);
 
+  useEffect(() => {
+    if (!product) return undefined;
+    const before = document.title;
+    document.title = (product.details?.seoTitle || product.title) + ' | Sanju SK';
+    return () => { document.title = before; };
+  }, [product]);
+
   if (product === undefined) return <main className="mx-auto max-w-4xl p-4"><div className="h-64 animate-pulse rounded-2xl bg-gray-100" /></main>;
   if (!product) return <main className="mx-auto max-w-4xl p-4"><p>Product not found. <Link to="/catalogue" className="text-rose-700">Back to products</Link></p></main>;
 
@@ -37,7 +44,7 @@ export default function MisProduct() {
     e.preventDefault();
     setBusy(true); setError(''); setQuote(null);
     try {
-      const body = { productUuid, qty: Number(qty) };
+      const body = { productUuid: product.productUuid, qty: Number(qty) };
       if (sqft) Object.assign(body, { width: Number(size.width), height: Number(size.height), sizeUnit: size.sizeUnit });
       if (wedding) Object.assign(body, { selected, nameLabelQty: Number(qty) });
       setQuote(await fetchMisQuote(body));
@@ -58,13 +65,28 @@ export default function MisProduct() {
     <main className="mx-auto grid max-w-5xl gap-6 p-4 md:grid-cols-2">
       <div>
         {product.images?.length
-          ? product.images.map((src) => <img key={src} src={src} alt={product.title} className="mb-3 w-full rounded-2xl" />)
+          ? product.images.map((src, i) => <img key={src} src={src} alt={product.imageAlts?.[i] || product.title} className="mb-3 w-full rounded-2xl" />)
           : <div className="flex aspect-[3/4] items-center justify-center rounded-2xl bg-gradient-to-br from-rose-100 to-amber-100 p-6 text-center text-2xl font-semibold text-gray-700">{product.title}<br /><span className="mt-2 block text-sm font-normal">Photo coming soon</span></div>}
       </div>
       <div>
         <Link to="/catalogue" className="text-sm text-rose-700">← All products</Link>
         <h1 className="mt-2 text-2xl font-bold">{product.title}</h1>
+        {product.details?.badge && <span className="mt-1 inline-block rounded bg-rose-100 px-2 text-xs font-bold text-rose-700">{product.details.badge}</span>}
         <p className="mt-1 text-lg">{priceLabel(product)}</p>
+        {product.details?.description && <p className="mt-3 whitespace-pre-line text-sm text-gray-700">{product.details.description}</p>}
+        {(product.details?.size || product.details?.material || product.details?.customizationDetails) && (
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            {product.details.size && <><dt className="text-gray-500">Size</dt><dd>{product.details.size}</dd></>}
+            {product.details.material && <><dt className="text-gray-500">Material</dt><dd>{product.details.material}</dd></>}
+            {product.details.customizationDetails && <><dt className="text-gray-500">Customisation</dt><dd>{product.details.customizationDetails}</dd></>}
+          </dl>
+        )}
+        {(product.details?.youtubeUrl || product.details?.instagramUrl) && (
+          <p className="mt-2 flex gap-4 text-sm">
+            {product.details.youtubeUrl && <a href={product.details.youtubeUrl} target="_blank" rel="noopener noreferrer" className="text-rose-700 underline">Watch video</a>}
+            {product.details.instagramUrl && <a href={product.details.instagramUrl} target="_blank" rel="noopener noreferrer" className="text-rose-700 underline">See on Instagram</a>}
+          </p>
+        )}
         {product.pricing?.minBillingSqft > 0 && <p className="text-sm text-gray-600">Minimum billing {product.pricing.minBillingSqft} sq ft per piece</p>}
         {product.pricing?.gstPercent > 0 && <p className="text-sm text-gray-600">GST {product.pricing.gstPercent}% extra</p>}
 

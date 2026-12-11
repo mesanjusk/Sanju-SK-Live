@@ -1,8 +1,8 @@
 // Read-only access to the live MIS Both database.
 //
 // MIS is the authoritative ERP. The website opens a SECOND connection to it,
-// separate from the website's own database, and may only READ three master
-// collections. This module never hands out the connection, the db handle or a
+// separate from the website's own database, and may only READ the master
+// collections listed below. This module never hands out the connection, the db handle or a
 // collection object: callers get find/findOne helpers and nothing else, so no
 // code path here can insert, update, delete, drop or build an index in MIS.
 // No Mongoose models are registered on this connection, so autoIndex and
@@ -13,7 +13,9 @@
 
 const WEBSITE_DATABASES = ['sanjusk', 'sanjusk_fresh'];
 
-export const MIS_READ_COLLECTIONS = Object.freeze(['itemgroups', 'items', 'ratecards']);
+// item_web_profiles: photos, description and show/hide that MIS saves for
+// its items from the "Website Items" screen.
+export const MIS_READ_COLLECTIONS = Object.freeze(['itemgroups', 'items', 'ratecards', 'item_web_profiles']);
 const MAX_ROWS = 20000;
 const QUERY_MS = 15000;
 

@@ -119,7 +119,7 @@ test('quote tokens verify, expire and reject tampering', () => {
   assert.equal(verifyQuoteToken('garbage.sig', 'k'), null);
 });
 
-test('read-only MIS facade exposes only reads on three collections', async () => {
+test('read-only MIS facade exposes only reads on the allowed collections', async () => {
   const calls = [];
   const cursor = { limit: () => cursor, toArray: async () => [] };
   const db = { collection: (name) => new Proxy({}, { get: (_, method) => {
@@ -137,7 +137,7 @@ test('read-only MIS facade exposes only reads on three collections', async () =>
   await assert.rejects(mis.find('orders', {}), /not readable/);
   await assert.rejects(mis.find('items', { $where: 'x' }), /\$where/);
   assert.deepEqual(calls, ['items.find', 'ratecards.findOne']);
-  assert.deepEqual([...MIS_READ_COLLECTIONS], ['itemgroups', 'items', 'ratecards']);
+  assert.deepEqual([...MIS_READ_COLLECTIONS], ['itemgroups', 'items', 'ratecards', 'item_web_profiles']);
 });
 
 test('switched off unless both the flag and the URI are set', () => {
@@ -206,4 +206,34 @@ test('optional publishing of unpriced items and imageless wedding designs', () =
   assert.equal(c.skipped.unpricedPublished, 1);
   assert.equal(c.skipped.withoutImagePublished, 1);
   for (const p of c.products) assert.doesNotMatch(JSON.stringify(toPublicProduct(p)), /originalPrice|markup|_source|notes/);
+});
+
+test('MIS Website Items details: photos, text, slug and draft/hidden status', () => {
+  const webProfiles = [
+    { itemUuid: 'i-vc', status: 'published', description: 'Thick matt cards', badge: 'NEW', size: '3.5 x 2 in',
+      images: [{ url: 'https://res.cloudinary.com/x/p.jpg', kind: 'photo', alt: 'Back' }, { url: 'https://res.cloudinary.com/x/t.jpg', kind: 'thumbnail', alt: 'Front' },
+        { url: 'http://insecure/x.jpg', kind: 'photo' }],
+      youtubeUrl: 'https://evil.example/v', instagramUrl: 'https://www.instagram.com/p/1',
+      seo: { slug: 'matt-visiting-card', seoTitle: 'Matt cards' },
+      templateMedia: [{ url: 'https://res.cloudinary.com/x/secret-art.png' }], production: { paperMaterial: 'vendor stock' } },
+    { itemUuid: 'i-flex', status: 'hidden' },
+    { itemUuid: 'i-norate', status: 'draft' },
+  ];
+  const c = buildCatalog({ ...inputs, publishUnpriced: true, webProfiles });
+  assert.equal(c.products.some((p) => p.itemUuid === 'i-flex'), false);
+  assert.equal(c.products.some((p) => p.itemUuid === 'i-norate'), false);
+  assert.equal(c.skipped.hiddenOnWebsite, 2);
+  const vc = c.products.find((p) => p.itemUuid === 'i-vc');
+  assert.deepEqual(vc.images, ['https://res.cloudinary.com/x/t.jpg', 'https://res.cloudinary.com/x/p.jpg']);
+  assert.equal(vc.imagePlaceholder, false);
+  assert.equal(vc.slug, 'matt-visiting-card');
+  const out = toPublicProduct(vc);
+  assert.equal(out.details.description, 'Thick matt cards');
+  assert.equal(out.details.youtubeUrl, '');
+  assert.equal(out.details.instagramUrl, 'https://www.instagram.com/p/1');
+  const json = JSON.stringify(out);
+  assert.ok(!json.includes('secret-art') && !json.includes('vendor stock'));
+  // Items without website details are unchanged.
+  const sticker = c.products.find((p) => p.title === 'Sticker Sheet');
+  assert.equal(toPublicProduct(sticker).details, undefined);
 });
