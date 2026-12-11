@@ -18,9 +18,21 @@ const allowed={
 export function requiresCurrentPrintApproval(nextStage){
   return nextStage==='ready_for_print'||nextStage==='in_print';
 }
-export function canMoveOrder(from,to,artworkStatus){
+// Digital products (Wedding PDF, E-Invite) have no print stages: once the
+// proof is approved they go straight to ready for delivery.
+const digitalSkips={awaiting_approval:['ready'],ready_for_print:['ready'],on_hold:['ready']};
+const printStages=new Set(['in_print','post_print']);
+export function canMoveOrder(from,to,artworkStatus,productKind='physical'){
+  if(productKind==='digital'){
+    if(printStages.has(to))return false;
+    if(digitalSkips[from]?.includes(to))return artworkStatus==='approved';
+  }
   if(!allowed[from]?.includes(to))return false;
   return to!=='ready_for_print'||artworkStatus==='approved';
+}
+/** Stages offered in the admin UI for this product kind, in order. */
+export function stagesFor(productKind='physical'){
+  return productKind==='digital'?WORKFLOW_STAGES.filter(stage=>!printStages.has(stage)):[...WORKFLOW_STAGES];
 }
 export function makeTrackingToken(){
   const token=randomBytes(32).toString('hex');

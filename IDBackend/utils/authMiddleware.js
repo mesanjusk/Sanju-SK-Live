@@ -15,5 +15,5 @@ export const verifyToken = createWorkspaceSessionVerifier({
   configured: () => Boolean(JWT_SECRET),
   verifyBearer: token => jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }),
   isAccountId: id => mongoose.isValidObjectId(id),
-  readAccount: id => Users.findById(id).select('User_name role permissions isActive').lean(),
+  readAccount: id => Users.findById(id).select('User_name role permissions isActive grants denies').lean(),
 });

@@ -62,7 +62,8 @@ export function createWorkspaceSessionVerifier({ configured, verifyBearer, isAcc
       const account = await readAccount(claims.id);
       if (!isWorkspaceAccountActive(account)) return res.status(401).json({ message: 'Account is no longer active.' });
       const role = account.role || 'admin';
-      req.user = { ...claims, username: account.User_name, role, permissions: permissionsFor(role, account.permissions) };
+      req.user = { ...claims, username: account.User_name, role, permissions: permissionsFor(role, account.permissions),
+        grants: Array.isArray(account.grants) ? account.grants : [], denies: Array.isArray(account.denies) ? account.denies : [] };
     } catch {
       return res.status(503).json({ message: 'Admin authentication is temporarily unavailable.' });
     }

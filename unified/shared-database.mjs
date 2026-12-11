@@ -1,6 +1,12 @@
 export function configureSharedDatabase(environment, MongoClient, fresh = false) {
   const key = fresh ? 'MONGODB_URI' : 'SK_SHARED_DATABASE_URI';
-  const expected = fresh ? 'sanjusk_fresh' : 'sanjusk';
+  // SK_DATABASE_NAME lets the owner move the live site to another database
+  // (for example `sanjusk`) without a code change; the URI must still name it.
+  const configured = environment.SK_DATABASE_NAME?.trim();
+  if (configured !== undefined && configured !== '' && !/^[A-Za-z0-9_-]{1,63}$/.test(configured)) {
+    throw new Error('SK_DATABASE_NAME is not a valid database name.');
+  }
+  const expected = configured || (fresh ? 'sanjusk_fresh' : 'sanjusk');
   const uri = environment[key];
   if (!uri) throw new Error('Set ' + key + ' for the embedded runtime.');
 

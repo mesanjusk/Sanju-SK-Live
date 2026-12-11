@@ -32,6 +32,11 @@ import calendarAuthRoutes from './routes/calendarAuth.js';
 import {verifyToken} from './utils/authMiddleware.js';
 import seoRoutes from './routes/seoRoutes.js';
 import googleMerchantFeedRoutes from './routes/googleMerchantFeed.js';
+import mongoose from 'mongoose';
+import Listing from './models/Listing.js';
+import CommerceOrder from './models/Order.js';
+import { createPlatformRouter } from './platform/router.js';
+import { isUuid } from './platform/designStore.js';
 
 export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = {}) {
   const app = express();
@@ -107,6 +112,16 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use('/api/print-templates',printTemplateRoutes);
   app.use('/api/calendar-auth',calendarAuthRoutes);
   app.use('/api/pdf-studio-auth',pdfStudioAuth);
+  // Platform core: SK Design Studio, unified orders, print planning, RBAC.
+  app.use('/api/platform', createPlatformRouter({
+    verify: verifyToken,
+    getDb: () => mongoose.connection.db,
+    findProduct: productUuid => isUuid(productUuid)
+      ? Listing.findOne({ productUuid }).select('+productMaster').lean()
+      : null,
+    findByIdempotency: key => CommerceOrder.findOne({ idempotencyKey: key }).lean(),
+    insertOrder: doc => CommerceOrder.create(doc),
+  }));
 
   app.get('/api/ping', (req, res) => res.status(200).send('✅ Backend is alive!'));
   return app;
