@@ -3,11 +3,18 @@ import {MongoClient,ObjectId} from 'mongodb';
 import {withSeoSlug} from './sk-product-seo.mjs';
 import {defaultPrices} from '../app/(calendar)/lib/orders.mjs';
 import {nativeGalleryCards,nativeProductPage,nativeProductSearch,printDesignManifest} from './sk-catalogue-cards.mjs';
+// Shared MIS database: SK_COLLECTION_PREFIX=web_ stores website collections as web_<name>.
+const skPrefix=()=>{const p=String(process.env.SK_COLLECTION_PREFIX??'').trim();if(p!==''&&p!=='web_')throw new Error('SK_COLLECTION_PREFIX must be empty or web_');return p};
+const skName=n=>{const p=skPrefix(),v=String(n);return !p||v.startsWith(p)||v.startsWith('system.')?v:p+v};
+const skPrefixed=db=>!skPrefix()?db:new Proxy(db,{get(t,k,r){if(k==='collection')return(n,o)=>t.collection(skName(n),o);if(k==='createCollection')return(n,o)=>t.createCollection(skName(n),o);if(k==='dropDatabase'||k==='dropCollection'||k==='renameCollection')return()=>{throw new Error('Blocked while sharing the MIS database')};const v=Reflect.get(t,k,r);return typeof v==='function'?v.bind(t):v}});
 const uri=()=>process.env.SK_SNAPSHOT_URI;
 export async function snapshotDb(){
  if(!uri())throw Error('Snapshot connection not configured');
  if(!globalThis.skSnapshotClient)globalThis.skSnapshotClient=new MongoClient(uri(),{serverSelectionTimeoutMS:8000,connectTimeoutMS:8000,maxPoolSize:3}).connect().catch(e=>{delete globalThis.skSnapshotClient;throw e});
- return (await globalThis.skSnapshotClient).db(process.env.NEXT_PUBLIC_SK_FRESH_START === '1' ? 'sanjusk_fresh' : 'sanjusk');
+ // Shared mode uses the database chosen by configureSharedDatabase (the MIS database).
+ const name=skPrefix()?process.env.MONGODB_DB:(process.env.NEXT_PUBLIC_SK_FRESH_START === '1' ? 'sanjusk_fresh' : 'sanjusk');
+ if(!name)throw Error('Snapshot database not configured');
+ return skPrefixed((await globalThis.skSnapshotClient).db(name));
 }
 const text=(v,n=100)=>typeof v==='string'?v.slice(0,n):'';
 export function cloudImage(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='res.cloudinary.com'&&/^\/[\w-]+\/image\/upload\//.test(u.pathname)&&!u.username&&!u.password?u.href:null}catch{return null}}

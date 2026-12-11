@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {refuseInSharedMode} from './collectionPrefix.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex');
 export function assetBytes(value){if(Buffer.isBuffer(value))return value;if(value?.buffer instanceof Uint8Array)return Buffer.from(value.buffer.subarray(0,value.position??value.buffer.length));throw Error('Invalid artwork bytes')}
 export const assetKey=(bytes,kind)=>'sk-unified/calendar/'+kind+'/'+digest(bytes);
@@ -32,6 +33,7 @@ export async function copyCalendarAssets(db,cloud,fetcher=fetch){
  return {records:count,assets};
 }
 export async function runCalendarAssetCopy({clientClass,cloud}){
+ refuseInSharedMode('Legacy migration copy');
  if(process.env.SK_CLOUDINARY_COPY!=='1')return;
  let client;
  try{if(!process.env.SK_MIGRATION_TARGET_URI)throw Error('Snapshot connection missing');client=new clientClass(process.env.SK_MIGRATION_TARGET_URI,{serverSelectionTimeoutMS:12000,maxPoolSize:2});await client.connect();const result=await copyCalendarAssets(client.db('sanjusk'),cloud);console.log('SK_CLOUDINARY_COMPLETE '+JSON.stringify(result))}

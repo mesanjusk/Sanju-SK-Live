@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 
 const messageSchema = new mongoose.Schema({
   conversationPhone: { type: String, required: true, index: true },
@@ -10,4 +11,4 @@ const messageSchema = new mongoose.Schema({
   metaMessageId:     { type: String, default: '' },
 }, { timestamps: true });
 
-export default mongoose.model('Message', messageSchema);
+export default mongoose.model('Message', messageSchema, webModelCollection('Message'));

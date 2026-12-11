@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 
 // Optional analytics only, recorded after the browser's explicit consent.
 // Legacy userAgent/referrer fields are intentionally not written any more.
@@ -34,4 +35,4 @@ VisitorSchema.index({event:1,createdAt:-1});
 VisitorSchema.index({visitorId:1,createdAt:-1});
 VisitorSchema.index({productId:1,event:1});
 VisitorSchema.index({createdAt:1},{expireAfterSeconds:180*24*60*60});
-export default mongoose.model('Visitor',VisitorSchema);
+export default mongoose.model('Visitor', VisitorSchema, webModelCollection('Visitor'));

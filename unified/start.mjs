@@ -153,6 +153,9 @@ async function connectStore() {
     await mongoose.disconnect().catch(() => {});
     throw error;
   }
+  // web_ collection names while sharing the MIS database (no-op otherwise).
+  const { installCollectionPrefix } = await import('../IDBackend/utils/collectionPrefix.mjs');
+  installCollectionPrefix(mongoose.connection);
   const uploadsDirectory = fileURLToPath(new URL('../IDBackend/uploads/', import.meta.url));
   return {
     store: createStoreApp({ uploadsDirectory }),

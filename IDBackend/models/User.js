@@ -1,5 +1,6 @@
 import {randomUUID,randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 import { ROLE_DEFAULTS } from '../utils/userAccounts.js';
 
 const permissionsSchema = new mongoose.Schema({
@@ -61,4 +62,4 @@ UsersSchema.pre('save', function (next) {
 });
 
 export { ROLE_DEFAULTS };
-export default mongoose.model('Users', UsersSchema);
+export default mongoose.model('Users', UsersSchema, webModelCollection('Users'));

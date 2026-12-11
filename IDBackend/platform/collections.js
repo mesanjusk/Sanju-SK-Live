@@ -1,3 +1,4 @@
+import { webCollection } from '../utils/collectionPrefix.mjs';
 // Declarative schema for the SanjuSK.in platform database.
 //
 // Logical names follow the platform design; physical names keep the
@@ -148,13 +149,15 @@ export async function ensurePlatformDatabase(db, { expectedName = expectedDataba
   const existing = new Set((await db.listCollections({}, { nameOnly: true }).toArray()).map(c => c.name));
   const report = [];
   for (const spec of PLATFORM_COLLECTIONS) {
-    const created = !existing.has(spec.name);
-    if (created) await db.createCollection(spec.name);
+    // Physical name: web_<name> while sharing the MIS database, else unchanged.
+    const name = webCollection(spec.name);
+    const created = !existing.has(name);
+    if (created) await db.createCollection(name);
     const indexes = [];
     for (const { key, ...options } of spec.indexes) {
-      indexes.push(await db.collection(spec.name).createIndex(key, options));
+      indexes.push(await db.collection(name).createIndex(key, options));
     }
-    report.push({ logical: spec.logical, collection: spec.name, created, indexes });
+    report.push({ logical: spec.logical, collection: name, created, indexes });
   }
   return report;
 }

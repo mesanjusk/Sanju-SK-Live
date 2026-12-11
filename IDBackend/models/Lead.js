@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 
 const leadSchema = new mongoose.Schema({
   phone:       { type: String },
@@ -12,4 +13,4 @@ const leadSchema = new mongoose.Schema({
   notes:       { type: String, default: '' },
 }, { timestamps: true });
 
-export default mongoose.model('Lead', leadSchema);
+export default mongoose.model('Lead', leadSchema, webModelCollection('Lead'));

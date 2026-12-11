@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 
 const imageSchema = new mongoose.Schema({
   assetId: {type:String,default:''},
@@ -16,4 +17,4 @@ const imageSchema = new mongoose.Schema({
   seoKeywords: String
 });
 
-export default mongoose.model('Image', imageSchema);
+export default mongoose.model('Image', imageSchema, webModelCollection('Image'));

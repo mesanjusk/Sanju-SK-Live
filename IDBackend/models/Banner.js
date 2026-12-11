@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 
 const bannerSchema = new mongoose.Schema({
   name: { type: String, default: '' },
@@ -10,4 +11,4 @@ const bannerSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
-export default mongoose.model('Banner', bannerSchema);
+export default mongoose.model('Banner', bannerSchema, webModelCollection('Banner'));

@@ -115,7 +115,10 @@ for(const name of ['next','react','react-dom'])if(lock.packages?.['node_modules/
 write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 // Keep copied invitation Prisma model names but namespace physical collections. Never run db push as a build step.
 const schema=join(out,'prisma/schema.prisma');
-write(schema,read(schema).replace(/@@map\("([^"]+)"\)/g,'@@map("einvite_$1")'));
+// With SK_COLLECTION_PREFIX=web_ (sharing the MIS database) they become web_einvite_*.
+const collectionPrefix=String(process.env.SK_COLLECTION_PREFIX??'').trim();
+if(collectionPrefix!==''&&collectionPrefix!=='web_')throw new Error('SK_COLLECTION_PREFIX must be empty or web_');
+write(schema,read(schema).replace(/@@map\("([^"]+)"\)/g,'@@map("'+collectionPrefix+'einvite_$1")'));
 const config=join(out,'next.config.ts');
 const preview=mode==='preview';
 const options=`poweredByHeader: false,
