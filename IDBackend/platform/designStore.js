@@ -157,6 +157,49 @@ export async function restoreRevision(db, { designUuid, revisionUuid, expectedRe
   return commitRevision(db, head, { document: old.document, actor, source: 'restore', note: 'Restored revision ' + old.revision });
 }
 
+/** Staff design list, newest first. Never includes documents. */
+export async function listDesigns(db, { kind, productUuid, limit = 50, before } = {}) {
+  const filter = {};
+  if (kind !== undefined) {
+    if (!['design', 'template'].includes(kind)) throw new NotFound('Unknown design kind.');
+    filter.kind = kind;
+  }
+  if (productUuid !== undefined) filter.productUuid = requireUuid(productUuid, 'Product');
+  if (before !== undefined) {
+    const date = new Date(before);
+    if (Number.isNaN(date.getTime())) throw new NotFound('Invalid cursor.');
+    filter.updatedAt = { $lt: date };
+  }
+  const size = Math.min(Math.max(1, Number(limit) || 50), 100);
+  const rows = await db.collection(DESIGNS)
+    .find(filter, { projection: { _id: 0, designUuid: 1, kind: 1, title: 1, productUuid: 1, templateUuid: 1, ownerKind: 1, revision: 1, currentRevisionUuid: 1, lockedForOrder: 1, updatedAt: 1, createdAt: 1 } })
+    .sort({ updatedAt: -1 }).limit(size + 1).toArray();
+  const items = rows.slice(0, size);
+  return { items, nextCursor: rows.length > size ? items.at(-1).updatedAt.toISOString() : null };
+}
+
+export async function renameDesign(db, { designUuid, title, actor }) {
+  const clean = typeof title === 'string' ? title.trim().slice(0, 120) : '';
+  if (!clean) throw new Conflict('Enter a design name.');
+  const head = await loadHead(db, designUuid);
+  await db.collection(DESIGNS).updateOne({ designUuid: head.designUuid }, { $set: { title: clean, updatedAt: new Date() } });
+  if (head.kind === 'template') await db.collection(TEMPLATES).updateOne({ designUuid: head.designUuid }, { $set: { title: clean, updatedAt: new Date() } });
+  await audit(db, { entity: 'design', entityUuid: head.designUuid, action: 'renamed', actor });
+  return { designUuid: head.designUuid, title: clean };
+}
+
+/** Templates for a product (staff view, any status). */
+export async function listTemplates(db, { productUuid }) {
+  return db.collection(TEMPLATES)
+    .find({ productUuid: requireUuid(productUuid, 'Product') }, { projection: { _id: 0 } })
+    .sort({ updatedAt: -1 }).limit(50).toArray();
+}
+
+/** Template record for a template master design, if any. */
+export async function templateForDesign(db, designUuid) {
+  return db.collection(TEMPLATES).findOne({ designUuid: requireUuid(designUuid, 'Design') }, { projection: { _id: 0 } });
+}
+
 // ---- templates ------------------------------------------------------------
 
 /** Create a template for a product with its master design. */

@@ -115,6 +115,35 @@ test('validation errors are 422 and unknown products 404', async t => {
   assert.equal(check.body.resolution.status, 'warning');
 });
 
+test('studio support endpoints: list, rename, template lookup and public asset resolution', async t => {
+  const s = await server();
+  t.after(s.close);
+  const tpl = await s.call('POST', '/templates', { auth: 'designer', body: { productUuid: s.productUuid, title: 'Royal', document: weddingCard() } });
+  const own = await s.call('POST', '/designs', { auth: 'designer', body: { title: 'Poster', document: weddingCard() } });
+  const list = await s.call('GET', '/designs', { auth: 'designer' });
+  assert.equal(list.status, 200);
+  assert.equal(list.body.items.length, 2);
+  assert.ok(list.body.items.every(i => i.document === undefined));
+  assert.equal((await s.call('GET', '/designs?kind=template', { auth: 'designer' })).body.items.length, 1);
+  assert.equal((await s.call('GET', '/designs', { auth: 'sales' })).status, 403);
+
+  const renamed = await s.call('PATCH', '/designs/' + own.body.designUuid, { auth: 'designer', body: { title: '  New name  ' } });
+  assert.equal(renamed.body.title, 'New name');
+  assert.equal((await s.call('PATCH', '/designs/' + own.body.designUuid, { auth: 'designer', body: { title: ' ' } })).status, 409);
+
+  const lookup = await s.call('GET', '/designs/' + tpl.body.design.designUuid + '/template', { auth: 'designer' });
+  assert.equal(lookup.body.template.templateUuid, tpl.body.templateUuid);
+  assert.equal((await s.call('GET', '/designs/' + own.body.designUuid + '/template', { auth: 'designer' })).body.template, null);
+  assert.equal((await s.call('GET', '/templates?productUuid=' + s.productUuid, { auth: 'designer' })).body.templates.length, 1);
+
+  const pub = randomUUID(), priv = randomUUID();
+  await s.db.collection('assets').insertOne({ assetUuid: pub, originalUrl: 'https://res.cloudinary.com/demo/image/upload/a.png', width: 10, height: 10, visibility: 'public', status: 'active' });
+  await s.db.collection('assets').insertOne({ assetUuid: priv, originalUrl: 'https://private.example/b.png', visibility: 'private', status: 'active' });
+  const assets = await s.call('GET', '/assets?uuids=' + pub + ',' + priv);
+  assert.deepEqual(assets.body.assets.map(a => a.assetUuid), [pub]);
+  assert.equal((await s.call('GET', '/assets?uuids=not-a-uuid')).status, 422);
+});
+
 test('public endpoints are rate limited per client', async t => {
   const s = await server({ limits: { guest: 2 } });
   t.after(s.close);
