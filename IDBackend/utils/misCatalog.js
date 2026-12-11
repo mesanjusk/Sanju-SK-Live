@@ -1,0 +1,295 @@
+// Customer-safe catalogue and pricing built from live MIS Both data.
+//
+// Reads existing MIS masters (Itemgroup, Items, RateCard, the Wedding Card
+// item) through utils/misReadOnly.js and never writes to them. Every value that leaves this module is
+// built field by field from an allow-list, so supplier cost, the price cipher,
+// markup, discount settings, vendors, BOM, stock and internal notes cannot be
+// returned by accident.
+
+import crypto from 'node:crypto';
+import { v5 as uuidv5 } from 'uuid';
+import { computeRateCardAmount, computeGst } from './misPricing/rateCardPricing.js';
+import { calculateWeddingQuote, roundMoney } from './misPricing/weddingCardPricing.js';
+
+// Fixed namespace so the same MIS record always gets the same product UUID.
+const PRODUCT_NAMESPACE = '6f1c2a5e-9d3b-5c7a-8e41-2b9d0c7f3a10';
+const HIDDEN_GROUP_TYPES = new Set(['raw_materials', 'consumables', 'outsourced_work']);
+const SIZE_UNITS = Object.freeze({ ft: 1, in: 1 / 12, cm: 1 / 30.48, mm: 1 / 304.8 });
+const WEDDING_SERVICES = ['card', 'design', 'printing', 'packing', 'nameLabel', 'other'];
+
+const text = (value, max = 200) => String(value ?? '').trim().slice(0, max);
+const key = (value) => text(value).toLowerCase();
+const slugify = (value) => key(value).normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+const money = (value) => roundMoney(Number(value) || 0);
+const isPublicItem = (item) => item && item.isActive !== false && (item.itemType || 'finished_item') === 'finished_item' && text(item.Item_uuid);
+
+function productUuid(kind, ...parts) {
+  return uuidv5(`${kind}:${parts.map((p) => text(p, 80)).join(':')}`, PRODUCT_NAMESPACE);
+}
+
+function categoryId(group) {
+  return text(group.Item_group_uuid) || `name-${slugify(group.Item_group)}`;
+}
+
+function publicImages(images = [], fallback = '') {
+  const urls = (images || []).map((img) => text(img && img.url, 500)).filter((url) => /^https:\/\//.test(url));
+  if (!urls.length && /^https:\/\//.test(text(fallback, 500))) urls.push(text(fallback, 500));
+  return urls.slice(0, 6);
+}
+
+function publicRateCard(card) {
+  const base = {
+    pricingType: card.pricingType,
+    unit: text(card.unit, 20) || 'Nos',
+    minQty: Number(card.minQty) || 1,
+    gstPercent: Number(card.gstPercent) || 0,
+  };
+  if (card.pricingType === 'per_sqft') {
+    return { ...base, ratePerSqft: money(card.ratePerSqft), minBillingSqft: Number(card.minBillingSqft) || 0 };
+  }
+  if (card.pricingType === 'slab') {
+    return { ...base, slabs: (card.slabs || []).map((s) => ({
+      minQty: Number(s.minQty) || 0, maxQty: Number(s.maxQty) || 0,
+      ratePerPiece: money(s.ratePerPiece), flatPrice: money(s.flatPrice),
+    })) };
+  }
+  return { ...base, ratePerPiece: money(card.ratePerPiece) };
+}
+
+function startingPrice(card) {
+  if (card.pricingType === 'per_sqft') return money(card.ratePerSqft);
+  if (card.pricingType === 'slab') {
+    const rates = (card.slabs || []).map((s) => Number(s.ratePerPiece) || 0).filter((n) => n > 0);
+    return rates.length ? money(Math.min(...rates)) : null;
+  }
+  return money(card.ratePerPiece);
+}
+
+// Builds the published catalogue from MIS masters. Products are:
+// - finished, active items with an active rate card, in groups that are not
+//   raw materials, consumables or outsourced work;
+// - non-archived Wedding Card designs that have at least one image.
+// Items listed in hiddenItemUuids are never published.
+function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent = null, hiddenItemUuids = [] }) {
+  const hidden = new Set(hiddenItemUuids.map((v) => text(v)).filter(Boolean));
+  const groupByName = new Map();
+  const groupById = new Map();
+  for (const group of groups) {
+    if (!text(group.Item_group)) continue;
+    groupByName.set(key(group.Item_group), group);
+    groupById.set(categoryId(group), group);
+  }
+  const cardByItem = new Map();
+  for (const card of rateCards) {
+    if (card.isActive === false || !text(card.itemUuid) || (card.weddingCardVariants || []).length) continue;
+    if (!cardByItem.has(text(card.itemUuid))) cardByItem.set(text(card.itemUuid), card);
+  }
+
+  const products = [];
+  const skipped = { noItemUuid: 0, noRateCard: 0, hiddenGroup: 0, unknownGroup: 0, weddingWithoutImage: 0, hiddenByOwner: 0 };
+  const weddingItemUuid = weddingParent ? text(weddingParent.Item_uuid || weddingParent.rateCard_uuid) : '';
+
+  for (const item of items) {
+    if (!isPublicItem(item)) { if (item && !text(item.Item_uuid)) skipped.noItemUuid += 1; continue; }
+    if (weddingItemUuid && text(item.Item_uuid) === weddingItemUuid) continue;
+    if (hidden.has(text(item.Item_uuid))) { skipped.hiddenByOwner += 1; continue; }
+    const group = groupByName.get(key(item.Item_group));
+    if (!group) { skipped.unknownGroup += 1; continue; }
+    if (HIDDEN_GROUP_TYPES.has(group.groupType)) { skipped.hiddenGroup += 1; continue; }
+    const card = cardByItem.get(text(item.Item_uuid));
+    if (!card) { skipped.noRateCard += 1; continue; }
+    products.push({
+      productUuid: productUuid('item', item.Item_uuid),
+      kind: 'rate_card',
+      itemUuid: text(item.Item_uuid),
+      title: text(item.Item_name),
+      slug: slugify(item.Item_name),
+      categoryId: categoryId(group),
+      images: [],
+      startingPrice: startingPrice(card),
+      pricing: publicRateCard(card),
+      _source: { card },
+    });
+  }
+
+  if (weddingParent && !hidden.has(weddingItemUuid)) {
+    const group = groupByName.get(key(weddingParent.Item_group || ''));
+    const labels = new Map((weddingParent.weddingCardSubcategories || []).map((s) => [text(s.code), text(s.label, 60)]));
+    for (const variant of weddingParent.weddingCardVariants || []) {
+      if (variant.isDeleted) continue;
+      const images = publicImages(variant.images, variant.imageUrl);
+      if (!images.length) { skipped.weddingWithoutImage += 1; continue; }
+      const brand = text(variant.brand, 12);
+      const code = text(variant.code, 5);
+      const quote = calculateWeddingQuote(variant, 100);
+      products.push({
+        productUuid: productUuid('wedding', weddingItemUuid, brand, code),
+        kind: 'wedding_card',
+        itemUuid: weddingItemUuid,
+        title: `${labels.get(brand) || `SK (${brand})`} ${code}`,
+        slug: slugify(`${brand}-${code}`),
+        categoryId: group ? categoryId(group) : 'wedding-cards',
+        images,
+        brand,
+        code,
+        startingPrice: quote.error ? null : quote.discountedUnitPrice,
+        pricing: { pricingType: 'wedding_card', unit: 'Nos', minQty: 1, services: WEDDING_SERVICES },
+        _source: { variant },
+      });
+    }
+  }
+
+  // Categories: every group holding a product, plus its ancestors.
+  const counts = new Map();
+  for (const p of products) counts.set(p.categoryId, (counts.get(p.categoryId) || 0) + 1);
+  const wanted = new Set();
+  for (const id of counts.keys()) {
+    let current = groupById.get(id);
+    const seen = new Set();
+    while (current && !seen.has(categoryId(current))) {
+      const id2 = categoryId(current);
+      seen.add(id2);
+      wanted.add(id2);
+      current = text(current.parentGroup_uuid) ? groupById.get(text(current.parentGroup_uuid))
+        : text(current.parentGroup) ? groupByName.get(key(current.parentGroup)) : null;
+    }
+  }
+  const categories = [...wanted].map((id) => {
+    const g = groupById.get(id);
+    const parent = text(g.parentGroup_uuid) ? groupById.get(text(g.parentGroup_uuid))
+      : text(g.parentGroup) ? groupByName.get(key(g.parentGroup)) : null;
+    return { categoryId: id, name: text(g.Item_group), slug: slugify(g.Item_group),
+      parentId: parent ? categoryId(parent) : null, productCount: counts.get(id) || 0 };
+  });
+  if (counts.has('wedding-cards') && !groupById.has('wedding-cards')) {
+    categories.push({ categoryId: 'wedding-cards', name: 'Wedding Cards', slug: 'wedding-cards', parentId: null, productCount: counts.get('wedding-cards') });
+  }
+  categories.sort((a, b) => a.name.localeCompare(b.name));
+  return { categories, products, skipped };
+}
+
+// The only shape a product ever has outside this module.
+function toPublicProduct(product) {
+  const out = {
+    productUuid: product.productUuid, kind: product.kind, itemUuid: product.itemUuid,
+    title: product.title, slug: product.slug, categoryId: product.categoryId,
+    images: product.images, startingPrice: product.startingPrice, pricing: product.pricing,
+  };
+  if (product.kind === 'wedding_card') { out.brand = product.brand; out.code = product.code; }
+  return out;
+}
+
+function toFeet(value, unit) {
+  const factor = SIZE_UNITS[unit];
+  const n = Number(value);
+  if (!factor || !Number.isFinite(n) || n <= 0) return NaN;
+  const ft = n * factor;
+  return ft > 0 && ft <= 1000 ? ft : NaN;
+}
+
+function validQty(value) {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= 1 && n <= 1000000 ? n : null;
+}
+
+function quoteRateCard(product, input) {
+  const card = product._source.card;
+  const qty = validQty(input.qty);
+  if (!qty) return { error: 'Quantity must be a whole number from 1 to 1,000,000' };
+  if (qty < (Number(card.minQty) || 1)) return { error: `Minimum quantity is ${Number(card.minQty) || 1}` };
+  let widthFt = 0;
+  let heightFt = 0;
+  if (card.pricingType === 'per_sqft') {
+    const unit = text(input.sizeUnit || 'ft', 4);
+    widthFt = toFeet(input.width, unit);
+    heightFt = toFeet(input.height, unit);
+    if (!Number.isFinite(widthFt) || !Number.isFinite(heightFt)) return { error: 'Enter width and height in ft, in, cm or mm' };
+  }
+  const result = computeRateCardAmount(card, { widthFt, heightFt, qty });
+  if (result.error) return { error: result.error };
+  const subtotal = money(result.amount);
+  let line;
+  if (card.pricingType === 'per_sqft') {
+    line = { label: text(product.title), qty, rate: money(result.unitAmount), unit: `per piece (${roundMoney(result.sqft)} sq ft)`, total: subtotal };
+  } else if (card.pricingType === 'slab') {
+    const flat = Number(result.matchedSlab.flatPrice) > 0;
+    line = { label: text(product.title), qty, rate: flat ? subtotal : money(result.matchedSlab.ratePerPiece), unit: flat ? 'package' : 'per piece', total: subtotal };
+  } else {
+    line = { label: text(product.title), qty, rate: money(result.unitAmount), unit: 'per piece', total: subtotal };
+  }
+  const gstPercent = Number(card.gstPercent) || 0;
+  const { gst } = computeGst(subtotal, gstPercent);
+  return { qty, inputs: { widthFt: roundMoney(widthFt), heightFt: roundMoney(heightFt) }, lines: [line],
+    subtotal, gstPercent, gst: money(gst), total: money(subtotal + money(gst)) };
+}
+
+function quoteWeddingCard(product, input) {
+  const qty = validQty(input.qty);
+  if (!qty) return { error: 'Quantity must be a whole number from 1 to 1,000,000' };
+  const overrides = {};
+  if (input.selected != null) {
+    if (!Array.isArray(input.selected) || input.selected.some((s) => !WEDDING_SERVICES.includes(s))) {
+      return { error: 'Invalid services' };
+    }
+    overrides.selected = Object.fromEntries(WEDDING_SERVICES.map((s) => [s, input.selected.includes(s)]));
+  }
+  if (input.nameLabelQty != null) overrides.nameLabelQty = input.nameLabelQty;
+  // Never pass markup or discount: public callers cannot change them.
+  const quote = calculateWeddingQuote(product._source.variant, qty, overrides);
+  if (quote.error) return { error: quote.error };
+  const lines = quote.lines.filter((l) => l.selected).map((l) => ({
+    label: text(l.label, 45), qty: l.qty, rate: money(l.rate), unit: l.unit, total: money(l.total),
+  }));
+  return { qty, inputs: { selected: WEDDING_SERVICES.filter((s) => quote.selected[s]), nameLabelQty: quote.nameLabelQty },
+    lines, subtotal: money(quote.amount), gstPercent: 0, gst: 0, total: money(quote.amount) };
+}
+
+function signQuote(payload, secret) {
+  if (!secret) return null;
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifyQuoteToken(token, secret, now = Date.now()) {
+  if (!secret || typeof token !== 'string' || !token.includes('.')) return null;
+  const [body, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', secret).update(body).digest('base64url');
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString());
+    return Date.parse(payload.expiresAt) > now ? payload : null;
+  } catch { return null; }
+}
+
+function priceQuote(product, input = {}, { secret, now = new Date(), ttlMinutes = 30 } = {}) {
+  const result = product.kind === 'wedding_card' ? quoteWeddingCard(product, input) : quoteRateCard(product, input);
+  if (result.error) return result;
+  const expiresAt = new Date(now.getTime() + ttlMinutes * 60000).toISOString();
+  const snapshot = { productUuid: product.productUuid, itemUuid: product.itemUuid, currency: 'INR',
+    ...result, pricedAt: now.toISOString(), expiresAt };
+  return { ...snapshot, quoteToken: signQuote(snapshot, secret) };
+}
+
+// Same rules as MIS findWeddingCardParent(), read-only: the Wedding Card Item
+// first, then a legacy Wedding Card Rate Card.
+const WEDDING_CARD_NAME = /^\s*wedding cards?\s*$/i;
+async function findWeddingParent(mis) {
+  return (await mis.findOne('items', { Item_name: WEDDING_CARD_NAME }))
+    || (await mis.findOne('items', { Item_name: /wedding\s*cards?/i }))
+    || (await mis.findOne('ratecards', { itemName: WEDDING_CARD_NAME }));
+}
+
+export async function loadMisCatalogInputs(mis) {
+  const [groups, items, rateCards, weddingParent] = await Promise.all([
+    mis.find('itemgroups', {}, { Item_group_uuid: 1, Item_group: 1, parentGroup_uuid: 1, parentGroup: 1, groupType: 1 }),
+    mis.find('items', { isActive: { $ne: false } }, { Item_uuid: 1, Item_name: 1, Item_group: 1, itemType: 1, isActive: 1 }),
+    mis.find('ratecards', { isActive: { $ne: false } }, { weddingCardVariants: 0, notes: 0 }),
+    findWeddingParent(mis),
+  ]);
+  return { groups, items, rateCards, weddingParent };
+}
+
+export {
+  buildCatalog, toPublicProduct, priceQuote, verifyQuoteToken, signQuote, toFeet, slugify, productUuid,
+};

@@ -37,6 +37,7 @@ import Listing from './models/Listing.js';
 import CommerceOrder from './models/Order.js';
 import { createPlatformRouter } from './platform/router.js';
 import { createProductCatalogueRouter } from './routes/productCatalogue.js';
+import { createMisCatalogueRouter } from './routes/misCatalogue.js';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
 import cloudinary from './utils/cloudinary.js';
@@ -119,6 +120,8 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use('/api/print-templates',printTemplateRoutes);
   app.use('/api/calendar-auth',calendarAuthRoutes);
   app.use('/api/pdf-studio-auth',pdfStudioAuth);
+  // Read-only products and prices from the live MIS database (off by default).
+  app.use('/api/mis-catalogue', createMisCatalogueRouter({ mongoose }));
   // Platform core: SK Design Studio, unified orders, print planning, RBAC.
   app.use('/api/platform/catalogue', createProductCatalogueRouter({
     verify: verifyToken,
