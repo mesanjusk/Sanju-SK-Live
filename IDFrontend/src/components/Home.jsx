@@ -20,6 +20,7 @@ import LocalContactFooter from './LocalContactFooter';
 import {useSupplementalCatalogue} from './mobile/supplementalCatalogue';
 import { hideSplash } from '../splash/splash';
 import {filterSupplementalCards} from './mobile/catalogueFilter.mjs';
+import MisCatalogueStrip from './mis/MisCatalogueStrip';
 
 const idOf = (value) => String(value?._id || value?.category_uuid || value || '');
 // Stable while visiting product pages; reset/randomized on each full reload.
@@ -469,6 +470,7 @@ export default function Home() {
         phoneNumber={phoneNumber}
       />
       <main id="sk-pin-feed" className="sk-pin-feed-wrap">
+        {!selectedCategory && !deferredSearch.trim() && <MisCatalogueStrip />}
         {!nativeCategory && <>
         {selectedCategory && visibleSubcategories.length > 0 && (
           <nav className="sk-pin-subcategories" aria-label="Filter by design style">
