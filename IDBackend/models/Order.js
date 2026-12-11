@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 import {quoteRequestIndex} from '../utils/browserQuote.js';
 
 const taskSnapshot=new mongoose.Schema({
@@ -96,4 +97,4 @@ OrderSchema.index({trackingTokenHash:1},{sparse:true});
 OrderSchema.index({browserQuoteRequestKey:1},{name:quoteRequestIndex,sparse:true,unique:true});
 OrderSchema.index({'customer.phone':1,_id:-1});
 OrderSchema.index({assignedStaffId:1,createdAt:-1,_id:-1});
-export default mongoose.model('CommerceOrder',OrderSchema);
+export default mongoose.model('CommerceOrder', OrderSchema, webModelCollection('CommerceOrder'));

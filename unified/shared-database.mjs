@@ -1,3 +1,5 @@
+import { assertSafeDatabase } from '../IDBackend/utils/collectionPrefix.mjs';
+
 const DATABASE_NAME = /^[A-Za-z0-9_-]{1,63}$/;
 
 /**
@@ -43,6 +45,8 @@ export function configureSharedDatabase(environment, MongoClient, fresh = false)
   if (databaseName !== expected) {
     throw new Error(key + ' must explicitly select the ' + expected + ' database.');
   }
+  // Sharing a non-website database (the MIS database) needs SK_COLLECTION_PREFIX=web_.
+  assertSafeDatabase(databaseName, environment);
 
   // The mounted modules keep their existing MongoDB APIs and collection mappings.
   // They receive the same connection at runtime without changing standalone deployments.

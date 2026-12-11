@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 
 const conversationSchema = new mongoose.Schema({
   phone:       { type: String, required: true, unique: true },
@@ -8,4 +9,4 @@ const conversationSchema = new mongoose.Schema({
   unreadCount: { type: Number, default: 0 },
 }, { timestamps: true });
 
-export default mongoose.model('Conversation', conversationSchema);
+export default mongoose.model('Conversation', conversationSchema, webModelCollection('Conversation'));

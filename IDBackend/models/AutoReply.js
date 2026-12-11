@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 
 const autoReplySchema = new mongoose.Schema(
   {
@@ -13,4 +14,4 @@ const autoReplySchema = new mongoose.Schema(
 
 autoReplySchema.index({ isActive: 1, keyword: 1 });
 
-export default mongoose.model('AutoReply', autoReplySchema);
+export default mongoose.model('AutoReply', autoReplySchema, webModelCollection('AutoReply'));

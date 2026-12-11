@@ -4,7 +4,11 @@ import {verifyCalendarSession} from './shared-admin.mjs';
 const secret=()=>{const s=process.env.APP_SECRET;if(!s||s.length<32)throw new Error('Configure APP_SECRET (32+ characters)');return s};
 export const sign=(value)=>createHmac('sha256',secret()).update(value).digest('base64url');
 export function equal(a,b){const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length===y.length&&timingSafeEqual(x,y)}
-export async function database(){if(!process.env.MONGODB_URI)throw new Error('Configure MONGODB_URI');if(!globalThis.skMongo)globalThis.skMongo=new MongoClient(process.env.MONGODB_URI).connect().catch(e=>{delete globalThis.skMongo;throw e});return (await globalThis.skMongo).db(process.env.MONGODB_DB||'sk_calendar')}
+// Shared MIS database: SK_COLLECTION_PREFIX=web_ stores website collections as web_<name>.
+const skPrefix=()=>{const p=String(process.env.SK_COLLECTION_PREFIX??'').trim();if(p!==''&&p!=='web_')throw new Error('SK_COLLECTION_PREFIX must be empty or web_');return p};
+const skName=n=>{const p=skPrefix(),v=String(n);return !p||v.startsWith(p)||v.startsWith('system.')?v:p+v};
+const skPrefixed=db=>!skPrefix()?db:new Proxy(db,{get(t,k,r){if(k==='collection')return(n,o)=>t.collection(skName(n),o);if(k==='createCollection')return(n,o)=>t.createCollection(skName(n),o);if(k==='dropDatabase'||k==='dropCollection'||k==='renameCollection')return()=>{throw new Error('Blocked while sharing the MIS database')};const v=Reflect.get(t,k,r);return typeof v==='function'?v.bind(t):v}});
+export async function database(){if(!process.env.MONGODB_URI)throw new Error('Configure MONGODB_URI');if(!globalThis.skMongo)globalThis.skMongo=new MongoClient(process.env.MONGODB_URI).connect().catch(e=>{delete globalThis.skMongo;throw e});return skPrefixed((await globalThis.skMongo).db(process.env.MONGODB_DB||'sk_calendar'))}
 export async function centers(){
  const collection=(await database()).collection('centers');
  if(['embedded','fresh'].includes(process.env.SK_STORE_RUNTIME))return collection;

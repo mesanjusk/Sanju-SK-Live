@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 
 const videoSchema = new mongoose.Schema({
   title: { type: String, required: true },
@@ -14,4 +15,4 @@ const videoSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
-export default mongoose.model('Video', videoSchema);
+export default mongoose.model('Video', videoSchema, webModelCollection('Video'));

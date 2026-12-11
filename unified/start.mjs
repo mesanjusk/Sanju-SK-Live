@@ -96,11 +96,16 @@ async function startEmbedded() {
     server.listen(port, '0.0.0.0', resolve);
   });
   console.log('Unified Next.js server and storefront API listening on port ' + port);
+  // One-time, repeat-safe copy of the old website database into web_*
+  // collections of the shared MIS database. Insert-only; runs before
+  // initialisation so copied accounts keep their ids.
+  const websiteCopy = hasDatabase ? copyOldWebsiteDatabase() : Promise.resolve();
   if (hasDatabase && process.env.SK_INITIALIZE_DATABASE === '1') {
     // Opt-in, repeat-safe initialisation (collections, indexes, role catalogue,
     // first admin from SK_ADMIN_*). Never deletes. Runs after the server is up
     // so a permissions problem cannot take the site down.
     void (async () => {
+      await websiteCopy;
       try {
         const [{ default: mongoose }, { initializeDatabase }, { default: User, hashUserPassword }] = await Promise.all([
           import('../IDBackend/node_modules/mongoose/index.js'),
@@ -134,6 +139,31 @@ async function startEmbedded() {
   }
 }
 
+async function copyOldWebsiteDatabase() {
+  const sourceUri = process.env.SK_COPY_SOURCE_URI;
+  if (!sourceUri || process.env.SK_COLLECTION_PREFIX !== 'web_') return;
+  let client;
+  try {
+    const [{ default: mongoose }, { copyWebsiteIntoMis }, { WEBSITE_DATABASES }] = await Promise.all([
+      import('../IDBackend/node_modules/mongoose/index.js'),
+      import('../IDBackend/utils/copyWebsiteIntoMis.mjs'),
+      import('../IDBackend/utils/collectionPrefix.mjs'),
+    ]);
+    const { MongoClient } = mongoose.mongo;
+    const sourceName = new MongoClient(sourceUri).options.dbName;
+    if (!WEBSITE_DATABASES.includes(sourceName)) throw Object.assign(new Error(), { name: 'SourceMustNameSanjusk' });
+    client = await new MongoClient(sourceUri, { serverSelectionTimeoutMS: 10000, maxPoolSize: 2 }).connect();
+    const report = await copyWebsiteIntoMis({ source: client.db(sourceName), target: mongoose.connection.db, apply: true });
+    console.log('SK website copy into MIS: ' + JSON.stringify(report.collections.map(r =>
+      ({ c: r.target, source: r.sourceCount, inserted: r.inserted, after: r.targetAfter }))));
+  } catch (error) {
+    // Never print driver messages: they can include connection details.
+    console.error('SK website copy into MIS failed: ' + (error?.name ?? 'Error') + (typeof error?.code === 'number' ? ' ' + error.code : '') + '. Nothing was deleted; safe to retry.');
+  } finally {
+    await client?.close().catch(() => {});
+  }
+}
+
 async function connectStore() {
   const { MongoClient } = await import('mongodb');
   const { uri, databaseName } = configureSharedDatabase(process.env, MongoClient, fresh);
@@ -153,6 +183,9 @@ async function connectStore() {
     await mongoose.disconnect().catch(() => {});
     throw error;
   }
+  // web_ collection names while sharing the MIS database (no-op otherwise).
+  const { installCollectionPrefix } = await import('../IDBackend/utils/collectionPrefix.mjs');
+  installCollectionPrefix(mongoose.connection);
   const uploadsDirectory = fileURLToPath(new URL('../IDBackend/uploads/', import.meta.url));
   return {
     store: createStoreApp({ uploadsDirectory }),

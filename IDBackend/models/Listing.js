@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 import {canonicalProductUuid,productUuidIndexKey,productUuidIndexOptions} from '../utils/productUuid.js';
 import {slugForListing} from '../utils/productSeo.js';
 
@@ -124,5 +125,5 @@ listingSchema.index({category:1,createdAt:-1});
 listingSchema.index({subcategory:1,createdAt:-1});
 listingSchema.index({createdAt:-1});
 listingSchema.index({active:1,category:1,createdAt:-1});
-export default mongoose.model('Listing', listingSchema);
+export default mongoose.model('Listing', listingSchema, webModelCollection('Listing'));
 

@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {refuseInSharedMode} from './collectionPrefix.mjs';
 const TARGET_DB='sanjusk', META='__sk_migration_manifest';
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 export const fingerprint=(doc,EJSON)=>createHash('sha256').update(JSON.stringify(stable(JSON.parse(EJSON.stringify(doc,{relaxed:false}))))).digest('hex');
@@ -74,6 +75,7 @@ export async function copySnapshot(options) {
 }
 
 export async function runCopy({source,clientClass,EJSON,owner}){
+ refuseInSharedMode('Legacy migration copy');
  if(process.env.SK_MIGRATION_COPY!=='1')return;
  const uri=process.env.SK_MIGRATION_TARGET_URI;
  if(!uri){console.error('SK_MIGRATION_BLOCKED target not configured');return;}

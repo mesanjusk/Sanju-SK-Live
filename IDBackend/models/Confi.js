@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { webModelCollection } from '../utils/webCollections.js';
 
 const confiSchema = new mongoose.Schema({
   name: { type: String, required: true },
@@ -22,4 +23,4 @@ const confiSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
-export default mongoose.model('Confi', confiSchema);
+export default mongoose.model('Confi', confiSchema, webModelCollection('Confi'));
