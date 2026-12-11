@@ -39,6 +39,8 @@ const Contact        = lazy(() => import('./components/Contact'));
 const AllCategory    = lazy(() => import('./components/allCategory'));
 const Favorites      = lazy(() => import('./components/Favorites'));
 const ProductListing = lazy(() => import('./pages/ProductListing'));
+const MisCatalogue = lazy(() => import('./pages/MisCatalogue'));
+const MisProduct = lazy(() => import('./pages/MisProduct'));
 const ProductDetail  = lazy(() => import('./pages/ProductDetail'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const TrackOrder = lazy(() => import('./pages/TrackOrder'));
@@ -113,6 +115,8 @@ function AppRoutes() {
           {/* Main pages */}
           <Route path="/"              element={<Home />} />
           <Route path="/products"      element={<ProductListing />} />
+          <Route path="/catalogue"     element={<MisCatalogue />} />
+          <Route path="/catalogue/:productUuid" element={<MisProduct />} />
           <Route path="/products/:id"  element={<ProductDetail />} />
           {/* Uncached SPA fallback if the Render API cannot serve initial SEO HTML. */}
           <Route path="/product-view/:id" element={<ProductDetail />} />
