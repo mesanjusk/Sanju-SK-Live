@@ -1,0 +1,184 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import express from 'express';
+import { buildCatalog, priceQuote, toPublicProduct, verifyQuoteToken, toFeet } from '../utils/misCatalog.js';
+import { readOnlyMis, MIS_READ_COLLECTIONS, misCatalogueEnabled } from '../utils/misReadOnly.js';
+import { createMisCatalogueRouter } from '../routes/misCatalogue.js';
+
+const groups = [
+  { Item_group_uuid: 'g-print', Item_group: 'Commercial Printing', groupType: 'finished_goods' },
+  { Item_group_uuid: 'g-flex', Item_group: 'Flex Banners', parentGroup_uuid: 'g-print', groupType: 'finished_goods' },
+  { Item_group_uuid: 'g-raw', Item_group: 'Paper Stock', groupType: 'raw_materials' },
+  { Item_group_uuid: 'g-wed', Item_group: 'Wedding Stationery', groupType: 'finished_goods' },
+];
+const items = [
+  { Item_uuid: 'i-flex', Item_name: 'Star Flex', Item_group: 'flex banners', itemType: 'finished_item', defaultPurchaseRate: 7, preferredVendorUuids: ['v1'] },
+  { Item_uuid: 'i-vc', Item_name: 'Visiting Card', Item_group: 'Commercial Printing' },
+  { Item_uuid: 'i-paper', Item_name: 'Art Paper', Item_group: 'Paper Stock', itemType: 'raw_material' },
+  { Item_uuid: 'i-raw-grp', Item_name: 'Ink', Item_group: 'Paper Stock', itemType: 'finished_item' },
+  { Item_uuid: 'i-off', Item_name: 'Old', Item_group: 'Commercial Printing', isActive: false },
+  { Item_uuid: '', Item_name: 'No uuid', Item_group: 'Commercial Printing' },
+  { Item_uuid: 'i-norate', Item_name: 'Letterhead', Item_group: 'Commercial Printing' },
+];
+const rateCards = [
+  { rateCard_uuid: 'r1', itemUuid: 'i-flex', pricingType: 'per_sqft', ratePerSqft: 12, minBillingSqft: 10, gstPercent: 18, notes: 'supplier X cost 7' },
+  { rateCard_uuid: 'r2', itemUuid: 'i-vc', pricingType: 'slab', minQty: 100, slabs: [
+    { minQty: 100, maxQty: 499, ratePerPiece: 1.5 }, { minQty: 500, maxQty: 0, flatPrice: 600 }] },
+  { rateCard_uuid: 'r3', itemUuid: 'i-paper', pricingType: 'per_piece', ratePerPiece: 3 },
+];
+const weddingParent = {
+  Item_uuid: 'i-wed', Item_name: 'Wedding Card', Item_group: 'Wedding Stationery',
+  weddingCardSubcategories: [{ code: 'M', label: 'SK (M)' }],
+  weddingCardVariants: [
+    { brand: 'M', code: '1234', originalPrice: 20, markupPercent: 10, discountPercent: 0, printingCharge: 150, packingCharge: 50, designCharge: 300,
+      nameLabelCharge: 1, notes: 'secret supplier note', images: [{ url: 'https://res.cloudinary.com/x/a.jpg', publicId: 'a' }] },
+    { brand: 'M', code: '9999', originalPrice: 15, images: [] },
+    { brand: 'M', code: '5555', originalPrice: 15, isDeleted: true, images: [{ url: 'https://x/y.jpg', publicId: 'y' }] },
+  ],
+};
+const inputs = { groups, items, rateCards, weddingParent };
+
+test('publishes only finished, active, priced items and imaged wedding designs', () => {
+  const c = buildCatalog(inputs);
+  const titles = c.products.map((p) => p.title).sort();
+  assert.deepEqual(titles, ['SK (M) 1234', 'Star Flex', 'Visiting Card']);
+  assert.equal(c.skipped.noRateCard, 1);
+  assert.equal(c.skipped.hiddenGroup, 1);
+  assert.equal(c.skipped.weddingWithoutImage, 1);
+  assert.deepEqual(c.categories.map((x) => x.name), ['Commercial Printing', 'Flex Banners', 'Wedding Stationery']);
+  assert.equal(c.categories.find((x) => x.name === 'Flex Banners').parentId, 'g-print');
+});
+
+test('hidden item UUIDs are never published', () => {
+  const c = buildCatalog({ ...inputs, hiddenItemUuids: ['i-vc', 'i-wed'] });
+  assert.deepEqual(c.products.map((p) => p.title), ['Star Flex']);
+});
+
+test('product UUIDs are stable across rebuilds', () => {
+  const a = buildCatalog(inputs).products.map((p) => p.productUuid);
+  const b = buildCatalog(inputs).products.map((p) => p.productUuid);
+  assert.deepEqual(a, b);
+  assert.ok(a.every((u) => /^[0-9a-f-]{36}$/.test(u)));
+});
+
+test('public products and quotes never contain cost, cipher, markup, vendor or notes', () => {
+  const c = buildCatalog(inputs);
+  const forbidden = /originalPrice|codedPrice|markup|discountPercent|supplier|Vendor|defaultPurchaseRate|notes|publicId|breakdown|contribution|_source/i;
+  for (const p of c.products) {
+    assert.doesNotMatch(JSON.stringify(toPublicProduct(p)), forbidden);
+    const q = priceQuote(p, { qty: 500, width: 4, height: 6, sizeUnit: 'ft' }, { secret: 's', now: new Date('2026-12-11T00:00:00Z') });
+    assert.doesNotMatch(JSON.stringify(q), forbidden);
+  }
+  // The cipher letters of the supplier cost (20 -> "AY") must not appear as a field value.
+  assert.doesNotMatch(JSON.stringify(c.products.map(toPublicProduct)), /"AY"/);
+});
+
+test('square-foot quote uses MIS minimum billing area, units and GST', () => {
+  const flex = buildCatalog(inputs).products.find((p) => p.title === 'Star Flex');
+  const q = priceQuote(flex, { qty: 2, width: 24, height: 36, sizeUnit: 'in' }, { now: new Date() });
+  // 2 ft x 3 ft = 6 sq ft, billed at the 10 sq ft minimum: 10 x 12 x 2 = 240, + 18% GST.
+  assert.equal(q.subtotal, 240);
+  assert.equal(q.gst, 43.2);
+  assert.equal(q.total, 283.2);
+  assert.equal(toFeet(304.8, 'mm'), 1);
+  assert.equal(priceQuote(flex, { qty: 1, width: 0, height: 2 }).error, 'Enter width and height in ft, in, cm or mm');
+});
+
+test('slab quote and minimum quantity follow the MIS rate card', () => {
+  const vc = buildCatalog(inputs).products.find((p) => p.title === 'Visiting Card');
+  assert.equal(priceQuote(vc, { qty: 200 }).total, 300);
+  assert.equal(priceQuote(vc, { qty: 1000 }).total, 600);
+  assert.match(priceQuote(vc, { qty: 50 }).error, /Minimum quantity is 100/);
+});
+
+test('wedding quote matches the MIS wedding formula and ignores public markup overrides', () => {
+  const card = buildCatalog(inputs).products.find((p) => p.kind === 'wedding_card');
+  const q = priceQuote(card, { qty: 200, markupPercent: 0, discountPercent: 100 });
+  // card 20 x 1.10 = 22 x 200 = 4400; design 300; printing 150 x 2; packing 50 x 2.
+  assert.equal(q.total, 4400 + 300 + 300 + 100);
+  const onlyCard = priceQuote(card, { qty: 100, selected: ['card'] });
+  assert.deepEqual(onlyCard.lines.map((l) => l.label), ['Card rate']);
+  assert.match(priceQuote(card, { qty: 10, selected: ['bogus'] }).error, /Invalid services/);
+});
+
+test('quote tokens verify, expire and reject tampering', () => {
+  const vc = buildCatalog(inputs).products.find((p) => p.title === 'Visiting Card');
+  const now = new Date('2026-12-11T10:00:00Z');
+  const q = priceQuote(vc, { qty: 200 }, { secret: 'k', now });
+  assert.equal(verifyQuoteToken(q.quoteToken, 'k', now.getTime()).total, 300);
+  assert.equal(verifyQuoteToken(q.quoteToken, 'k', now.getTime() + 31 * 60000), null);
+  assert.equal(verifyQuoteToken(q.quoteToken.replace(/^./, 'x'), 'k', now.getTime()), null);
+  assert.equal(verifyQuoteToken('garbage.sig', 'k'), null);
+});
+
+test('read-only MIS facade exposes only reads on three collections', async () => {
+  const calls = [];
+  const cursor = { limit: () => cursor, toArray: async () => [] };
+  const db = { collection: (name) => new Proxy({}, { get: (_, method) => {
+    calls.push(`${name}.${String(method)}`);
+    if (method === 'find') return () => cursor;
+    if (method === 'findOne') return async () => null;
+    return () => { throw Error('write attempted'); };
+  } }) };
+  const mis = readOnlyMis(db);
+  assert.deepEqual(Object.keys(mis).sort(), ['find', 'findOne']);
+  assert.ok(Object.isFrozen(mis));
+  await mis.find('items', {});
+  await mis.findOne('ratecards', {});
+  await assert.rejects(mis.find('customers', {}), /not readable/);
+  await assert.rejects(mis.find('orders', {}), /not readable/);
+  await assert.rejects(mis.find('items', { $where: 'x' }), /\$where/);
+  assert.deepEqual(calls, ['items.find', 'ratecards.findOne']);
+  assert.deepEqual([...MIS_READ_COLLECTIONS], ['itemgroups', 'items', 'ratecards']);
+});
+
+test('switched off unless both the flag and the URI are set', () => {
+  assert.equal(misCatalogueEnabled({}), false);
+  assert.equal(misCatalogueEnabled({ MIS_CATALOGUE_ENABLED: '1' }), false);
+  assert.equal(misCatalogueEnabled({ MIS_DATABASE_URI: 'mongodb://x/MIS' }), false);
+  assert.equal(misCatalogueEnabled({ MIS_CATALOGUE_ENABLED: '1', MIS_DATABASE_URI: 'mongodb://x/MIS' }), true);
+});
+
+async function serve(router) {
+  const app = express();
+  app.use('/api/mis-catalogue', router);
+  const server = app.listen(0);
+  await new Promise((r) => server.once('listening', r));
+  return { base: `http://127.0.0.1:${server.address().port}/api/mis-catalogue`, close: () => server.close() };
+}
+
+test('router returns 503 when off and serves safe data when on', async () => {
+  const off = await serve(createMisCatalogueRouter({ env: {} }));
+  assert.equal((await fetch(`${off.base}/products`)).status, 503);
+  off.close();
+
+  const fake = { find: async (name) => ({ itemgroups: groups, items, ratecards: rateCards })[name],
+    findOne: async (name, filter) => (name === 'items' && String(filter.Item_name).includes('wedding') ? weddingParent : null) };
+  const env = { MIS_CATALOGUE_ENABLED: '1', MIS_DATABASE_URI: 'mongodb://x/MIS', MIS_QUOTE_SECRET: 'k' };
+  const on = await serve(createMisCatalogueRouter({ env, connect: async () => fake }));
+  const products = await (await fetch(`${on.base}/products?category=g-print`)).json();
+  assert.deepEqual(products.result.map((p) => p.title), ['Visiting Card']);
+  const quote = await (await fetch(`${on.base}/price-quote`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ productUuid: products.result[0].productUuid, qty: 200 }) })).json();
+  assert.equal(quote.result.total, 300);
+  assert.ok(quote.result.quoteToken);
+  assert.equal((await fetch(`${on.base}/products/nope`)).status, 404);
+  on.close();
+
+  const broken = await serve(createMisCatalogueRouter({ env, connect: async () => { throw Error('down'); } }));
+  assert.equal((await fetch(`${broken.base}/categories`)).status, 503);
+  broken.close();
+});
+
+test('vendored MIS pricing files are unchanged copies', () => {
+  const hash = (f) => crypto.createHash('sha256').update(readFileSync(new URL(`../utils/misPricing/${f}`, import.meta.url))).digest('hex');
+  assert.equal(hash('rateCardPricing.js'), PINNED.rateCardPricing);
+  assert.equal(hash('weddingCardPricing.js'), PINNED.weddingCardPricing);
+});
+
+const PINNED = {
+  rateCardPricing: '6525ed987e389446c20a36b4fb965885e34a4faaad42f24f79841401354b98ca',
+  weddingCardPricing: '0b70aa160aabf50cd1847cf48f612da9ab02e41301a4d2bb13ae8c7deb8cea50',
+};

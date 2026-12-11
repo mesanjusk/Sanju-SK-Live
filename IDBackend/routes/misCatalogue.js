@@ -1,0 +1,91 @@
+// Public, read-only catalogue and price quotes from the live MIS database.
+//
+//   GET  /api/mis-catalogue/categories
+//   GET  /api/mis-catalogue/products?category=&q=&limit=&offset=
+//   GET  /api/mis-catalogue/products/:uuid
+//   POST /api/mis-catalogue/price-quote { productUuid, qty, width, height, sizeUnit, selected, nameLabelQty }
+//
+// Off unless MIS_CATALOGUE_ENABLED=1 and MIS_DATABASE_URI are set. Every
+// response is built from the allow-list in utils/misCatalog.js, so supplier
+// cost, the price cipher, markup, discounts, vendors and notes never leave.
+
+import express from 'express';
+import { rateLimit } from '../platform/rateLimit.js';
+import { buildCatalog, loadMisCatalogInputs, priceQuote, toPublicProduct } from '../utils/misCatalog.js';
+import { connectMisReadOnly, misCatalogueEnabled } from '../utils/misReadOnly.js';
+
+const CACHE_MS = 60 * 1000;
+
+export function createMisCatalogueRouter({ env = process.env, mongoose, connect = connectMisReadOnly, now = () => new Date() } = {}) {
+  const router = express.Router();
+  let cache = null;
+  let loading = null;
+
+  router.use((req, res, next) => {
+    if (!misCatalogueEnabled(env)) return res.status(503).json({ message: 'MIS catalogue is not enabled.' });
+    res.set('Cache-Control', 'public, max-age=30');
+    return next();
+  });
+  router.use(rateLimit({ windowMs: 60_000, max: 120 }));
+
+  async function catalog() {
+    if (cache && now().getTime() - cache.at < CACHE_MS) return cache.value;
+    if (!loading) {
+      loading = (async () => {
+        const mis = await connect({ env, mongoose });
+        const hiddenItemUuids = String(env.MIS_HIDDEN_ITEM_UUIDS || '').split(',');
+        const value = buildCatalog({ ...(await loadMisCatalogInputs(mis)), hiddenItemUuids });
+        value.byUuid = new Map(value.products.map((p) => [p.productUuid, p]));
+        cache = { at: now().getTime(), value };
+        return value;
+      })().finally(() => { loading = null; });
+    }
+    return loading;
+  }
+
+  const fail = (res, error) => {
+    console.error('MIS catalogue unavailable:', error?.name || 'Error', error?.codeName || '');
+    // Fail closed: no partial catalogue, no guessed prices.
+    return res.status(503).json({ message: 'Catalogue temporarily unavailable.' });
+  };
+
+  router.get('/categories', async (req, res) => {
+    try { return res.json({ result: (await catalog()).categories }); } catch (error) { return fail(res, error); }
+  });
+
+  router.get('/products', async (req, res) => {
+    try {
+      const c = await catalog();
+      const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 40));
+      const offset = Math.min(1_000_000, Math.max(0, Number(req.query.offset) || 0));
+      const category = String(req.query.category || '');
+      const q = String(req.query.q || '').trim().toLowerCase().slice(0, 80);
+      let rows = c.products;
+      if (category) rows = rows.filter((p) => p.categoryId === category);
+      if (q) rows = rows.filter((p) => p.title.toLowerCase().includes(q) || (p.code || '').includes(q));
+      return res.json({ result: rows.slice(offset, offset + limit).map(toPublicProduct), total: rows.length, limit, offset });
+    } catch (error) { return fail(res, error); }
+  });
+
+  router.get('/products/:uuid', async (req, res) => {
+    try {
+      const product = (await catalog()).byUuid.get(String(req.params.uuid));
+      if (!product) return res.status(404).json({ message: 'Product not found.' });
+      return res.json({ result: toPublicProduct(product) });
+    } catch (error) { return fail(res, error); }
+  });
+
+  router.post('/price-quote', express.json({ limit: '4kb' }), async (req, res) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const body = req.body || {};
+      const product = (await catalog()).byUuid.get(String(body.productUuid || ''));
+      if (!product) return res.status(404).json({ message: 'Product not found.' });
+      const quote = priceQuote(product, body, { secret: env.MIS_QUOTE_SECRET, now: now() });
+      if (quote.error) return res.status(400).json({ message: quote.error });
+      return res.json({ result: quote });
+    } catch (error) { return fail(res, error); }
+  });
+
+  return router;
+}
