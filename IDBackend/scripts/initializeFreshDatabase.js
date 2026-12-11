@@ -40,7 +40,7 @@ async function initialize() {
     await User.collection.updateOne({ _id }, { $setOnInsert: fields }, { upsert: true });
     if (!await User.exists({ role: 'admin' })) throw new Error('Administrator was not created');
   }
-  console.log('Initialized sanjusk indexes. Administrator present:', Boolean(await User.exists({ role: 'admin' })));
+  console.log('Initialized %s indexes. Administrator present:', databaseName, Boolean(await User.exists({ role: 'admin' })));
 }
 
 try {

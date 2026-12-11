@@ -40,7 +40,7 @@ the catalogue without contacting the legacy databases. Until a new database is
 connected, upload, login and order requests return a setup response.
 
 Set Render's server-side `MONGODB_URI` to the runtime account's MongoDB
-replica set URI. The URI must explicitly select `sanjusk`. Retain the
+replica set URI. The URI must explicitly select `sanjusk_fresh`. Retain the
 `JWT_SECRET`, `APP_SECRET` and `AUTH_SECRET` server-side settings.
 
 Before switching the runtime, run `npm run db:initialize --prefix IDBackend`

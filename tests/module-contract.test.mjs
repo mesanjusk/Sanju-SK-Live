@@ -24,11 +24,11 @@ test('a fresh public build starts without data and refuses to use a different da
   class DatabaseClient {
     constructor(uri) { this.options = { dbName: new URL(uri).pathname.slice(1) }; }
   }
-  const databaseEnv = { ...env, MONGODB_URI: 'mongodb://localhost/sanjusk_fresh' };
-  assert.throws(() => configureSharedDatabase(databaseEnv, DatabaseClient, true), /select the sanjusk database/);
+  const databaseEnv = { ...env, MONGODB_URI: 'mongodb://localhost/sanjusk' };
+  assert.throws(() => configureSharedDatabase(databaseEnv, DatabaseClient, true), /select the sanjusk_fresh database/);
   assert.equal(databaseEnv.DATABASE_URL, undefined);
-  databaseEnv.MONGODB_URI = 'mongodb://localhost/sanjusk';
-  assert.equal(configureSharedDatabase(databaseEnv, DatabaseClient, true).databaseName, 'sanjusk');
+  databaseEnv.MONGODB_URI = 'mongodb://localhost/sanjusk_fresh';
+  assert.equal(configureSharedDatabase(databaseEnv, DatabaseClient, true).databaseName, 'sanjusk_fresh');
 
   const response = {
     writeHead(status) { assert.equal(status, 200); },
