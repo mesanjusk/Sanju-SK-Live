@@ -21,12 +21,14 @@ const items = [
   { Item_uuid: 'i-off', Item_name: 'Old', Item_group: 'Commercial Printing', isActive: false },
   { Item_uuid: '', Item_name: 'No uuid', Item_group: 'Commercial Printing' },
   { Item_uuid: 'i-norate', Item_name: 'Letterhead', Item_group: 'Commercial Printing' },
+  { Item_uuid: 'i-byname', Item_name: 'Sticker Sheet', Item_group: 'Commercial Printing' },
 ];
 const rateCards = [
   { rateCard_uuid: 'r1', itemUuid: 'i-flex', pricingType: 'per_sqft', ratePerSqft: 12, minBillingSqft: 10, gstPercent: 18, notes: 'supplier X cost 7' },
   { rateCard_uuid: 'r2', itemUuid: 'i-vc', pricingType: 'slab', minQty: 100, slabs: [
     { minQty: 100, maxQty: 499, ratePerPiece: 1.5 }, { minQty: 500, maxQty: 0, flatPrice: 600 }] },
   { rateCard_uuid: 'r3', itemUuid: 'i-paper', pricingType: 'per_piece', ratePerPiece: 3 },
+  { rateCard_uuid: 'r4', itemUuid: '', itemName: 'sticker sheet', pricingType: 'per_piece', ratePerPiece: 5 },
 ];
 const weddingParent = {
   Item_uuid: 'i-wed', Item_name: 'Wedding Card', Item_group: 'Wedding Stationery',
@@ -43,8 +45,12 @@ const inputs = { groups, items, rateCards, weddingParent };
 test('publishes only finished, active, priced items and imaged wedding designs', () => {
   const c = buildCatalog(inputs);
   const titles = c.products.map((p) => p.title).sort();
-  assert.deepEqual(titles, ['SK (M) 1234', 'Star Flex', 'Visiting Card']);
+  assert.deepEqual(titles, ['SK (M) 1234', 'Star Flex', 'Sticker Sheet', 'Visiting Card']);
   assert.equal(c.skipped.noRateCard, 1);
+  assert.equal(c.skipped.rateCardMatchedByName, 1);
+  assert.equal(c.skipped.weddingArchived, 1);
+  assert.equal(c.skipped.notFinishedItem, 2);
+  assert.equal(c.skipped.weddingDesigns, 3);
   assert.equal(c.skipped.hiddenGroup, 1);
   assert.equal(c.skipped.weddingWithoutImage, 1);
   assert.deepEqual(c.categories.map((x) => x.name), ['Commercial Printing', 'Flex Banners', 'Wedding Stationery']);
@@ -53,7 +59,7 @@ test('publishes only finished, active, priced items and imaged wedding designs',
 
 test('hidden item UUIDs are never published', () => {
   const c = buildCatalog({ ...inputs, hiddenItemUuids: ['i-vc', 'i-wed'] });
-  assert.deepEqual(c.products.map((p) => p.title), ['Star Flex']);
+  assert.deepEqual(c.products.map((p) => p.title), ['Star Flex', 'Sticker Sheet']);
 });
 
 test('product UUIDs are stable across rebuilds', () => {
@@ -159,7 +165,9 @@ test('router returns 503 when off and serves safe data when on', async () => {
   const env = { MIS_CATALOGUE_ENABLED: '1', MIS_DATABASE_URI: 'mongodb://x/MIS', MIS_QUOTE_SECRET: 'k' };
   const on = await serve(createMisCatalogueRouter({ env, connect: async () => fake }));
   const products = await (await fetch(`${on.base}/products?category=g-print`)).json();
-  assert.deepEqual(products.result.map((p) => p.title), ['Visiting Card']);
+  assert.deepEqual(products.result.map((p) => p.title), ['Visiting Card', 'Sticker Sheet']);
+  const status = await (await fetch(`${on.base}/status`)).json();
+  assert.equal(status.products, 4);
   const quote = await (await fetch(`${on.base}/price-quote`, { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ productUuid: products.result[0].productUuid, qty: 200 }) })).json();
   assert.equal(quote.result.total, 300);

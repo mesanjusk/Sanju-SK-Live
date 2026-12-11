@@ -79,24 +79,34 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
     groupByName.set(key(group.Item_group), group);
     groupById.set(categoryId(group), group);
   }
+  // Rate cards link to items by itemUuid; older cards only carry the item
+  // name, so fall back to a case-insensitive itemName match.
   const cardByItem = new Map();
+  const cardByName = new Map();
   for (const card of rateCards) {
-    if (card.isActive === false || !text(card.itemUuid) || (card.weddingCardVariants || []).length) continue;
-    if (!cardByItem.has(text(card.itemUuid))) cardByItem.set(text(card.itemUuid), card);
+    if (card.isActive === false || (card.weddingCardVariants || []).length) continue;
+    if (text(card.itemUuid) && !cardByItem.has(text(card.itemUuid))) cardByItem.set(text(card.itemUuid), card);
+    if (key(card.itemName) && !cardByName.has(key(card.itemName))) cardByName.set(key(card.itemName), card);
   }
 
   const products = [];
-  const skipped = { noItemUuid: 0, noRateCard: 0, hiddenGroup: 0, unknownGroup: 0, weddingWithoutImage: 0, hiddenByOwner: 0 };
+  const skipped = { noItemUuid: 0, notFinishedItem: 0, noRateCard: 0, hiddenGroup: 0, unknownGroup: 0,
+    weddingWithoutImage: 0, weddingArchived: 0, hiddenByOwner: 0, rateCardMatchedByName: 0,
+    weddingItemFound: Boolean(weddingParent), weddingDesigns: (weddingParent?.weddingCardVariants || []).length };
   const weddingItemUuid = weddingParent ? text(weddingParent.Item_uuid || weddingParent.rateCard_uuid) : '';
 
   for (const item of items) {
-    if (!isPublicItem(item)) { if (item && !text(item.Item_uuid)) skipped.noItemUuid += 1; continue; }
+    if (!isPublicItem(item)) {
+      if (item && !text(item.Item_uuid)) skipped.noItemUuid += 1; else skipped.notFinishedItem += 1;
+      continue;
+    }
     if (weddingItemUuid && text(item.Item_uuid) === weddingItemUuid) continue;
     if (hidden.has(text(item.Item_uuid))) { skipped.hiddenByOwner += 1; continue; }
     const group = groupByName.get(key(item.Item_group));
     if (!group) { skipped.unknownGroup += 1; continue; }
     if (HIDDEN_GROUP_TYPES.has(group.groupType)) { skipped.hiddenGroup += 1; continue; }
-    const card = cardByItem.get(text(item.Item_uuid));
+    let card = cardByItem.get(text(item.Item_uuid));
+    if (!card && (card = cardByName.get(key(item.Item_name)))) skipped.rateCardMatchedByName += 1;
     if (!card) { skipped.noRateCard += 1; continue; }
     products.push({
       productUuid: productUuid('item', item.Item_uuid),
@@ -116,7 +126,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
     const group = groupByName.get(key(weddingParent.Item_group || ''));
     const labels = new Map((weddingParent.weddingCardSubcategories || []).map((s) => [text(s.code), text(s.label, 60)]));
     for (const variant of weddingParent.weddingCardVariants || []) {
-      if (variant.isDeleted) continue;
+      if (variant.isDeleted) { skipped.weddingArchived += 1; continue; }
       const images = publicImages(variant.images, variant.imageUrl);
       if (!images.length) { skipped.weddingWithoutImage += 1; continue; }
       const brand = text(variant.brand, 12);

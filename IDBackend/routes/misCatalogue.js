@@ -1,5 +1,6 @@
 // Public, read-only catalogue and price quotes from the live MIS database.
 //
+//   GET  /api/mis-catalogue/status (counts only)
 //   GET  /api/mis-catalogue/categories
 //   GET  /api/mis-catalogue/products?category=&q=&limit=&offset=
 //   GET  /api/mis-catalogue/products/:uuid
@@ -48,6 +49,14 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
     // Fail closed: no partial catalogue, no guessed prices.
     return res.status(503).json({ message: 'Catalogue temporarily unavailable.' });
   };
+
+  // Counts only: how many MIS items were published and why others were not.
+  router.get('/status', async (req, res) => {
+    try {
+      const c = await catalog();
+      return res.json({ products: c.products.length, categories: c.categories.length, skipped: c.skipped });
+    } catch (error) { return fail(res, error); }
+  });
 
   router.get('/categories', async (req, res) => {
     try { return res.json({ result: (await catalog()).categories }); } catch (error) { return fail(res, error); }
