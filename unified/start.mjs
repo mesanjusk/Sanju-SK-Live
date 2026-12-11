@@ -96,6 +96,34 @@ async function startEmbedded() {
     server.listen(port, '0.0.0.0', resolve);
   });
   console.log('Unified Next.js server and storefront API listening on port ' + port);
+  if (hasDatabase && process.env.SK_INITIALIZE_DATABASE === '1') {
+    // Opt-in, repeat-safe initialisation (collections, indexes, role catalogue,
+    // first admin from SK_ADMIN_*). Never deletes. Runs after the server is up
+    // so a permissions problem cannot take the site down.
+    void (async () => {
+      try {
+        const [{ default: mongoose }, { initializeDatabase }, { default: User, hashUserPassword }] = await Promise.all([
+          import('../IDBackend/node_modules/mongoose/index.js'),
+          import('../IDBackend/platform/initialize.js'),
+          import('../IDBackend/models/User.js'),
+        ]);
+        const summary = await initializeDatabase({
+          db: mongoose.connection.db,
+          models: Object.values(mongoose.models),
+          User,
+          hashUserPassword,
+          expectedName: mongoose.connection.db.databaseName,
+        });
+        console.log('SK database initialised: ' + JSON.stringify(summary));
+      } catch (error) {
+        // Never print driver messages: they can include connection details.
+        const reason = error?.code === 13 ? 'the database account cannot create collections or indexes; run npm run db:initialize with a provisioning account'
+          : error?.name === 'AdminConfigError' ? error.message
+          : (error?.name ?? 'Error') + (typeof error?.code === 'number' ? ' ' + error.code : '');
+        console.error('SK database initialisation failed: ' + reason + '. Nothing was deleted.');
+      }
+    })();
+  }
   if(hasDatabase&&process.env.SK_MEDIA_PREFLIGHT==='1'){
     // Explicitly enabled read-only inventory + synthetic storage probe, no legacy deletion.
     void (async()=>{try{

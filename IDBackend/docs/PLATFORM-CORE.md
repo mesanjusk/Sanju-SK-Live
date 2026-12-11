@@ -41,18 +41,26 @@ Indexes are declared in `platform/collections.js` and created only by the initia
 
 ## Initialising a database
 
-Run once per database (repeat-safe; never drops or deletes):
+Repeat-safe; never drops, renames or deletes anything; creates no sample data.
+
+**On Render (no terminal needed):** set `SK_INITIALIZE_DATABASE=1`. On start-up, after the
+site is serving, the app creates missing collections and indexes, writes the role catalogue
+and creates the first administrator from `SK_ADMIN_NAME`, `SK_ADMIN_MOBILE` and
+`SK_ADMIN_PASSWORD` (16+ characters) if no administrator exists. The log line
+`SK database initialised: {...}` reports the database name, created collections and record
+counts. Remove the variable afterwards so the app runs without index rights.
+
+**From a terminal** (with a provisioning account):
 
 ```bash
-SK_PROVISIONING_MONGODB_URI='<provisioning URI naming the database>' \
+SK_PROVISIONING_MONGODB_URI='<connection string>' SK_DATABASE_NAME=sanjusk \
 SK_ADMIN_NAME='<name>' SK_ADMIN_MOBILE='<10-digit mobile>' SK_ADMIN_PASSWORD='<16+ characters>' \
 npm run db:initialize --prefix IDBackend
 ```
 
-* The URI must name the database explicitly. The expected name is `SK_DATABASE_NAME`
-  (default `sanjusk_fresh`, the database the live site uses today).
-* Use an account with index rights for this; the running app should use a read/write-only account.
-* The first administrator is created only if no administrator exists. There is no default password.
+**Choosing the database:** `SK_DATABASE_NAME` (for example `sanjusk`) replaces the database
+path in the connection string for every module (Mongoose, Calendar, Prisma). Without it the
+connection string must name `sanjusk_fresh`.
 
 ## Roles and permissions
 

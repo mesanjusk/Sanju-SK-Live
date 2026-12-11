@@ -17,5 +17,8 @@ services:
         value: "1"
       - key: SK_STORE_RUNTIME
         value: fresh
+      # Selects the database regardless of the path in MONGODB_URI.
+      - key: SK_DATABASE_NAME
+        value: sanjusk
       - key: NEXT_TELEMETRY_DISABLED
         value: "1"

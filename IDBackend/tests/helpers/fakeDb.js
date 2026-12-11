@@ -62,9 +62,14 @@ class Collection {
   find(filter, options = {}) {
     return new Cursor(this.docs.filter(d => matches(d, filter)).map(d => project(d, options.projection)));
   }
-  async updateOne(filter, update) {
+  async updateOne(filter, update, options = {}) {
     const doc = this.docs.find(d => matches(d, filter));
-    if (!doc) return { matchedCount: 0, modifiedCount: 0 };
+    if (!doc) {
+      if (!options.upsert) return { matchedCount: 0, modifiedCount: 0, upsertedCount: 0 };
+      const plain = Object.fromEntries(Object.entries(filter).filter(([, v]) => v === null || typeof v !== 'object'));
+      await this.insertOne({ ...plain, ...(update.$setOnInsert ?? {}), ...(update.$set ?? {}) });
+      return { matchedCount: 0, modifiedCount: 0, upsertedCount: 1 };
+    }
     const next = structuredClone(doc);
     for (const [k, v] of Object.entries(update.$set ?? {})) next[k] = v;
     for (const k of Object.keys(update.$unset ?? {})) delete next[k];
