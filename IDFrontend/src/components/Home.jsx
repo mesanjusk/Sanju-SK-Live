@@ -545,7 +545,7 @@ export default function Home() {
             <FAQSection />
             <LocalContactFooter />
             <div className="sk-store-footer-bottom">
-              <span>© SANJU SK Digital, Gondia, Maharashtra · Since 2006 · <a href="/order-information">Ordering &amp; privacy information</a></span>
+              <span>© SANJU SK Digital, Gondia, Maharashtra · Since 2006 · <a href="/order-information">Ordering information</a> · <a href="/order-information#analytics-preferences">Privacy choices</a></span>
             </div>
           </div>
         </details>

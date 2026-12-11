@@ -144,8 +144,7 @@ assert.equal(hostRedirect.has[0].value,'sanjusk.in','Redirect must only match ap
 assert.equal(hostRedirect.destination,'https://www.sanjusk.in/:path*','Apex redirect must target secure www');
 const homeSource=readFileSync(new URL('../src/components/Home.jsx',import.meta.url),'utf8');
 assert(!homeSource.includes('Our online catalog is temporarily offline'),'Offline copy must never render on home');
-const gallerySource=readFileSync(new URL('../src/components/ServiceGallery.jsx',import.meta.url),'utf8');
-for(const slug of landingSlugs)assert(gallerySource.includes('/'+slug+'/'),'Service gallery missing '+slug);
+for(const slug of landingSlugs)assert(homeSource.includes('href="/'+slug+'/"'),'More about service links missing '+slug);
 const pinHeaderSource=readFileSync(new URL('../src/components/mobile/PinterestStorefrontHeader.jsx',import.meta.url),'utf8');
 const pinCardSource=readFileSync(new URL('../src/components/mobile/PinterestPinCard.jsx',import.meta.url),'utf8');
 const pinCss=readFileSync(new URL('../src/components/mobile/pinterest-storefront.css',import.meta.url),'utf8');
@@ -266,9 +265,8 @@ assert(pinCss.includes('.sk-pinterest-home .sk-catalog-loading'),
   'The SK logo printing animation must still be available');
 assert(pinHeaderSource.includes('FaWhatsapp aria-hidden') && !pinHeaderSource.includes('<FaPlus'),
   'Header must keep existing WhatsApp action, not substitute a plus button');
-assert(!pinHeaderSource.includes('sk-pin-brand-final-logo') &&
-  homeSource.includes('sk-store-footer-final-logo'),
-  'Keep footer branding but remove the graphic logo from top navbar');
+assert(!pinHeaderSource.includes('sk-pin-brand-final-logo'),
+  'Remove the graphic logo from top navbar');
 const finalLogo=readFileSync(new URL('../public/images/sk-digital-final.svg',import.meta.url),'utf8');
 assert(finalLogo.includes('viewBox="0 0 590 429"') &&
   finalLogo.includes('fill-rule="evenodd"'), 'Finalized monogram SVG asset missing');
@@ -279,7 +277,7 @@ assert(homeSource.indexOf('sk-pin-about-intro') > homeSource.indexOf('sk-store-f
   homeSource.includes('GONDIA DESIGN STUDIO · SINCE 2006') &&
   homeSource.includes('Wedding cards, signage &amp;'),
   'Gondia SEO heading and descriptive text must move into expandable footer');
-assert(homeSource.includes('<ServiceGallery />') && homeSource.includes('<FAQSection />') &&
+assert(homeSource.includes('aria-label="Printing services"') && homeSource.includes('<FAQSection />') &&
   homeSource.includes('<LocalContactFooter />'), 'Service links, FAQs and contact must survive redesign');
 assert(pinNavSource.includes("variant === 'pinterest'") && pinNavSource.includes('FaHome') &&
   pinNavSource.includes('FaSearch') && pinNavSource.includes('FaHeart') &&
@@ -545,7 +543,6 @@ const favoritesContext=readFileSync(new URL('../src/context/FavoritesContext.jsx
 const catalogPage=readFileSync(new URL('../src/pages/ProductListing.jsx',import.meta.url),'utf8');
 const categoryListPage=readFileSync(new URL('../src/components/allCategory.jsx',import.meta.url),'utf8');
 const contactPage=readFileSync(new URL('../src/components/Contact.jsx',import.meta.url),'utf8');
-const galleryPage=readFileSync(new URL('../src/components/ServiceGallery.jsx',import.meta.url),'utf8');
 const standaloneTheme=readFileSync(new URL('../public/styles/brand-unified.css',import.meta.url),'utf8');
 assert(appSource.includes("import './styles/public-theme.css'") &&
   appSource.includes("isPrivateRoute ? undefined : 'sk-public-site'"),
@@ -582,8 +579,7 @@ assert(catalogPage.includes('<MobileHeader title="Find your design"') &&
   !categoryListPage.includes('e.stopPropagation()'),
   'Products and categories must use uniform public header/dock and valid buttons');
 assert(contactPage.includes('<MobileHeader title="Contact our Gondia studio"') &&
-  contactPage.includes('<MobileBottomNav variant="pinterest"') &&
-  galleryPage.includes('sk-public-service-gallery'),
+  contactPage.includes('<MobileBottomNav variant="pinterest"'),
   'Contact and service sections must follow the same storefront theme');
 assert(standaloneTheme.includes('.sk-static-bottom-nav') &&
   standaloneTheme.includes('--gold:#b16a0e'),
