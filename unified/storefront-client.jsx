@@ -1,4 +1,4 @@
 'use client';
 import dynamic from 'next/dynamic';
-const Shop=dynamic(()=>import('../../shop/Root'),{ssr:false,loading:()=> <main style={{padding:30}}>Loading SK Digital designs…</main>});
+const Shop=dynamic(()=>import('../../shop/Root'),{ssr:false,loading:()=>null});
 export default function StorefrontClient(){return <Shop/>}

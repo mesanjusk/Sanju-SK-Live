@@ -5,7 +5,7 @@ import path from 'node:path';
 import imageRoutes from './routes/imageRoutes.js';
 import assetRoutes from './routes/assetRoutes.js';
 import mediaMaintenance from './routes/mediaMaintenance.js';
-import listingRoutes from './routes/listing.js';
+import listingRoutes, { afterCatalogWrite } from './routes/listing.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import subcategoryRoutes from './routes/subcategoryRoutes.js';
 import titleRoutes from './routes/titleRoutes.js';
@@ -36,6 +36,7 @@ import mongoose from 'mongoose';
 import Listing from './models/Listing.js';
 import CommerceOrder from './models/Order.js';
 import { createPlatformRouter } from './platform/router.js';
+import { createProductCatalogueRouter } from './routes/productCatalogue.js';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
 import cloudinary from './utils/cloudinary.js';
@@ -119,6 +120,13 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use('/api/calendar-auth',calendarAuthRoutes);
   app.use('/api/pdf-studio-auth',pdfStudioAuth);
   // Platform core: SK Design Studio, unified orders, print planning, RBAC.
+  app.use('/api/platform/catalogue', createProductCatalogueRouter({
+    verify: verifyToken,
+    getDb: () => mongoose.connection.db,
+    toId: id => new mongoose.Types.ObjectId(String(id)),
+    newId: () => new mongoose.Types.ObjectId(),
+    onCatalogWrite: afterCatalogWrite,
+  }));
   app.use('/api/platform', createPlatformRouter({
     verify: verifyToken,
     getDb: () => mongoose.connection.db,

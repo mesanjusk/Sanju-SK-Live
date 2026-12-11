@@ -40,7 +40,7 @@ import LeadsManager from '../pages/admin/LeadsManager';
 import InboxManager from '../pages/admin/InboxManager';
 import VideoManager from '../pages/admin/VideoManager';
 import OrdersManager from '../pages/admin/OrdersManager';
-import CreateListing from './CreateListing';
+const ProductCatalogue = lazy(() => import('../admin/productForm/ProductCatalogue'));
 import AdminWorkspaceFrame, { EMBEDDED_ADMIN } from './AdminWorkspaceFrame';
 import CalendarWorkspace from './CalendarWorkspace';
 import TemplateStudio from '../pages/admin/TemplateStudio';
@@ -176,7 +176,7 @@ export default function AdminDashboard() {
       case 'payments':      return <Suspense fallback={<CircularProgress size={24} aria-label="Loading payments" />}><WorkspacePayments /></Suspense>;
       case 'media-library': return <Suspense fallback={<CircularProgress size={24} aria-label="Loading media library" />}><MediaLibrary canEditMetadata={userRole === 'admin'} /></Suspense>;
       case 'media-maintenance': return <MediaMaintenance/>;
-      case 'listings':      return <CreateListing canConfigureCalendarLinks={userRole==='admin'} />;
+      case 'listings':      return <Suspense fallback={<CircularProgress size={24} aria-label="Loading products" />}><ProductCatalogue canConfigureCalendarLinks={userRole==='admin'} /></Suspense>;
       case 'videos':        return <VideoManager />;
       case 'categories':    return <CategoryManager />;
       case 'subcategories': return <SubcategoryManager />;

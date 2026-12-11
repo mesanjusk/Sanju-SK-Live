@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { FaArrowRight, FaChevronDown, FaPlay } from 'react-icons/fa';
+import { FaChevronDown } from 'react-icons/fa';
 import api from '../api';
 import {trackAnalyticsEvent} from '../hooks/useAnalytics';
 import seo from '../config/local-seo.json';
@@ -13,13 +13,12 @@ import {freshFeedSeed,getDesignInterests,rankDesigns,productId,categoryId} from 
 import './mobile/festive-home.css';
 import './mobile/pinterest-storefront.css';
 import {orderStoreCategories,landingKeyword} from './mobile/categoryOrder.mjs';
-import VideoFeedCard from './mobile/VideoFeedCard';
 import MobileBottomNav from './mobile/MobileBottomNav';
 import PinterestFeedLoading from './mobile/PinterestFeedLoading';
 import FAQSection from './FAQSection';
 import LocalContactFooter from './LocalContactFooter';
-import ServiceGallery from './ServiceGallery';
 import {useSupplementalCatalogue} from './mobile/supplementalCatalogue';
+import { hideSplash } from '../splash/splash';
 import {filterSupplementalCards} from './mobile/catalogueFilter.mjs';
 
 const idOf = (value) => String(value?._id || value?.category_uuid || value || '');
@@ -96,7 +95,6 @@ export default function Home() {
         {replace:true});
     }
   }, [location.search, navigate]);
-  const [showVideos, setShowVideos] = useState(false);
   const [showBottomNav, setShowBottomNav] = useState(true);
   const deferredSearch = useDeferredValue(searchTerm);
   const supplementalCatalogue = useSupplementalCatalogue();
@@ -274,6 +272,8 @@ export default function Home() {
   const catalogLoaded = catalogStatus.listings === 'ready' && catalogReady;
   const catalogFailed = catalogStatus.listings === 'error' || catalogStatus.categories === 'error';
   const catalogPending = catalogStatus.listings === 'loading' || catalogStatus.categories === 'loading';
+  // Customers see only the splash screen until the Pinterest feed has its first designs (or failed to load).
+  useEffect(() => { if (catalogLoaded || (catalogFailed && !catalogPending)) hideSplash(); }, [catalogLoaded, catalogFailed, catalogPending]);
   const retryCatalog = () => {
     clearCatalogCache();
     setSelectedCategory(null);
@@ -528,61 +528,25 @@ export default function Home() {
             <FaChevronDown aria-hidden="true" className="sk-store-footer-chevron" />
           </summary>
           <div className="sk-store-footer-expanded">
-            <section className="sk-pin-about-intro" aria-label="About our Gondia printing studio">
+            {/* Search-engine information only: who we are, what we make, where, FAQs and contact details. */}
+            <section className="sk-pin-about-intro" aria-label="About SANJU SK Digital">
               <p className="sk-pin-kicker">GONDIA DESIGN STUDIO · SINCE 2006</p>
               <h1>Wedding cards, signage &amp; <em>flex printing in Gondia.</em></h1>
-              <p>Laser-cut wedding invitations, 3D LED acrylic signs, corporate awards and banners — designed for Gondia and delivered across nearby cities.</p>
-              <a href={'https://wa.me/' + whatsappNumber + '?text=' +
-                encodeURIComponent('Hi SANJU SK Digital, please share a quotation for custom printing.')}>
-                Request a custom quote <FaArrowRight aria-hidden="true"/>
-              </a>
+              <p>SANJU SK Digital (Mahi Creation) designs and prints laser-cut wedding invitations, 3D LED acrylic signs,
+                trophies and corporate awards, and flex banners in Gondia, Maharashtra, for customers in Gondia,
+                Nagpur, Balaghat and nearby cities.</p>
             </section>
-        <div className="sk-store-footer-heading">
-          <img className="sk-store-footer-final-logo" src="/images/sk-digital-final.svg"
-            alt="SK Digital logo" width="65" height="47" loading="lazy" />
-          <div>
-            <p className="sk-store-footer-brand">SANJU SK Digital <span>· Mahi Creation</span></p>
-            <p className="sk-store-footer-caption">Personalised printing & gifting from Gondia, Maharashtra</p>
-          </div>
-        </div>
-        <nav className="sk-footer-quick-links" aria-label="Popular printing services">
-          <a href="/wedding-card-printing-gondia/">Wedding cards</a>
-          <a href="/3d-led-sign-boards-gondia/">3D signs</a>
-          <a href="/custom-trophies-awards-gondia/">Awards</a>
-          <a href="/flex-banner-printing-gondia/">Flex printing</a>
-          <a href="/track-order">Track order</a>
-          <a href="/order-information">Ordering information</a>
-          <a href="/order-information#analytics-preferences">
-            Analytics preferences
-          </a>
-        </nav>
-            <ServiceGallery />
-            {videos.length > 0 && (
-              <section className="sk-store-footer-video" aria-label="Latest design videos">
-                <button type="button" onClick={() => setShowVideos(v => !v)}
-                  aria-expanded={showVideos} className="sk-store-footer-video-toggle">
-                  <span><FaPlay aria-hidden="true" /> Watch recent design videos</span>
-                  <FaChevronDown aria-hidden="true" className={showVideos ? 'rotate-180' : ''} />
-                </button>
-                {showVideos && (
-                  <div className="sk-store-footer-video-list">
-                    {videos.slice(0, 2).map(video => <VideoFeedCard key={video._id} video={video} />)}
-                  </div>
-                )}
-              </section>
-            )}
-            <section className="sk-store-footer-info" aria-label="Services and ordering guidance">
-              <h2>Custom printing, made easy</h2>
-              <p>Browse our real product photos, share a design on WhatsApp and tell us the quantity,
-                size and deadline. We prepare a quotation and confirm the artwork before production.</p>
-              <p>Visit our Gondia studio or enquire from Nagpur, Balaghat and nearby cities.</p>
-              <a href="/contact">Contact our Gondia studio <FaArrowRight aria-hidden="true" /></a>
-            </section>
+            <nav className="sk-footer-quick-links" aria-label="Printing services">
+              <a href="/wedding-card-printing-gondia/">Wedding card printing in Gondia</a>
+              <a href="/3d-led-sign-boards-gondia/">3D LED sign boards in Gondia</a>
+              <a href="/custom-trophies-awards-gondia/">Custom trophies &amp; awards in Gondia</a>
+              <a href="/flex-banner-printing-gondia/">Flex banner printing in Gondia</a>
+            </nav>
             <FAQSection />
             <LocalContactFooter />
-        <div className="sk-store-footer-bottom">
-          <span>Made with ♥ in Gondia, Maharashtra · Since 2006</span>
-        </div>
+            <div className="sk-store-footer-bottom">
+              <span>© SANJU SK Digital, Gondia, Maharashtra · Since 2006 · <a href="/order-information">Ordering &amp; privacy information</a></span>
+            </div>
           </div>
         </details>
       </footer>

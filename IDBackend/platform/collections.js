@@ -41,7 +41,7 @@ export const PLATFORM_COLLECTIONS = Object.freeze([
   },
   {
     logical: 'products', name: 'listings', uuid: 'productUuid', model: true,
-    indexes: [{ key: { published: 1, active: 1, createdAt: -1 } }],
+    indexes: [{ key: { published: 1, active: 1, createdAt: -1 } }, partialUnique('sku')],
   },
   {
     logical: 'media_assets', name: 'assets', uuid: 'assetUuid',

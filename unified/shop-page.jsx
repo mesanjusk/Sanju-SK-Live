@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { publicListing, snapshotDb } from '@/lib/sk-snapshot.mjs';
 import { privatePaths, storefrontOrigin } from '../../sk-runtime-mode.mjs';
 import StorefrontClient from '../storefront-client';
+import Splash from '@/shop/splash/Splash';
 
 export const dynamic = 'force-dynamic';
 const storeName = 'SANJU SK Digital – Mahi Creation';
@@ -40,6 +41,7 @@ export default async function Page({ params }) {
   if (product === null) notFound();
   return (
     <>
+      <Splash />
       {product && <noscript><main><h1>{product.title}</h1><p>{product.description}</p></main></noscript>}
       <StorefrontClient />
     </>

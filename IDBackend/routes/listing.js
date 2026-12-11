@@ -31,7 +31,7 @@ async function ensureCatalogVersion(){
  const revision=await readCatalogCacheRevision();
  if(observedCatalogRevision!==revision){observedCatalogRevision=revision;invalidate();}
 }
-async function afterCatalogWrite(){
+export async function afterCatalogWrite(){
  invalidate();
  try{observedCatalogRevision=await bumpCatalogCacheRevision();}
  catch(error){console.error('Catalog revision bump failed after successful mutation',error);}

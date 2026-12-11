@@ -5,7 +5,7 @@ const entries = (visibility, urls=[], ids=[], binary=[]) => ({visibility, urls, 
 export const scopes = {
   library: {
     assets: entries('mixed',['originalUrl']),
-    listings: entries('public',['images[]'],['imageAssetIds[]']),
+    listings: entries('public',['images[]','displayMedia[].url','templateMedia[].url'],['imageAssetIds[]']),
     images: entries('public',['url'],['assetId','public_id']),
     videos: entries('public',['videoUrl','posterUrl'],['assetId','cloudinaryPublicId']),
     banners: entries('public',['imageUrl'],['assetId','public_id']),
