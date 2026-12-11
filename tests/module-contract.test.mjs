@@ -109,3 +109,28 @@ test('public Calendar requires a current review before exposing the explicit Wha
  assert.match(source,/aria-label="Calendar page"/);
  assert.doesNotMatch(source,/customer\/order|window\.location|fetch\(/);
 });
+
+test('SK_DATABASE_NAME selects the database without exposing or changing credentials', async () => {
+  const { configureSharedDatabase, withDatabaseName } = await import('../unified/shared-database.mjs');
+  const cases = [
+    ['mongodb+srv://u:p%2Fw@cluster0.abc.mongodb.net/sanjusk_fresh?retryWrites=true&w=majority', 'mongodb+srv://u:p%2Fw@cluster0.abc.mongodb.net/sanjusk?retryWrites=true&w=majority'],
+    ['mongodb+srv://u:p@cluster0.abc.mongodb.net/?retryWrites=true', 'mongodb+srv://u:p@cluster0.abc.mongodb.net/sanjusk?retryWrites=true'],
+    ['mongodb+srv://u:p@cluster0.abc.mongodb.net', 'mongodb+srv://u:p@cluster0.abc.mongodb.net/sanjusk'],
+    ['mongodb://h1:27017,h2:27017/old?replicaSet=rs0', 'mongodb://h1:27017,h2:27017/sanjusk?replicaSet=rs0'],
+    ['mongodb://localhost/sanjusk_fresh', 'mongodb://localhost/sanjusk'],
+  ];
+  for (const [from, to] of cases) assert.equal(withDatabaseName(from, 'sanjusk'), to);
+  assert.throws(() => withDatabaseName('mongodb://localhost/x', 'bad name'), /not a valid database name/);
+
+  class DatabaseClient {
+    constructor(uri) { this.options = { dbName: uri.replace(/^.*?:\/\/[^/]*\/?/, '').split('?')[0] || 'test' }; }
+  }
+  const env = { MONGODB_URI: 'mongodb+srv://u:p@cluster0.abc.mongodb.net/sanjusk_fresh?w=majority', SK_DATABASE_NAME: 'sanjusk' };
+  const { databaseName } = configureSharedDatabase(env, DatabaseClient, true);
+  assert.equal(databaseName, 'sanjusk');
+  for (const key of ['MONGODB_URI', 'DATABASE_URL', 'MONGO_URI', 'SK_SNAPSHOT_URI']) {
+    assert.equal(env[key], 'mongodb+srv://u:p@cluster0.abc.mongodb.net/sanjusk?w=majority');
+  }
+  assert.equal(env.MONGODB_DB, 'sanjusk');
+  assert.throws(() => configureSharedDatabase({ MONGODB_URI: 'mongodb://h/x', SK_DATABASE_NAME: 'a/b' }, DatabaseClient, true), /not a valid database name/);
+});

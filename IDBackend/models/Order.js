@@ -16,6 +16,14 @@ const historyEntry=new mongoose.Schema({
 },{_id:false});
 const OrderSchema=new mongoose.Schema({
   orderUuid: {type:String,immutable:true},
+  // Human-readable reference shown to customers and staff (SK-YYMMDD-XXXXX).
+  orderNumber:{type:String,immutable:true},
+  // Retry-safe creation: the same client attempt never makes two orders.
+  idempotencyKey:{type:String,immutable:true,select:false},
+  productKind:{type:String,enum:['physical','digital','hybrid'],default:'physical'},
+  variantCode:{type:String,default:''},
+  deliveryMethod:{type:String,enum:['pickup','courier','digital','whatsapp',''],default:''},
+  designDocumentHash:{type:String,immutable:true},
   productUuid:{type:String,immutable:true},
   templateUuid:{type:String,immutable:true},
   designUuid:{type:String,immutable:true},
@@ -81,6 +89,8 @@ OrderSchema.pre('validate',function(next){
   next();
 });
 OrderSchema.index({orderUuid:1},{unique:true,sparse:true});
+OrderSchema.index({orderNumber:1},{unique:true,partialFilterExpression:{orderNumber:{$type:'string'}}});
+OrderSchema.index({idempotencyKey:1},{unique:true,partialFilterExpression:{idempotencyKey:{$type:'string'}}});
 OrderSchema.index({createdAt:-1,workflowStatus:1});
 OrderSchema.index({trackingTokenHash:1},{sparse:true});
 OrderSchema.index({browserQuoteRequestKey:1},{name:quoteRequestIndex,sparse:true,unique:true});

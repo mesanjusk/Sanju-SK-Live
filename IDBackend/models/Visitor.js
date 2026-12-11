@@ -24,7 +24,10 @@ const VisitorSchema=new mongoose.Schema({
   networkType:{type:String,enum:['slow-2g','2g','3g','4g','unknown'],default:'unknown'},
   country:{type:String,default:''},
   createdAt:{type:Date,default:Date.now}
-},{versionKey:false,strict:true});
+},{versionKey:false,strict:true,
+  // 'isNew' is an existing stored analytics field (first visit). Renaming it would split
+  // reporting history; the warning is silenced deliberately and behaviour is unchanged.
+  suppressReservedKeysWarning:true});
 
 VisitorSchema.index({createdAt:-1});
 VisitorSchema.index({event:1,createdAt:-1});

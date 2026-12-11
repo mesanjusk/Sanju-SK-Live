@@ -3,11 +3,14 @@ export const ROLE_DEFAULTS = {
   manager: { canViewDashboard: true, canViewAnalytics: true, canManageProducts: true, canManageOrders: true, canManageCategories: true, canManageBanners: true, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: true, canManageWeddingPdfStudio: false, canManageInvitationStudio: false, canReviewCalendarArtwork: false },
   staff:   { canViewDashboard: true, canViewAnalytics: false, canManageProducts: false, canManageOrders: true, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false, canReviewCalendarArtwork: false },
   sales:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: true, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false, canReviewCalendarArtwork: false },
+  designer:   { canViewDashboard: true, canViewAnalytics: false, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false, canReviewCalendarArtwork: false },
+  production: { canViewDashboard: true, canViewAnalytics: false, canManageProducts: false, canManageOrders: true, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false, canReviewCalendarArtwork: false },
+  accounts:   { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false, canReviewCalendarArtwork: false },
   viewer:  { canViewDashboard: true, canViewAnalytics: true, canManageProducts: false, canManageOrders: false, canManageCategories: false, canManageBanners: false, canManageLeads: false, canManageUsers: false, canManageSettings: false, canManageWhatsApp: false, canManageWeddingPdfStudio: false, canManageInvitationStudio: false, canReviewCalendarArtwork: false },
 };
 
 const studioPermissionKeys = ['canManageWeddingPdfStudio', 'canManageInvitationStudio', 'canReviewCalendarArtwork'];
-const canReceiveStudioGrant = role => role === 'manager' || role === 'staff';
+const canReceiveStudioGrant = role => ['manager', 'staff', 'designer', 'production'].includes(role);
 
 export function canAccessWorkspaceStudio(account, permission) {
   if (!studioPermissionKeys.includes(permission) || !account || account.isActive === false) return false;

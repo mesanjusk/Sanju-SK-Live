@@ -430,9 +430,9 @@ router.patch('/:id',staff,async(req,res)=>{
       // Internal planning must not emit a customer or MIS event.
       return res.json({order:productionOrderView(order,req.user)});
     }else if(action==='workflow'){
-      if(requiresCurrentPrintApproval(value)&&!hasCurrentApprovedProof(order))
+      if((requiresCurrentPrintApproval(value)||(order.productKind==='digital'&&value==='ready'))&&!hasCurrentApprovedProof(order))
         return res.status(409).json({message:printApprovalConflict});
-      if(!canMoveOrder(order.workflowStatus,value,order.artworkStatus))
+      if(!canMoveOrder(order.workflowStatus,value,order.artworkStatus,order.productKind))
         return res.status(409).json({message:'Invalid next production step.'});
       const reopened=revokeProofForDesign(order,value);
       order.workflowStatus=value;

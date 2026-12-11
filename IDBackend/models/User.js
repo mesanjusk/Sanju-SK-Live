@@ -24,7 +24,11 @@ const UsersSchema = new mongoose.Schema({
   usernameKey:   { type: String, unique: true, sparse: true, select: false },
   Password:      { type: String, required: true },
   Mobile_number: { type: Number, required: true, unique: true },
-  role:          { type: String, enum: ['admin', 'manager', 'staff', 'sales', 'viewer'], default: 'admin' },
+  role:          { type: String, enum: ['admin', 'manager', 'designer', 'production', 'staff', 'sales', 'accounts', 'viewer'], default: 'admin' },
+  // Granular platform permissions added to / removed from the role (platform/permissions.js).
+  grants:        { type: [String], default: undefined },
+  denies:        { type: [String], default: undefined },
+  isActive:      { type: Boolean },
   permissions:   { type: permissionsSchema, default: () => ({ ...ROLE_DEFAULTS.admin }) },
 });
 
