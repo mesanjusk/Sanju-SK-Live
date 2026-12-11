@@ -35,7 +35,10 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       loading = (async () => {
         const mis = await connect({ env, mongoose });
         const hiddenItemUuids = String(env.MIS_HIDDEN_ITEM_UUIDS || '').split(',');
-        const value = buildCatalog({ ...(await loadMisCatalogInputs(mis)), hiddenItemUuids });
+        // On unless set to 0: show items without a rate card as "price on
+        // request" and wedding designs without a photo with a placeholder.
+        const value = buildCatalog({ ...(await loadMisCatalogInputs(mis)), hiddenItemUuids,
+          publishUnpriced: env.MIS_SHOW_UNPRICED !== '0', publishWithoutImage: env.MIS_SHOW_WITHOUT_IMAGE !== '0' });
         value.byUuid = new Map(value.products.map((p) => [p.productUuid, p]));
         cache = { at: now().getTime(), value };
         return value;
@@ -91,6 +94,7 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       const product = (await catalog()).byUuid.get(String(body.productUuid || ''));
       if (!product) return res.status(404).json({ message: 'Product not found.' });
       const quote = priceQuote(product, body, { secret: env.MIS_QUOTE_SECRET, now: now() });
+      if (quote.priceOnRequest) return res.status(409).json({ message: quote.error, priceOnRequest: true });
       if (quote.error) return res.status(400).json({ message: quote.error });
       return res.json({ result: quote });
     } catch (error) { return fail(res, error); }

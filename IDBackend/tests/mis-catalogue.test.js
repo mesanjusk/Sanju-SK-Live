@@ -162,7 +162,7 @@ test('router returns 503 when off and serves safe data when on', async () => {
 
   const fake = { find: async (name) => ({ itemgroups: groups, items, ratecards: rateCards })[name],
     findOne: async (name, filter) => (name === 'items' && String(filter.Item_name).includes('wedding') ? weddingParent : null) };
-  const env = { MIS_CATALOGUE_ENABLED: '1', MIS_DATABASE_URI: 'mongodb://x/MIS', MIS_QUOTE_SECRET: 'k' };
+  const env = { MIS_CATALOGUE_ENABLED: '1', MIS_DATABASE_URI: 'mongodb://x/MIS', MIS_QUOTE_SECRET: 'k', MIS_SHOW_UNPRICED: '0', MIS_SHOW_WITHOUT_IMAGE: '0' };
   const on = await serve(createMisCatalogueRouter({ env, connect: async () => fake }));
   const products = await (await fetch(`${on.base}/products?category=g-print`)).json();
   assert.deepEqual(products.result.map((p) => p.title), ['Visiting Card', 'Sticker Sheet']);
@@ -190,3 +190,20 @@ const PINNED = {
   rateCardPricing: '6525ed987e389446c20a36b4fb965885e34a4faaad42f24f79841401354b98ca',
   weddingCardPricing: '0b70aa160aabf50cd1847cf48f612da9ab02e41301a4d2bb13ae8c7deb8cea50',
 };
+
+test('optional publishing of unpriced items and imageless wedding designs', () => {
+  const c = buildCatalog({ ...inputs, publishUnpriced: true, publishWithoutImage: true });
+  const letterhead = c.products.find((p) => p.title === 'Letterhead');
+  assert.equal(letterhead.kind, 'price_on_request');
+  assert.equal(toPublicProduct(letterhead).priceOnRequest, true);
+  assert.equal(letterhead.startingPrice, null);
+  assert.match(priceQuote(letterhead, { qty: 10 }).error, /priced on request/);
+  const blank = c.products.find((p) => p.title === 'SK (M) 9999');
+  assert.equal(toPublicProduct(blank).imagePlaceholder, true);
+  assert.ok(priceQuote(blank, { qty: 100 }).total > 0);
+  // Raw materials, inactive and archived records still never appear.
+  assert.ok(!c.products.some((p) => ['Art Paper', 'Ink', 'Old', 'SK (M) 5555'].includes(p.title)));
+  assert.equal(c.skipped.unpricedPublished, 1);
+  assert.equal(c.skipped.withoutImagePublished, 1);
+  for (const p of c.products) assert.doesNotMatch(JSON.stringify(toPublicProduct(p)), /originalPrice|markup|_source|notes/);
+});

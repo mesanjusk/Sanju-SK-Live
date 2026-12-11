@@ -70,7 +70,11 @@ function startingPrice(card) {
 //   raw materials, consumables or outsourced work;
 // - non-archived Wedding Card designs that have at least one image.
 // Items listed in hiddenItemUuids are never published.
-function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent = null, hiddenItemUuids = [] }) {
+// publishUnpriced: finished items with no rate card appear as "price on
+// request" (no price shown). publishWithoutImage: wedding designs with no
+// photo appear with imagePlaceholder: true. Both only use selling data.
+function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent = null, hiddenItemUuids = [],
+  publishUnpriced = false, publishWithoutImage = false }) {
   const hidden = new Set(hiddenItemUuids.map((v) => text(v)).filter(Boolean));
   const groupByName = new Map();
   const groupById = new Map();
@@ -92,6 +96,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
   const products = [];
   const skipped = { noItemUuid: 0, notFinishedItem: 0, noRateCard: 0, hiddenGroup: 0, unknownGroup: 0,
     weddingWithoutImage: 0, weddingArchived: 0, hiddenByOwner: 0, rateCardMatchedByName: 0,
+    unpricedPublished: 0, withoutImagePublished: 0,
     weddingItemFound: Boolean(weddingParent), weddingDesigns: (weddingParent?.weddingCardVariants || []).length };
   const weddingItemUuid = weddingParent ? text(weddingParent.Item_uuid || weddingParent.rateCard_uuid) : '';
 
@@ -107,7 +112,25 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
     if (HIDDEN_GROUP_TYPES.has(group.groupType)) { skipped.hiddenGroup += 1; continue; }
     let card = cardByItem.get(text(item.Item_uuid));
     if (!card && (card = cardByName.get(key(item.Item_name)))) skipped.rateCardMatchedByName += 1;
-    if (!card) { skipped.noRateCard += 1; continue; }
+    if (!card && !publishUnpriced) { skipped.noRateCard += 1; continue; }
+    if (!card) {
+      skipped.unpricedPublished += 1;
+      products.push({
+        productUuid: productUuid('item', item.Item_uuid),
+        kind: 'price_on_request',
+        itemUuid: text(item.Item_uuid),
+        title: text(item.Item_name),
+        slug: slugify(item.Item_name),
+        categoryId: categoryId(group),
+        images: [],
+        imagePlaceholder: true,
+        priceOnRequest: true,
+        startingPrice: null,
+        pricing: { pricingType: 'on_request', unit: text(item.unit, 20) || 'Nos', minQty: 1 },
+        _source: {},
+      });
+      continue;
+    }
     products.push({
       productUuid: productUuid('item', item.Item_uuid),
       kind: 'rate_card',
@@ -116,6 +139,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
       slug: slugify(item.Item_name),
       categoryId: categoryId(group),
       images: [],
+      imagePlaceholder: true,
       startingPrice: startingPrice(card),
       pricing: publicRateCard(card),
       _source: { card },
@@ -128,7 +152,8 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
     for (const variant of weddingParent.weddingCardVariants || []) {
       if (variant.isDeleted) { skipped.weddingArchived += 1; continue; }
       const images = publicImages(variant.images, variant.imageUrl);
-      if (!images.length) { skipped.weddingWithoutImage += 1; continue; }
+      if (!images.length && !publishWithoutImage) { skipped.weddingWithoutImage += 1; continue; }
+      if (!images.length) skipped.withoutImagePublished += 1;
       const brand = text(variant.brand, 12);
       const code = text(variant.code, 5);
       const quote = calculateWeddingQuote(variant, 100);
@@ -140,6 +165,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
         slug: slugify(`${brand}-${code}`),
         categoryId: group ? categoryId(group) : 'wedding-cards',
         images,
+        imagePlaceholder: !images.length,
         brand,
         code,
         startingPrice: quote.error ? null : quote.discountedUnitPrice,
@@ -183,7 +209,9 @@ function toPublicProduct(product) {
   const out = {
     productUuid: product.productUuid, kind: product.kind, itemUuid: product.itemUuid,
     title: product.title, slug: product.slug, categoryId: product.categoryId,
-    images: product.images, startingPrice: product.startingPrice, pricing: product.pricing,
+    images: product.images, imagePlaceholder: Boolean(product.imagePlaceholder),
+    priceOnRequest: Boolean(product.priceOnRequest),
+    startingPrice: product.startingPrice, pricing: product.pricing,
   };
   if (product.kind === 'wedding_card') { out.brand = product.brand; out.code = product.code; }
   return out;
@@ -273,6 +301,7 @@ function verifyQuoteToken(token, secret, now = Date.now()) {
 }
 
 function priceQuote(product, input = {}, { secret, now = new Date(), ttlMinutes = 30 } = {}) {
+  if (product.priceOnRequest) return { error: 'This product is priced on request. Ask us for a quote.', priceOnRequest: true };
   const result = product.kind === 'wedding_card' ? quoteWeddingCard(product, input) : quoteRateCard(product, input);
   if (result.error) return result;
   const expiresAt = new Date(now.getTime() + ttlMinutes * 60000).toISOString();
@@ -293,7 +322,7 @@ async function findWeddingParent(mis) {
 export async function loadMisCatalogInputs(mis) {
   const [groups, items, rateCards, weddingParent] = await Promise.all([
     mis.find('itemgroups', {}, { Item_group_uuid: 1, Item_group: 1, parentGroup_uuid: 1, parentGroup: 1, groupType: 1 }),
-    mis.find('items', { isActive: { $ne: false } }, { Item_uuid: 1, Item_name: 1, Item_group: 1, itemType: 1, isActive: 1 }),
+    mis.find('items', { isActive: { $ne: false } }, { Item_uuid: 1, Item_name: 1, Item_group: 1, itemType: 1, isActive: 1, unit: 1 }),
     mis.find('ratecards', { isActive: { $ne: false } }, { weddingCardVariants: 0, notes: 0 }),
     findWeddingParent(mis),
   ]);
