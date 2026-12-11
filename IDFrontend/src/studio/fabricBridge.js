@@ -231,3 +231,35 @@ export function imageResolutionReport(canvas, pxPerIn) {
   canvas.getObjects().forEach(visit);
   return out;
 }
+
+/** Page background (colour + optional cover image), not selectable, never a layer. */
+export async function pageBackgroundObjects(page, g, assets) {
+  const rect = new Rect({
+    left: 0, top: 0, originX: 'left', originY: 'top', width: g.width, height: g.height,
+    fill: page.background?.color ?? '#ffffff', strokeWidth: 0, selectable: false, evented: false, objectCaching: false,
+  });
+  rect.skRole = 'background';
+  const out = [rect];
+  const asset = page.background?.assetUuid && assets.get(page.background.assetUuid);
+  if (asset?.url) {
+    try {
+      const img = await FabricImage.fromURL(previewUrl(asset.url), { crossOrigin: 'anonymous' });
+      const el = img.getElement();
+      const nw = el.naturalWidth || img.width, nh = el.naturalHeight || img.height;
+      // Cover the bleed box, centred, like CSS background-size: cover.
+      const ratio = g.width / g.height;
+      const cw = nw / nh > ratio ? nh * ratio : nw, ch = nw / nh > ratio ? nh : nw / ratio;
+      img.set({
+        cropX: (nw - cw) / 2, cropY: (nh - ch) / 2, width: cw, height: ch,
+        left: 0, top: 0, originX: 'left', originY: 'top', scaleX: g.width / cw, scaleY: g.height / ch,
+        selectable: false, evented: false,
+      });
+      img.skRole = 'background';
+      img.sk = { fullUrl: asset.url, sourceWidth: asset.width ?? nw, loadedWidth: nw };
+      out.push(img);
+    } catch {
+      // keep the colour background
+    }
+  }
+  return out;
+}

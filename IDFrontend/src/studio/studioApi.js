@@ -20,6 +20,7 @@ export const studioApi = {
   templateFor: designUuid => data(api.get(base + '/designs/' + designUuid + '/template')),
   createTemplate: body => data(api.post(base + '/templates', body)),
   publishTemplate: (templateUuid, revisionUuid) => data(api.post(base + '/templates/' + templateUuid + '/publish', { revisionUuid })),
+  setOrderMode: (templateUuid, orderMode) => data(api.patch(base + '/templates/' + templateUuid, { orderMode })),
   resolveAssets: async uuids => {
     const unique = [...new Set(uuids)].filter(Boolean);
     const out = new Map();
@@ -29,6 +30,8 @@ export const studioApi = {
     }
     return out;
   },
+  /** Assets of a saved design, including the customer's own private photos. */
+  designAssets: async designUuid => new Map((await data(api.get(base + '/designs/' + designUuid + '/assets'))).assets.map(a => [a.assetUuid, a])),
   printPlan: body => data(api.post(base + '/print/plan', body)),
   printCheck: body => data(api.post(base + '/print/check', body)),
   searchProducts: search => data(api.get('/api/listings', { params: { paged: 1, search, limit: 12 } })),

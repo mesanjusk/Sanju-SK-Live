@@ -36,6 +36,12 @@ import mongoose from 'mongoose';
 import Listing from './models/Listing.js';
 import CommerceOrder from './models/Order.js';
 import { createPlatformRouter } from './platform/router.js';
+import multer from 'multer';
+import { randomUUID } from 'node:crypto';
+import cloudinary from './utils/cloudinary.js';
+import { CUSTOMER_PHOTO_MAX_BYTES } from './platform/customerAssets.js';
+
+const customerPhotoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: CUSTOMER_PHOTO_MAX_BYTES, files: 1, fields: 0, parts: 1 } }).single('photo');
 import { isUuid } from './platform/designStore.js';
 
 export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = {}) {
@@ -121,6 +127,14 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
       : null,
     findByIdempotency: key => CommerceOrder.findOne({ idempotencyKey: key }).lean(),
     insertOrder: doc => CommerceOrder.create(doc),
+    parsePhoto: (req, res) => new Promise(resolve => customerPhotoUpload(req, res, error => resolve(error || !req.file ? null : req.file))),
+    // Customer photos get a random, unlisted name in their own folder (never deduplicated across customers).
+    uploadCustomerPhoto: buffer => new Promise((resolve, reject) => {
+      cloudinary.uploader.upload_stream({
+        folder: 'sk-customer-uploads', public_id: randomUUID(), overwrite: false,
+        resource_type: 'image', allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+      }, (error, result) => (error ? reject(error) : resolve(result))).end(buffer);
+    }),
   }));
 
   app.get('/api/ping', (req, res) => res.status(200).send('✅ Backend is alive!'));
