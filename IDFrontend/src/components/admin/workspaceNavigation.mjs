@@ -4,14 +4,18 @@ export const groups=[
  ['Sales & operations',['orders','customers','leads','inbox']],
  ['Catalogue',['media-library','listings','videos','categories','subcategories','titles','prices','religions','banners']],
  ['Finance',['payments']],
- ['Design studios',['artwork-studio','templates','calendar','calendar-artwork-review','wedding-pdfs','einvite']],
+ ['Design studios',['design-studio','artwork-studio','templates','calendar','calendar-artwork-review','wedding-pdfs','einvite']],
  ['Administration',['users','whatsapp-bot','confis','unified','media-maintenance']],
 ];
-export const roleLabels={admin:'Administrator',manager:'Manager',staff:'Production staff',sales:'Sales',viewer:'User (read-only)'};
+export const roleLabels={admin:'Administrator',manager:'Manager',designer:'Designer',production:'Production',staff:'Production staff',sales:'Sales',accounts:'Accounts',viewer:'User (read-only)'};
+// The server enforces designs.edit / media.manage (IDBackend/platform/permissions.js);
+// designers get both from their role, others from the product permission.
+const studioTabs=new Set(['design-studio','media-library']);
 export function visibleNavigation(items,session){
  if(!session||!Object.hasOwn(roleLabels,session.role))return [];
  return items.filter(item=>{
   if(session.role==='admin')return true;
+  if(studioTabs.has(item.key))return session.role==='designer'||session.permissions?.canManageProducts===true;
   if(item.key==='customers')return session.role==='manager'&&session.permissions?.canManageOrders===true;
   if(item.key==='payments')return session.role==='manager'&&session.permissions?.canManageOrders===true;
   if(item.key==='wedding-pdfs'||item.key==='einvite'||item.key==='calendar-artwork-review'){

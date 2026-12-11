@@ -51,6 +51,7 @@ import { PageContainer } from './admin/AdminUiKit';
 import WorkspaceOverview from './admin/WorkspaceOverview';
 
 const MediaLibrary = lazy(() => import('../pages/admin/MediaLibrary'));
+const DesignStudio = lazy(() => import('../studio/DesignStudio'));
 const CustomerOrders = lazy(() => import('../pages/admin/CustomerOrders'));
 
 const WorkspacePayments = lazy(() => import('../pages/admin/WorkspacePayments'));
@@ -90,6 +91,7 @@ const ALL_NAV = [
     { key: 'wedding-pdfs', label: 'Wedding PDFs', Icon: ImageIcon, permission: 'canManageWeddingPdfStudio' },
     { key: 'einvite', label: 'E‑Invite', Icon: ImageIcon, permission: 'canManageInvitationStudio' },
   ] : []),
+  { key: 'design-studio', label: 'SK Design Studio', Icon: ImageIcon, permission: 'canManageProducts' },
   { key: 'artwork-studio', label: 'AI Artwork & Print', Icon: ImageIcon, permission: 'canManageProducts' },
   { key: 'templates', label: 'Design Templates', Icon: ImageIcon, permission: 'canManageProducts' },
   { key: 'media-library',label:'Media library',Icon:ImageIcon,permission:'canManageProducts' },
@@ -168,6 +170,7 @@ export default function AdminDashboard() {
       case 'calendar':      return EMBEDDED_ADMIN ? <AdminWorkspaceFrame key="calendar" workspace="calendar" /> : <CalendarWorkspace />;
       case 'wedding-pdfs':  return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="weddingPdf" workspace="weddingPdf" />;
       case 'einvite':       return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="einvite" workspace="einvite" />;
+      case 'design-studio': return <Suspense fallback={<CircularProgress size={24} aria-label="Loading SK Design Studio" />}><DesignStudio /></Suspense>;
       case 'artwork-studio': return <ArtworkStudio />;
       case 'templates':     return <TemplateStudio key={new URLSearchParams(location.search).get('product')||'all'} initialProductId={new URLSearchParams(location.search).get('product')||''} />;
       case 'payments':      return <Suspense fallback={<CircularProgress size={24} aria-label="Loading payments" />}><WorkspacePayments /></Suspense>;

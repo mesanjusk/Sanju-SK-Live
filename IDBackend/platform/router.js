@@ -9,8 +9,9 @@ import { PERMISSIONS, ROLES, can, effectivePermissions } from './permissions.js'
 import { platformCounts } from './collections.js';
 import { DesignInputError, customerFields } from './designDocument.js';
 import {
-  Conflict, Forbidden, NotFound, createDesign, createTemplate, customerEdit, getDesign, guestKey,
-  issueGuestToken, listRevisions, publishTemplate, publishedTemplateFor, restoreRevision, saveRevision, startPersonalization,
+  Conflict, Forbidden, NotFound, createDesign, createTemplate, customerEdit, getDesign, guestKey, isUuid,
+  issueGuestToken, listDesigns, listRevisions, listTemplates, publishTemplate, publishedTemplateFor, renameDesign,
+  restoreRevision, saveRevision, startPersonalization, templateForDesign,
 } from './designStore.js';
 import { ImpositionError, autoGrid, cropMarks, duplexBack, packMixed, sequence } from './imposition.js';
 import { EXPORT_FORMATS, PrintInputError, STANDARD_DPI, effectiveDpi, outputPixels, renderStrategy, resolutionCheck } from './printMath.js';
@@ -81,6 +82,19 @@ export function createPlatformRouter(deps) {
   router.post('/templates/:templateUuid/publish', staff('templates.manage'), wrap(async (req, res) => {
     res.json(await publishTemplate(deps.getDb(), { templateUuid: req.params.templateUuid, revisionUuid: req.body?.revisionUuid, actor: actorOf(req) }));
   }));
+  router.get('/designs', staff('designs.edit'), wrap(async (req, res) => {
+    const { kind, productUuid, before, limit } = req.query;
+    res.json(await listDesigns(deps.getDb(), { kind, productUuid, before, limit }));
+  }));
+  router.patch('/designs/:designUuid', staff('designs.edit'), wrap(async (req, res) => {
+    res.json(await renameDesign(deps.getDb(), { designUuid: req.params.designUuid, title: req.body?.title, actor: actorOf(req) }));
+  }));
+  router.get('/designs/:designUuid/template', staff('designs.edit'), wrap(async (req, res) => {
+    res.json({ template: await templateForDesign(deps.getDb(), req.params.designUuid) });
+  }));
+  router.get('/templates', staff('templates.manage'), wrap(async (req, res) => {
+    res.json({ templates: await listTemplates(deps.getDb(), { productUuid: req.query.productUuid }) });
+  }));
   router.post('/designs', staff('designs.edit'), wrap(async (req, res) => {
     const { title, document, productUuid } = req.body ?? {};
     res.status(201).json(await createDesign(deps.getDb(), { title, document, productUuid: productUuid ?? null, owner: { kind: 'staff', id: actorOf(req) }, actor: actorOf(req) }));
@@ -105,6 +119,20 @@ export function createPlatformRouter(deps) {
     const key = guest(req);
     if (!key) throw new Forbidden('This design belongs to another session.');
     res.json(await getDesign(deps.getDb(), req.params.designUuid, { guest: key }));
+  }));
+
+  // ---- media: resolve asset UUIDs to delivery URLs ------------------------
+  // Only public, active assets are resolved, so this never exposes private
+  // customer uploads. Used by the studio canvas and customer previews.
+  router.get('/assets', editLimiter, wrap(async (req, res) => {
+    const uuids = String(req.query.uuids ?? '').split(',').filter(Boolean);
+    if (!uuids.length || uuids.length > 100 || uuids.some(u => !isUuid(u))) {
+      return res.status(422).json({ message: 'Give 1 to 100 asset UUIDs.' });
+    }
+    const rows = await deps.getDb().collection('assets')
+      .find({ assetUuid: { $in: [...new Set(uuids)] }, visibility: 'public', status: 'active' }, { projection: { _id: 0, assetUuid: 1, originalUrl: 1, width: 1, height: 1, format: 1, resourceType: 1, name: 1 } })
+      .toArray();
+    res.json({ assets: rows.map(a => ({ assetUuid: a.assetUuid, url: a.originalUrl, width: a.width, height: a.height, format: a.format, resourceType: a.resourceType, name: a.name ?? '' })) });
   }));
 
   // ---- customer: personalisation -----------------------------------------

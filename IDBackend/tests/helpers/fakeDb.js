@@ -10,6 +10,8 @@ function matches(doc, filter) {
     const value = get(doc, key);
     if (cond && typeof cond === 'object' && !Array.isArray(cond) && Object.keys(cond).some(k => k.startsWith('$'))) {
       if ('$exists' in cond) return (value !== undefined) === cond.$exists;
+      if ('$in' in cond) return cond.$in.includes(value);
+      if ('$lt' in cond) return value < cond.$lt;
       throw new Error('Unsupported operator in fake: ' + Object.keys(cond));
     }
     if (Array.isArray(value)) return value.includes(cond);

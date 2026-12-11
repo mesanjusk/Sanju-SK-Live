@@ -1,6 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import {verifyToken} from '../utils/authMiddleware.js';
+import {can} from '../platform/permissions.js';
 import {isSupportedImage} from '../utils/imageReplacement.js';
 import {assetCollection,uploadLibraryImage,publicAssetView} from '../utils/assetLibrary.js';
 import {
@@ -8,8 +9,10 @@ import {
  editPublicAssetMetadata, parseAssetLibraryQuery,
 } from '../utils/assetMetadata.js';
 const router=express.Router();
+// media.manage covers admins, accounts with the existing product permission
+// (bridged) and designers; see platform/permissions.js.
 router.use((req,res,next)=>verifyToken(req,res,()=>{
- if(req.user?.role==='admin'||req.user?.permissions?.canManageProducts===true)return next();
+ if(can(req.user,'media.manage'))return next();
  res.sendStatus(403);
 }));
 router.use((_req,res,next)=>{res.set('Cache-Control','private, no-store');next()});
