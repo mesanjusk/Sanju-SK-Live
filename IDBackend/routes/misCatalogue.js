@@ -3,7 +3,7 @@
 //   GET  /api/mis-catalogue/status (counts only)
 //   GET  /api/mis-catalogue/categories
 //   GET  /api/mis-catalogue/products?category=&q=&limit=&offset=
-//   GET  /api/mis-catalogue/products/:uuid
+//   GET  /api/mis-catalogue/products/:uuid   (or the item's URL slug)
 //   POST /api/mis-catalogue/price-quote { productUuid, qty, width, height, sizeUnit, selected, nameLabelQty }
 //
 // Off unless MIS_CATALOGUE_ENABLED=1 and MIS_DATABASE_URI are set. Every
@@ -40,6 +40,8 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
         const value = buildCatalog({ ...(await loadMisCatalogInputs(mis)), hiddenItemUuids,
           publishUnpriced: env.MIS_SHOW_UNPRICED !== '0', publishWithoutImage: env.MIS_SHOW_WITHOUT_IMAGE !== '0' });
         value.byUuid = new Map(value.products.map((p) => [p.productUuid, p]));
+        // Items with website details can also be opened by their URL slug.
+        value.bySlug = new Map(value.products.filter((p) => p.details && p.slug).map((p) => [p.slug, p]));
         cache = { at: now().getTime(), value };
         return value;
       })().finally(() => { loading = null; });
@@ -81,7 +83,8 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
 
   router.get('/products/:uuid', async (req, res) => {
     try {
-      const product = (await catalog()).byUuid.get(String(req.params.uuid));
+      const c = await catalog();
+      const product = c.byUuid.get(String(req.params.uuid)) || c.bySlug.get(String(req.params.uuid));
       if (!product) return res.status(404).json({ message: 'Product not found.' });
       return res.json({ result: toPublicProduct(product) });
     } catch (error) { return fail(res, error); }

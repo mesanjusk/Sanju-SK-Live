@@ -65,6 +65,36 @@ function startingPrice(card) {
   return money(card.ratePerPiece);
 }
 
+const DISPLAY_RANK = { thumbnail: 0, photo: 1, mockup: 2, sample: 3 };
+const WEB_STATUSES_HIDDEN = new Set(['draft', 'hidden']);
+
+// Public website details for an item, from MIS item_web_profiles. Only these
+// fields are ever copied; template artwork and production settings stay in MIS.
+function publicProfile(profile) {
+  if (!profile) return null;
+  const images = (profile.images || [])
+    .map((img, index) => ({ url: text(img && img.url, 500), kind: img && img.kind, alt: text(img && img.alt, 160), index }))
+    .filter((img) => /^https:\/\//.test(img.url))
+    .sort((a, b) => (DISPLAY_RANK[a.kind] ?? 9) - (DISPLAY_RANK[b.kind] ?? 9) || a.index - b.index)
+    .slice(0, 6);
+  const link = (value, host) => {
+    const v = text(value, 300);
+    try { return v && /^https:/.test(v) && host.test(new URL(v).hostname) ? v : ''; } catch { return ''; }
+  };
+  const seo = profile.seo || {};
+  return {
+    images: images.map((img) => img.url),
+    imageAlts: images.map((img) => img.alt),
+    details: {
+      description: text(profile.description, 5000), badge: text(profile.badge, 20), sku: text(profile.sku, 40),
+      size: text(profile.size, 120), material: text(profile.material, 160), customizationDetails: text(profile.customizationDetails, 1000),
+      youtubeUrl: link(profile.youtubeUrl, /(^|\.)(youtube\.com|youtu\.be)$/i), instagramUrl: link(profile.instagramUrl, /(^|\.)instagram\.com$/i),
+      seoTitle: text(seo.seoTitle, 70), seoDescription: text(seo.seoDescription, 170), searchIndexable: seo.searchIndexable !== false,
+    },
+    slug: /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(text(seo.slug, 90)) ? text(seo.slug, 90) : '',
+  };
+}
+
 // Builds the published catalogue from MIS masters. Products are:
 // - finished, active items with an active rate card, in groups that are not
 //   raw materials, consumables or outsourced work;
@@ -74,8 +104,9 @@ function startingPrice(card) {
 // request" (no price shown). publishWithoutImage: wedding designs with no
 // photo appear with imagePlaceholder: true. Both only use selling data.
 function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent = null, hiddenItemUuids = [],
-  publishUnpriced = false, publishWithoutImage = false }) {
+  publishUnpriced = false, publishWithoutImage = false, webProfiles = [] }) {
   const hidden = new Set(hiddenItemUuids.map((v) => text(v)).filter(Boolean));
+  const profileByItem = new Map(webProfiles.filter((p) => text(p.itemUuid)).map((p) => [text(p.itemUuid), p]));
   const groupByName = new Map();
   const groupById = new Map();
   for (const group of groups) {
@@ -96,7 +127,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
   const products = [];
   const skipped = { noItemUuid: 0, notFinishedItem: 0, noRateCard: 0, hiddenGroup: 0, unknownGroup: 0,
     weddingWithoutImage: 0, weddingArchived: 0, hiddenByOwner: 0, rateCardMatchedByName: 0,
-    unpricedPublished: 0, withoutImagePublished: 0,
+    unpricedPublished: 0, withoutImagePublished: 0, hiddenOnWebsite: 0, withWebsiteDetails: 0,
     weddingItemFound: Boolean(weddingParent), weddingDesigns: (weddingParent?.weddingCardVariants || []).length };
   const weddingItemUuid = weddingParent ? text(weddingParent.Item_uuid || weddingParent.rateCard_uuid) : '';
 
@@ -107,6 +138,15 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
     }
     if (weddingItemUuid && text(item.Item_uuid) === weddingItemUuid) continue;
     if (hidden.has(text(item.Item_uuid))) { skipped.hiddenByOwner += 1; continue; }
+    // Draft or hidden in MIS "Website Items": not on the website.
+    const rawProfile = profileByItem.get(text(item.Item_uuid));
+    if (rawProfile && WEB_STATUSES_HIDDEN.has(rawProfile.status)) { skipped.hiddenOnWebsite += 1; continue; }
+    const web = publicProfile(rawProfile);
+    if (web) skipped.withWebsiteDetails += 1;
+    const webFields = web ? {
+      slug: web.slug || slugify(item.Item_name), images: web.images, imageAlts: web.imageAlts,
+      imagePlaceholder: !web.images.length, details: web.details,
+    } : {};
     const group = groupByName.get(key(item.Item_group));
     if (!group) { skipped.unknownGroup += 1; continue; }
     if (HIDDEN_GROUP_TYPES.has(group.groupType)) { skipped.hiddenGroup += 1; continue; }
@@ -127,6 +167,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
         priceOnRequest: true,
         startingPrice: null,
         pricing: { pricingType: 'on_request', unit: text(item.unit, 20) || 'Nos', minQty: 1 },
+        ...webFields,
         _source: {},
       });
       continue;
@@ -142,6 +183,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
       imagePlaceholder: true,
       startingPrice: startingPrice(card),
       pricing: publicRateCard(card),
+      ...webFields,
       _source: { card },
     });
   }
@@ -214,6 +256,7 @@ function toPublicProduct(product) {
     startingPrice: product.startingPrice, pricing: product.pricing,
   };
   if (product.kind === 'wedding_card') { out.brand = product.brand; out.code = product.code; }
+  if (product.details) { out.details = { ...product.details }; out.imageAlts = product.imageAlts || []; }
   return out;
 }
 
@@ -320,13 +363,19 @@ async function findWeddingParent(mis) {
 }
 
 export async function loadMisCatalogInputs(mis) {
-  const [groups, items, rateCards, weddingParent] = await Promise.all([
+  const [groups, items, rateCards, weddingParent, webProfiles] = await Promise.all([
     mis.find('itemgroups', {}, { Item_group_uuid: 1, Item_group: 1, parentGroup_uuid: 1, parentGroup: 1, groupType: 1 }),
     mis.find('items', { isActive: { $ne: false } }, { Item_uuid: 1, Item_name: 1, Item_group: 1, itemType: 1, isActive: 1, unit: 1 }),
     mis.find('ratecards', { isActive: { $ne: false } }, { weddingCardVariants: 0, notes: 0 }),
     findWeddingParent(mis),
+    // Public fields only; template artwork and production settings are never read.
+    mis.find('item_web_profiles', {}, {
+      itemUuid: 1, status: 1, sku: 1, badge: 1, description: 1, size: 1, material: 1, customizationDetails: 1,
+      'images.url': 1, 'images.kind': 1, 'images.alt': 1, youtubeUrl: 1, instagramUrl: 1,
+      'seo.seoTitle': 1, 'seo.seoDescription': 1, 'seo.slug': 1, 'seo.searchIndexable': 1,
+    }).catch(() => []),
   ]);
-  return { groups, items, rateCards, weddingParent };
+  return { groups, items, rateCards, weddingParent, webProfiles };
 }
 
 export {
