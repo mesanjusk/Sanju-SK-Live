@@ -39,6 +39,9 @@ jobs:
           node --check IDBackend/utils/orderSync.js
           node --check IDBackend/routes/analyticsRoutes.js
           node --check IDBackend/utils/growthAnalytics.js
+      - name: Install backend dependencies (locked)
+        # Platform API tests run the real Express router over HTTP.
+        run: npm ci --prefix IDBackend --no-audit --no-fund
       - name: Test server-authoritative pricing and payment verification
         run: node --test IDBackend/tests/*.test.js
       - name: Test Wedding-first order, intent ranking and return caching
