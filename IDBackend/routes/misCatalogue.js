@@ -4,6 +4,7 @@
 //   GET  /api/mis-catalogue/categories
 //   GET  /api/mis-catalogue/products?category=&q=&limit=&offset=
 //   GET  /api/mis-catalogue/products/:uuid   (or the item's URL slug)
+//   GET  /api/mis-catalogue/products/:uuid/related?limit=  ("more like this")
 //   POST /api/mis-catalogue/price-quote { productUuid, qty, width, height, sizeUnit, selected, nameLabelQty }
 //
 // Off unless MIS_CATALOGUE_ENABLED=1 and MIS_DATABASE_URI are set. Every
@@ -14,6 +15,7 @@ import express from 'express';
 import { rateLimit } from '../platform/rateLimit.js';
 import { buildCatalog, loadMisCatalogInputs, priceQuote, toPublicProduct } from '../utils/misCatalog.js';
 import { connectMisReadOnly, misCatalogueEnabled } from '../utils/misReadOnly.js';
+import { relatedProducts } from '../utils/relatedProducts.js';
 
 const CACHE_MS = 60 * 1000;
 
@@ -90,6 +92,16 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
     } catch (error) { return fail(res, error); }
   });
 
+  router.get('/products/:uuid/related', async (req, res) => {
+    try {
+      const c = await catalog();
+      const product = c.byUuid.get(String(req.params.uuid)) || c.bySlug.get(String(req.params.uuid));
+      if (!product) return res.status(404).json({ message: 'Product not found.' });
+      const limit = Math.min(60, Math.max(1, Number(req.query.limit) || 24));
+      return res.json({ result: relatedProducts(c.products, product, limit).map(toPublicProduct) });
+    } catch (error) { return fail(res, error); }
+  });
+
   router.post('/price-quote', express.json({ limit: '4kb' }), async (req, res) => {
     try {
       res.set('Cache-Control', 'no-store');
@@ -103,5 +115,8 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
     } catch (error) { return fail(res, error); }
   });
 
+  // The website cart prices lines with the same cached catalogue (server side only).
+  router.catalog = catalog;
+  router.quote = (product, body) => priceQuote(product, body, { secret: env.MIS_QUOTE_SECRET, now: now() });
   return router;
 }

@@ -25,7 +25,7 @@ const appBootSource=readFileSync(new URL('../src/App.jsx',import.meta.url),'utf8
 assert(appBootSource.includes("import Home from './components/Home'"), 'Homepage must render directly instead of flashing the suspense loader');
 assert(!appBootSource.includes("lazy(() => import('./components/Home'))"), 'Do not lazy load homepage behind a second skeleton');
 // Removed duplicate implementations do not remove their established entry points.
-assert.match(appBootSource, /<Route path="\/cart"\s+element=\{<Navigate to="\/products" replace \/>\}/);
+assert.match(appBootSource, /<Route path="\/cart"\s+element=\{<Cart \/>\}/);
 assert.match(appBootSource, /<Route path="\/checkout"\s+element=\{<Checkout \/>\}/);
 assert.match(appBootSource, /<Route path="\/home1"\s+element=\{<Navigate to="\/" replace \/>\}/);
 assert(appBootSource.includes("Object.entries(legacyAdminRoutes).map") &&

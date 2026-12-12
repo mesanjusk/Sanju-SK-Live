@@ -1,0 +1,72 @@
+// Website cart for live MIS products (Pinterest storefront).
+//
+//   GET    /api/shop/cart                      this browser's cart, priced now, + its orders
+//   POST   /api/shop/cart/items                { productUuid, qty, width, height, sizeUnit, selected, print }
+//   GET    /api/shop/cart/items/:cartItemUuid  one line (for the print studio)
+//   PATCH  /api/shop/cart/items/:cartItemUuid  { qty, width, height, sizeUnit, selected } and/or { print }
+//   DELETE /api/shop/cart/items/:cartItemUuid
+//   POST   /api/shop/cart/confirm              { attemptId, name?, mobile?, notes? }
+//   POST   /api/shop/customer                  { name, mobile }  attach this browser to a customer
+//
+// Every call needs the browser's guest token (header X-SK-Guest, from
+// POST /api/platform/guest-session). See platform/shopCart.js for the rules.
+
+import express from 'express';
+import { rateLimit } from '../platform/rateLimit.js';
+import { assertSafeDatabase, prefixedDb } from '../utils/collectionPrefix.mjs';
+import { guestKey } from '../platform/designStore.js';
+import { clientAddress } from '../platform/router.js';
+import {
+  CartInputError, CartNotFound, addItem, cartWhatsappText, confirmCart, ensureCartIndexes, getItem, readCart,
+  registerCustomer, removeItem, updateItem,
+} from '../platform/shopCart.js';
+
+export function createShopCartRouter({ getDb: rawDb, catalog, quote, limits = {}, env = process.env }) {
+  const router = express.Router();
+  // Belt and braces: never touch MIS collections such as customers. In shared
+  // mode every name becomes web_<name>; a non-website database is refused.
+  const getDb = () => {
+    const db = rawDb();
+    if (!db) throw new Error('Database not connected');
+    assertSafeDatabase(db.databaseName, env);
+    return prefixedDb(db, env);
+  };
+  let indexes = null;
+  router.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
+  router.use(rateLimit({ windowMs: 60_000, max: limits.read ?? 120, key: clientAddress }));
+  router.use(express.json({ limit: '16kb' }));
+  router.use((req, res, next) => {
+    req.guest = guestKey(req.get('x-sk-guest'));
+    if (!req.guest) return res.status(401).json({ message: 'Start a browser session first.' });
+    if (!indexes) indexes = Promise.resolve().then(() => ensureCartIndexes(getDb())).catch((error) => { indexes = null; throw error; });
+    return indexes.then(() => next(), (error) => {
+      console.error('Shop cart unavailable:', error?.message?.slice(0, 120) || 'Error');
+      res.status(503).json({ message: 'Cart is temporarily unavailable.' });
+    });
+  });
+  const writeLimiter = rateLimit({ windowMs: 60_000, max: limits.write ?? 40, key: clientAddress });
+  const confirmLimiter = rateLimit({ windowMs: 10 * 60_000, max: limits.confirm ?? 10, key: clientAddress });
+
+  const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((error) => {
+    if (error instanceof CartInputError) return res.status(422).json({ message: error.message });
+    if (error instanceof CartNotFound) return res.status(404).json({ message: error.message });
+    console.error('Shop cart error:', error?.name || 'Error', error?.code || '');
+    return res.status(503).json({ message: 'Cart is temporarily unavailable. Please try again.' });
+  });
+  const ctx = (req) => ({ guest: req.guest, catalog, quote });
+
+  router.get('/cart', wrap(async (req, res) => res.json(await readCart(getDb(), ctx(req)))));
+  router.post('/cart/items', writeLimiter, wrap(async (req, res) => res.status(201).json(await addItem(getDb(), { ...ctx(req), input: req.body }))));
+  router.get('/cart/items/:cartItemUuid', wrap(async (req, res) => res.json(await getItem(getDb(), { ...ctx(req), cartItemUuid: req.params.cartItemUuid }))));
+  router.patch('/cart/items/:cartItemUuid', writeLimiter, wrap(async (req, res) => res.json(await updateItem(getDb(), { ...ctx(req), cartItemUuid: req.params.cartItemUuid, input: req.body }))));
+  router.delete('/cart/items/:cartItemUuid', writeLimiter, wrap(async (req, res) => res.json(await removeItem(getDb(), { guest: req.guest, cartItemUuid: req.params.cartItemUuid }))));
+  router.post('/customer', writeLimiter, wrap(async (req, res) => res.json(await registerCustomer(getDb(), { guest: req.guest, input: req.body }))));
+  router.post('/cart/confirm', confirmLimiter, wrap(async (req, res) => {
+    const { order, replayed } = await confirmCart(getDb(), { ...ctx(req), input: req.body });
+    res.status(replayed ? 200 : 201).json({
+      orderNumber: order.orderNumber, estimate: order.estimate, needsQuote: order.needsQuote,
+      lineCount: order.lines.length, whatsappText: cartWhatsappText(order), replayed,
+    });
+  }));
+  return router;
+}

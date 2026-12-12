@@ -1,0 +1,307 @@
+// Website cart for live MIS products, identified by browser until the
+// customer registers.
+//
+// Identity
+//   - Every browser gets the existing guest token (POST /api/platform/guest-session,
+//     header X-SK-Guest). Only its SHA-256 (guestKey) is stored: that is the
+//     "browser ID" that separates one visitor's cart from another's.
+//   - When the customer registers with a mobile number, a website customer
+//     (customerUuid) is found or created and everything this browser has
+//     (cart lines and confirmed orders) is stamped with that customerUuid.
+//     The browser ID stays on every record, so nothing is moved or lost.
+//   - Until mobile numbers are verified by OTP, a browser only ever sees its
+//     own records. Typing someone else's number links your items to them for
+//     the studio's follow-up but never shows you their cart or orders.
+//
+// Storage: website collections only (web_cart_items, web_cart_orders,
+// web_customers, web_customer_browsers while sharing the MIS database). MIS
+// collections are never written. Prices are always recomputed on the server
+// from the MIS rate cards; the browser never sends a price.
+
+import { randomUUID } from 'node:crypto';
+import { newOrderNumber } from './orders.js';
+
+export const CART_ITEMS = 'cart_items';
+export const CART_ORDERS = 'cart_orders';
+export const CUSTOMERS = 'customers';
+export const CUSTOMER_BROWSERS = 'customer_browsers';
+
+export const MAX_CART_LINES = 40;
+const SIZE_UNITS = ['ft', 'in', 'cm', 'mm'];
+const WEDDING_SERVICES = ['card', 'design', 'printing', 'packing', 'nameLabel'];
+const PRINT_FIELD = /^[a-zA-Z][a-zA-Z0-9]{0,29}$/;
+
+export class CartInputError extends Error {}
+export class CartNotFound extends Error {}
+
+const clean = (value, max) => String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
+export const isCartUuid = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
+
+/** Indian mobile number as 10 digits, or null. Accepts +91 / 0 prefixes and spaces. */
+export function normalizeMobile(value) {
+  let digits = String(value ?? '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return /^[6-9][0-9]{9}$/.test(digits) ? digits : null;
+}
+
+export const maskMobile = (mobile) => (mobile ? mobile.slice(0, 2) + '******' + mobile.slice(-2) : '');
+
+/** Options the price depends on, cleaned. Unknown keys are dropped. */
+export function cleanOptions(product, input = {}) {
+  const qty = Number(input.qty);
+  if (!Number.isSafeInteger(qty) || qty < 1 || qty > 1000000) throw new CartInputError('Enter a quantity from 1 to 10,00,000.');
+  const out = { qty };
+  if (product.pricing?.pricingType === 'per_sqft') {
+    const width = Number(input.width), height = Number(input.height);
+    const sizeUnit = SIZE_UNITS.includes(input.sizeUnit) ? input.sizeUnit : 'ft';
+    if (!(width > 0 && width <= 100000 && height > 0 && height <= 100000)) throw new CartInputError('Enter the width and height.');
+    Object.assign(out, { width, height, sizeUnit });
+  }
+  if (product.kind === 'wedding_card') {
+    const selected = Array.isArray(input.selected) ? [...new Set(input.selected.filter((s) => WEDDING_SERVICES.includes(s)))] : ['card'];
+    out.selected = selected.length ? selected : ['card'];
+  }
+  return out;
+}
+
+/** What the customer typed in the print studio. Text only; at most 12 fields. */
+export function cleanPrint(input) {
+  if (input == null) return null;
+  if (typeof input !== 'object') throw new CartInputError('Print details are not valid.');
+  const fields = {};
+  for (const [k, v] of Object.entries(input.fields ?? {}).slice(0, 12)) {
+    if (PRINT_FIELD.test(k)) fields[k] = clean(v, 600);
+  }
+  return {
+    fields,
+    language: ['en', 'hi', 'mr'].includes(input.language) ? input.language : 'en',
+    font: clean(input.font, 40),
+    color: /^#[0-9a-f]{6}$/i.test(input.color ?? '') ? input.color.toLowerCase() : '',
+    notes: clean(input.notes, 1000),
+    updatedAt: new Date(),
+  };
+}
+
+const publicCard = (p) => ({
+  productUuid: p.productUuid, title: p.title, kind: p.kind, slug: p.slug, categoryId: p.categoryId,
+  image: p.images?.[0] || '', priceOnRequest: Boolean(p.priceOnRequest), pricingType: p.pricing?.pricingType || '',
+  minQty: Number(p.pricing?.minQty) || 1, unit: p.pricing?.unit || '',
+});
+
+/** Price one line on the server. Never throws; a line that cannot be priced says why. */
+export function priceLine(product, options, quote) {
+  if (!product) return { available: false, error: 'This product is no longer available.' };
+  if (product.priceOnRequest) return { available: true, priceOnRequest: true };
+  const q = quote(product, { productUuid: product.productUuid, ...options, nameLabelQty: options.qty });
+  if (q.error) return { available: true, error: q.error };
+  return { available: true, total: q.total, gst: q.gst || 0, lines: q.lines };
+}
+
+const ownerFilter = (guest) => ({ guestKey: guest });
+
+export async function ensureCartIndexes(db) {
+  await Promise.all([
+    db.collection(CART_ITEMS).createIndex({ cartItemUuid: 1 }, { unique: true }),
+    db.collection(CART_ITEMS).createIndex({ guestKey: 1, status: 1, createdAt: 1 }),
+    db.collection(CART_ITEMS).createIndex({ customerUuid: 1, status: 1 }),
+    db.collection(CART_ORDERS).createIndex({ orderUuid: 1 }, { unique: true }),
+    db.collection(CART_ORDERS).createIndex({ orderNumber: 1 }, { unique: true }),
+    db.collection(CART_ORDERS).createIndex({ idempotencyKey: 1 }, { unique: true }),
+    db.collection(CART_ORDERS).createIndex({ guestKey: 1, createdAt: -1 }),
+    db.collection(CART_ORDERS).createIndex({ customerUuid: 1, createdAt: -1 }),
+    db.collection(CUSTOMERS).createIndex({ customerUuid: 1 }, { unique: true }),
+    db.collection(CUSTOMERS).createIndex({ mobile: 1 }, { unique: true, partialFilterExpression: { mobile: { $type: 'string' } } }),
+    db.collection(CUSTOMER_BROWSERS).createIndex({ guestKey: 1 }, { unique: true }),
+    db.collection(CUSTOMER_BROWSERS).createIndex({ customerUuid: 1 }),
+  ]);
+}
+
+async function customerOf(db, guest) {
+  const link = await db.collection(CUSTOMER_BROWSERS).findOne({ guestKey: guest });
+  if (!link) return null;
+  const customer = await db.collection(CUSTOMERS).findOne({ customerUuid: link.customerUuid });
+  return customer ? { customerUuid: customer.customerUuid, name: link.name || '', mobile: customer.mobile, mobileVerified: Boolean(customer.mobileVerified) } : null;
+}
+
+export const publicCustomer = (c) => (c ? { name: c.name, mobile: maskMobile(c.mobile), mobileVerified: c.mobileVerified } : null);
+
+/** The browser's cart, priced now, plus its confirmed orders. */
+export async function readCart(db, { guest, catalog, quote }) {
+  const [rows, orders, customer, cat] = await Promise.all([
+    db.collection(CART_ITEMS).find({ ...ownerFilter(guest), status: 'in_cart' }).sort({ createdAt: 1 }).limit(MAX_CART_LINES).toArray(),
+    db.collection(CART_ORDERS).find(ownerFilter(guest)).sort({ createdAt: -1 }).limit(20).toArray(),
+    customerOf(db, guest),
+    catalog(),
+  ]);
+  const items = rows.map((row) => {
+    const product = cat.byUuid.get(row.productUuid);
+    return {
+      cartItemUuid: row.cartItemUuid,
+      product: product ? publicCard(product) : { productUuid: row.productUuid, title: row.title, image: row.image || '' },
+      options: row.options,
+      print: row.print ? { fields: row.print.fields, language: row.print.language, font: row.print.font, color: row.print.color, notes: row.print.notes } : null,
+      price: priceLine(product, row.options, quote),
+    };
+  });
+  const subtotal = items.reduce((sum, i) => sum + (Number(i.price.total) || 0), 0);
+  return {
+    items,
+    subtotal: Math.round(subtotal * 100) / 100,
+    needsQuote: items.some((i) => i.price.priceOnRequest || i.price.error),
+    customer: publicCustomer(customer),
+    orders: orders.map((o) => ({ orderNumber: o.orderNumber, createdAt: o.createdAt, status: o.status, lineCount: o.lines.length, estimate: o.estimate })),
+  };
+}
+
+export async function addItem(db, { guest, catalog, quote, input }) {
+  const product = (await catalog()).byUuid.get(String(input?.productUuid || ''));
+  if (!product) throw new CartNotFound('This product is not available.');
+  const options = cleanOptions(product, input);
+  const price = priceLine(product, options, quote);
+  if (price.error) throw new CartInputError(price.error);
+  const count = await db.collection(CART_ITEMS).countDocuments({ ...ownerFilter(guest), status: 'in_cart' });
+  if (count >= MAX_CART_LINES) throw new CartInputError('Your cart is full. Confirm or remove some items first.');
+  const customer = await customerOf(db, guest);
+  const now = new Date();
+  const doc = {
+    cartItemUuid: randomUUID(), guestKey: guest, ...(customer ? { customerUuid: customer.customerUuid } : {}),
+    productUuid: product.productUuid, itemUuid: product.itemUuid || '', title: product.title, image: product.images?.[0] || '',
+    options, print: cleanPrint(input.print), status: 'in_cart', createdAt: now, updatedAt: now,
+  };
+  await db.collection(CART_ITEMS).insertOne(doc);
+  return { cartItemUuid: doc.cartItemUuid };
+}
+
+async function ownLine(db, guest, cartItemUuid) {
+  if (!isCartUuid(cartItemUuid)) throw new CartNotFound('Item not found.');
+  const row = await db.collection(CART_ITEMS).findOne({ cartItemUuid, ...ownerFilter(guest), status: 'in_cart' });
+  if (!row) throw new CartNotFound('Item not found.');
+  return row;
+}
+
+export async function getItem(db, { guest, catalog, quote, cartItemUuid }) {
+  const row = await ownLine(db, guest, cartItemUuid);
+  const product = (await catalog()).byUuid.get(row.productUuid);
+  return {
+    cartItemUuid: row.cartItemUuid,
+    product: product ? { ...publicCard(product), images: product.images || [] } : { productUuid: row.productUuid, title: row.title, image: row.image, images: row.image ? [row.image] : [] },
+    options: row.options,
+    print: row.print ? { fields: row.print.fields, language: row.print.language, font: row.print.font, color: row.print.color, notes: row.print.notes } : null,
+    price: priceLine(product, row.options, quote),
+  };
+}
+
+export async function updateItem(db, { guest, catalog, quote, cartItemUuid, input }) {
+  const row = await ownLine(db, guest, cartItemUuid);
+  const product = (await catalog()).byUuid.get(row.productUuid);
+  if (!product) throw new CartNotFound('This product is no longer available.');
+  const set = { updatedAt: new Date() };
+  if (input?.qty !== undefined) {
+    set.options = cleanOptions(product, { ...row.options, ...input });
+    const price = priceLine(product, set.options, quote);
+    if (price.error) throw new CartInputError(price.error);
+  }
+  if (input?.print !== undefined) set.print = cleanPrint(input.print);
+  await db.collection(CART_ITEMS).updateOne({ cartItemUuid: row.cartItemUuid, guestKey: guest }, { $set: set });
+  return { cartItemUuid: row.cartItemUuid };
+}
+
+/** Removing hides the line from the cart; the record is kept (status removed). */
+export async function removeItem(db, { guest, cartItemUuid }) {
+  const row = await ownLine(db, guest, cartItemUuid);
+  await db.collection(CART_ITEMS).updateOne({ cartItemUuid: row.cartItemUuid, guestKey: guest }, { $set: { status: 'removed', updatedAt: new Date() } });
+  return { removed: true };
+}
+
+/**
+ * Register (or re-register) this browser with a mobile number and attach
+ * everything the browser has to that customer. Idempotent.
+ */
+export async function registerCustomer(db, { guest, input }) {
+  const mobile = normalizeMobile(input?.mobile);
+  const name = clean(input?.name, 80);
+  if (name.length < 2 || !mobile) throw new CartInputError('Enter your name and a valid 10-digit mobile number.');
+  const now = new Date();
+  await db.collection(CUSTOMERS).updateOne(
+    { mobile },
+    { $setOnInsert: { customerUuid: randomUUID(), mobile, name, mobileVerified: false, source: 'website', createdAt: now }, $set: { lastSeenAt: now } },
+    { upsert: true },
+  );
+  const customer = await db.collection(CUSTOMERS).findOne({ mobile });
+  await db.collection(CUSTOMER_BROWSERS).updateOne(
+    { guestKey: guest },
+    { $set: { customerUuid: customer.customerUuid, name, linkedAt: now }, $setOnInsert: { firstLinkedAt: now } },
+    { upsert: true },
+  );
+  const stamp = { $set: { customerUuid: customer.customerUuid, customerLinkedAt: now } };
+  const [items, orders] = await Promise.all([
+    db.collection(CART_ITEMS).updateMany({ guestKey: guest }, stamp),
+    db.collection(CART_ORDERS).updateMany({ guestKey: guest }, { $set: { customerUuid: customer.customerUuid, customerLinkedAt: now, 'customer.name': name, 'customer.mobile': mobile } }),
+  ]);
+  return {
+    customer: publicCustomer({ name, mobile, mobileVerified: Boolean(customer.mobileVerified) }),
+    linked: { cartItems: items.modifiedCount ?? 0, orders: orders.modifiedCount ?? 0 },
+  };
+}
+
+/** Confirm every line in the cart as one order request. Prices are recomputed here. */
+export async function confirmCart(db, { guest, catalog, quote, input }) {
+  const attemptId = String(input?.attemptId ?? '');
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(attemptId)) throw new CartInputError('Refresh the page and try again.');
+  const idempotencyKey = guest + ':' + attemptId;
+  const replay = await db.collection(CART_ORDERS).findOne({ idempotencyKey });
+  if (replay) return { order: replay, replayed: true };
+
+  if (input?.mobile || input?.name) await registerCustomer(db, { guest, input });
+  const customer = await customerOf(db, guest);
+
+  const rows = await db.collection(CART_ITEMS).find({ ...ownerFilter(guest), status: 'in_cart' }).sort({ createdAt: 1 }).limit(MAX_CART_LINES).toArray();
+  if (!rows.length) throw new CartInputError('Your cart is empty.');
+  const cat = await catalog();
+  const lines = rows.map((row) => {
+    const product = cat.byUuid.get(row.productUuid);
+    const price = priceLine(product, row.options, quote);
+    return {
+      cartItemUuid: row.cartItemUuid, productUuid: row.productUuid, itemUuid: row.itemUuid || '', title: product?.title || row.title,
+      options: row.options, print: row.print || null,
+      estimate: price.total ?? null, priceOnRequest: Boolean(price.priceOnRequest || price.error || !price.available),
+    };
+  });
+  const now = new Date();
+  const estimate = Math.round(lines.reduce((s, l) => s + (Number(l.estimate) || 0), 0) * 100) / 100;
+  const order = {
+    orderUuid: randomUUID(), orderNumber: newOrderNumber(now), idempotencyKey,
+    guestKey: guest, ...(customer ? { customerUuid: customer.customerUuid, customer: { name: customer.name, mobile: customer.mobile } } : {}),
+    lines, estimate, needsQuote: lines.some((l) => l.priceOnRequest),
+    notes: clean(input?.notes, 1000),
+    status: 'confirmed', source: 'website_cart', createdAt: now, updatedAt: now,
+  };
+  try {
+    await db.collection(CART_ORDERS).insertOne(order);
+  } catch (error) {
+    if (error?.code === 11000) {
+      const existing = await db.collection(CART_ORDERS).findOne({ idempotencyKey });
+      if (existing) return { order: existing, replayed: true };
+    }
+    throw error;
+  }
+  await db.collection(CART_ITEMS).updateMany(
+    { cartItemUuid: { $in: rows.map((r) => r.cartItemUuid) }, guestKey: guest, status: 'in_cart' },
+    { $set: { status: 'ordered', orderUuid: order.orderUuid, updatedAt: now } },
+  );
+  return { order, replayed: false };
+}
+
+const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+/** The WhatsApp message the customer sends after confirming; the order is already saved. */
+export function cartWhatsappText(order) {
+  const out = ['Hello SK Digital, I confirmed order ' + order.orderNumber + ' on sanjusk.in.'];
+  order.lines.forEach((l, i) => {
+    const size = l.options.width ? ` (${l.options.width} x ${l.options.height} ${l.options.sizeUnit})` : '';
+    out.push(`${i + 1}. ${l.title}${size} x ${l.options.qty}` + (l.priceOnRequest ? ' (price to confirm)' : ' ' + rupees(l.estimate)));
+  });
+  if (order.estimate) out.push('Estimate: ' + rupees(order.estimate) + (order.needsQuote ? ' + items to quote' : ''));
+  return out.join('\n');
+}
