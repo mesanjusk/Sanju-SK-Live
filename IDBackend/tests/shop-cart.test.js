@@ -240,3 +240,20 @@ test('add-on options are kept, priced on the server and written on the order', a
     assert.match(cartWhatsappText(saved), /Both sides/);
   } finally { s.close(); }
 });
+
+test('a failed index build does not take the cart down', async () => {
+  const db = fakeDb();
+  const original = db.collection;
+  db.collection = (name) => ({ ...original(name), createIndex: async () => { throw Object.assign(new Error('Index with name: mobile_1 already exists with different options'), { codeName: 'IndexOptionsConflict', code: 85 }); } });
+  const logged = [];
+  const error = console.error;
+  console.error = (...args) => logged.push(args.join(' '));
+  const { s, call } = await server(db);
+  try {
+    const a = call(issueGuestToken());
+    const added = await a('POST', '/cart/items', { productUuid: byTitle('Visiting Card').productUuid, qty: 100 });
+    assert.equal(added.status, 201);
+    assert.equal((await a('GET', '/cart')).status, 200);
+    assert.ok(logged.some((l) => /indexes not ready.*IndexOptionsConflict/.test(l)));
+  } finally { s.close(); console.error = error; }
+});
