@@ -31,18 +31,35 @@ export function createShopCartRouter({ getDb: rawDb, catalog, quote, limits = {}
     assertSafeDatabase(db.databaseName, env);
     return prefixedDb(db, env);
   };
+  // Indexes speed the cart up and back its unique numbers, but a failure to
+  // build them (for example an index left behind with other options) must not
+  // take the whole cart down. It is logged in full and retried later.
   let indexes = null;
+  let indexRetryAt = 0;
+  const ensureIndexesOnce = () => {
+    if (indexes || Date.now() < indexRetryAt) return;
+    indexes = Promise.resolve().then(() => ensureCartIndexes(getDb())).catch((error) => {
+      indexes = null;
+      indexRetryAt = Date.now() + 5 * 60_000;
+      console.error('Shop cart indexes not ready (cart keeps working, retry in 5 min):',
+        error?.codeName || error?.code || error?.name || 'Error', String(error?.message || '').slice(0, 300));
+    });
+  };
   router.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
   router.use(rateLimit({ windowMs: 60_000, max: limits.read ?? 120, key: clientAddress }));
   router.use(express.json({ limit: '16kb' }));
   router.use((req, res, next) => {
     req.guest = guestKey(req.get('x-sk-guest'));
     if (!req.guest) return res.status(401).json({ message: 'Start a browser session first.' });
-    if (!indexes) indexes = Promise.resolve().then(() => ensureCartIndexes(getDb())).catch((error) => { indexes = null; throw error; });
-    return indexes.then(() => next(), (error) => {
-      console.error('Shop cart unavailable:', error?.message?.slice(0, 120) || 'Error');
-      res.status(503).json({ message: 'Cart is temporarily unavailable.' });
-    });
+    try {
+      getDb();
+    } catch (error) {
+      console.error('Shop cart unavailable:', String(error?.message || 'Error').slice(0, 300));
+      return res.status(503).json({ message: 'Cart is temporarily unavailable.' });
+    }
+    ensureIndexesOnce();
+    // Wait for the first index build, but carry on whatever its outcome.
+    return Promise.resolve(indexes).then(() => next(), () => next());
   });
   const writeLimiter = rateLimit({ windowMs: 60_000, max: limits.write ?? 40, key: clientAddress });
   const confirmLimiter = rateLimit({ windowMs: 10 * 60_000, max: limits.confirm ?? 10, key: clientAddress });
@@ -50,7 +67,7 @@ export function createShopCartRouter({ getDb: rawDb, catalog, quote, limits = {}
   const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((error) => {
     if (error instanceof CartInputError) return res.status(422).json({ message: error.message });
     if (error instanceof CartNotFound) return res.status(404).json({ message: error.message });
-    console.error('Shop cart error:', error?.name || 'Error', error?.code || '');
+    console.error('Shop cart error:', error?.name || 'Error', error?.codeName || error?.code || '', String(error?.message || '').slice(0, 300));
     return res.status(503).json({ message: 'Cart is temporarily unavailable. Please try again.' });
   });
   const ctx = (req) => ({ guest: req.guest, catalog, quote });
