@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { buildCatalog, priceQuote } from '../utils/misCatalog.js';
 import { relatedProducts } from '../utils/relatedProducts.js';
-import { createShopCartRouter } from '../routes/shopCart.js';
+import { cartFailureReason, createShopCartRouter } from '../routes/shopCart.js';
 import { issueGuestToken } from '../platform/designStore.js';
 import { normalizeMobile, cleanPrint, cleanOptions, cartWhatsappText } from '../platform/shopCart.js';
 
@@ -256,4 +256,40 @@ test('a failed index build does not take the cart down', async () => {
     assert.equal((await a('GET', '/cart')).status, 200);
     assert.ok(logged.some((l) => /indexes not ready.*IndexOptionsConflict/.test(l)));
   } finally { s.close(); console.error = error; }
+});
+
+test('a database failure tells the browser a short reason code, never the message', async () => {
+  assert.equal(cartFailureReason(Object.assign(new Error('not authorized on MISSK to execute command { insert: "web_cart_items" }'), { code: 13, codeName: 'Unauthorized' })), 'database_read_only');
+  assert.equal(cartFailureReason(Object.assign(new Error('you are over your space quota, using 513 MB of 512 MB'), { code: 8000 })), 'database_full');
+  assert.equal(cartFailureReason(Object.assign(new Error('x'), { name: 'MongoServerSelectionError' })), 'database_offline');
+  assert.equal(cartFailureReason(Object.assign(new Error('E11000'), { code: 11000 })), 'duplicate_key');
+  assert.equal(cartFailureReason(new TypeError('boom')), 'server_TypeError');
+
+  const db = fakeDb();
+  const original = db.collection;
+  db.collection = (name) => ({ ...original(name), insertOne: async () => { throw Object.assign(new Error('not authorized on MISSK to execute command'), { code: 13, codeName: 'Unauthorized' }); } });
+  const error = console.error;
+  console.error = () => {};
+  const { s, call } = await server(db);
+  try {
+    const a = call(issueGuestToken());
+    // The reported case: an unpriced ("Ask for price") item, quantity 1.
+    const added = await a('POST', '/cart/items', { productUuid: byTitle('Letterhead').productUuid, qty: 1 });
+    assert.equal(added.status, 503);
+    assert.equal(added.body.reason, 'database_read_only');
+    assert.doesNotMatch(JSON.stringify(added.body), /MISSK|authorized/);
+  } finally { s.close(); console.error = error; }
+});
+
+test('an unpriced item at quantity 1 goes into the cart', async () => {
+  const db = fakeDb();
+  const { s, call } = await server(db);
+  try {
+    const a = call(issueGuestToken());
+    const added = await a('POST', '/cart/items', { productUuid: byTitle('Letterhead').productUuid, qty: 1 });
+    assert.equal(added.status, 201);
+    const cart = await a('GET', '/cart');
+    assert.equal(cart.body.items[0].price.priceOnRequest, true);
+    assert.equal(cart.body.needsQuote, true);
+  } finally { s.close(); }
 });

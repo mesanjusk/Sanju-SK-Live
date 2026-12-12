@@ -21,6 +21,23 @@ import {
   registerCustomer, removeItem, updateItem,
 } from '../platform/shopCart.js';
 
+// A short, safe code for a failure, shown under the error so the cause can be
+// read from a screenshot without opening the server logs. Never contains the
+// error message itself (which can include database or collection names).
+export function cartFailureReason(error) {
+  const code = Number(error?.code);
+  const text = String(error?.message || '');
+  const name = String(error?.codeName || error?.name || '');
+  if (error?.misCatalogue) return 'catalogue_unavailable';
+  if (code === 8000 || /space quota/i.test(text)) return 'database_full';
+  if (code === 13 || name === 'Unauthorized' || /not authorized/i.test(text)) return 'database_read_only';
+  if (code === 11000) return 'duplicate_key';
+  if (code === 121 || name === 'DocumentValidationFailure') return 'validation_failed';
+  if (/MongoNotConnected|ServerSelection|MongoNetwork|PoolCleared|Topology/i.test(name) || /not connected/i.test(text)) return 'database_offline';
+  if (/timed? ?out/i.test(text) || /Timeout/i.test(name)) return 'database_timeout';
+  return /^[A-Za-z]{1,40}$/.test(name) ? 'server_' + name : 'server_error';
+}
+
 export function createShopCartRouter({ getDb: rawDb, catalog, quote, limits = {}, env = process.env }) {
   const router = express.Router();
   // Belt and braces: never touch MIS collections such as customers. In shared
@@ -67,10 +84,17 @@ export function createShopCartRouter({ getDb: rawDb, catalog, quote, limits = {}
   const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((error) => {
     if (error instanceof CartInputError) return res.status(422).json({ message: error.message });
     if (error instanceof CartNotFound) return res.status(404).json({ message: error.message });
-    console.error('Shop cart error:', error?.name || 'Error', error?.codeName || error?.code || '', String(error?.message || '').slice(0, 300));
-    return res.status(503).json({ message: 'Cart is temporarily unavailable. Please try again.' });
+    const reason = cartFailureReason(error);
+    console.error('Shop cart error:', reason, error?.name || 'Error', error?.codeName || error?.code || '', String(error?.message || '').slice(0, 300));
+    return res.status(503).json({ message: 'Cart is temporarily unavailable. Please try again.', reason });
   });
-  const ctx = (req) => ({ guest: req.guest, catalog, quote });
+  // Catalogue failures are tagged so they are not mistaken for cart database errors.
+  const cartCatalog = () => Promise.resolve().then(catalog).catch((error) => {
+    const tagged = error instanceof Error ? error : new Error(String(error));
+    tagged.misCatalogue = true;
+    throw tagged;
+  });
+  const ctx = (req) => ({ guest: req.guest, catalog: cartCatalog, quote });
 
   router.get('/cart', wrap(async (req, res) => res.json(await readCart(getDb(), ctx(req)))));
   router.post('/cart/items', writeLimiter, wrap(async (req, res) => res.status(201).json(await addItem(getDb(), { ...ctx(req), input: req.body }))));
