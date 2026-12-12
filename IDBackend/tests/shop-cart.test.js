@@ -5,7 +5,7 @@ import { buildCatalog, priceQuote } from '../utils/misCatalog.js';
 import { relatedProducts } from '../utils/relatedProducts.js';
 import { createShopCartRouter } from '../routes/shopCart.js';
 import { issueGuestToken } from '../platform/designStore.js';
-import { normalizeMobile, cleanPrint } from '../platform/shopCart.js';
+import { normalizeMobile, cleanPrint, cleanOptions, cartWhatsappText } from '../platform/shopCart.js';
 
 // ---- tiny in-memory Mongo stand-in ----------------------------------------
 const get = (doc, path) => path.split('.').reduce((v, k) => (v == null ? v : v[k]), doc);
@@ -79,6 +79,8 @@ const catalogValue = buildCatalog({
     { rateCard_uuid: 'r2', itemUuid: 'i-vc', pricingType: 'slab', minQty: 100, slabs: [{ minQty: 100, maxQty: 0, ratePerPiece: 1.5 }] },
   ],
   publishUnpriced: true, publishWithoutImage: true,
+  options: [{ optionUuid: 'o-sides', name: 'Printing sides', scope: 'item', itemUuids: ['i-vc'], selection: 'one', status: 'active',
+    choices: [{ choiceUuid: 's1', label: 'Single side', priceType: 'none', isDefault: true }, { choiceUuid: 's2', label: 'Both sides', priceType: 'per_piece', amount: 0.5 }] }],
 });
 catalogValue.byUuid = new Map(catalogValue.products.map((p) => [p.productUuid, p]));
 const byTitle = (t) => catalogValue.products.find((p) => p.title === t);
@@ -218,4 +220,23 @@ test('refuses the MIS database unless website collections are prefixed, and then
     assert.ok([...mis.touched].length > 0);
     assert.ok([...mis.touched].every((n) => n.startsWith('web_')), [...mis.touched].join());
   } finally { srv.s.close(); }
+});
+
+test('add-on options are kept, priced on the server and written on the order', async () => {
+  const vc = byTitle('Visiting Card');
+  assert.deepEqual(cleanOptions(vc, { qty: 100, addons: { 'o-sides': ['s2', 'junk'], 'o-ghost': 'x' } }), { qty: 100, addons: { 'o-sides': ['s2'] } });
+  const db = fakeDb();
+  const { s, call } = await server(db);
+  try {
+    const a = call(issueGuestToken());
+    const { body: { cartItemUuid } } = await a('POST', '/cart/items', { productUuid: vc.productUuid, qty: 200, addons: { 'o-sides': 's2' } });
+    const line = (await a('GET', '/cart/items/' + cartItemUuid)).body;
+    assert.equal(line.price.total, 400);
+    const { body } = await a('POST', '/cart/confirm', { attemptId: 'attempt-options-0001', name: 'Asha', mobile: '9876543210' });
+    assert.equal(body.estimate, 400);
+    assert.match(body.whatsappText, /\[Printing sides: Both sides\] x 200/);
+    const saved = [...db.data.values()].flat().find((r) => r.orderNumber === body.orderNumber);
+    assert.deepEqual(saved.lines[0].addons, ['Printing sides: Both sides']);
+    assert.match(cartWhatsappText(saved), /Both sides/);
+  } finally { s.close(); }
 });

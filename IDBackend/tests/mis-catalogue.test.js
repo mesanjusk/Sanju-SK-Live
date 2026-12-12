@@ -137,7 +137,7 @@ test('read-only MIS facade exposes only reads on the allowed collections', async
   await assert.rejects(mis.find('orders', {}), /not readable/);
   await assert.rejects(mis.find('items', { $where: 'x' }), /\$where/);
   assert.deepEqual(calls, ['items.find', 'ratecards.findOne']);
-  assert.deepEqual([...MIS_READ_COLLECTIONS], ['itemgroups', 'items', 'ratecards', 'item_web_profiles', 'item_designs']);
+  assert.deepEqual([...MIS_READ_COLLECTIONS], ['itemgroups', 'items', 'ratecards', 'item_web_profiles', 'item_designs', 'item_options']);
 });
 
 test('switched off unless both the flag and the URI are set', () => {
@@ -184,11 +184,13 @@ test('vendored MIS pricing files are unchanged copies', () => {
   const hash = (f) => crypto.createHash('sha256').update(readFileSync(new URL(`../utils/misPricing/${f}`, import.meta.url))).digest('hex');
   assert.equal(hash('rateCardPricing.js'), PINNED.rateCardPricing);
   assert.equal(hash('weddingCardPricing.js'), PINNED.weddingCardPricing);
+  assert.equal(hash('optionPricing.js'), PINNED.optionPricing);
 });
 
 const PINNED = {
   rateCardPricing: '6525ed987e389446c20a36b4fb965885e34a4faaad42f24f79841401354b98ca',
   weddingCardPricing: '0b70aa160aabf50cd1847cf48f612da9ab02e41301a4d2bb13ae8c7deb8cea50',
+  optionPricing: '44a3da3827575cf62bd7372c0b5f4e8c2ddd17bd6e9302dee57fe08e3086d119',
 };
 
 test('optional publishing of unpriced items and imageless wedding designs', () => {
@@ -266,4 +268,39 @@ test('designs from MIS Website Designs add photos without new products and never
   assert.ok(!c.products.some((p) => p.code === '9999'));
   const json = JSON.stringify(c.products.map(toPublicProduct));
   assert.doesNotMatch(json, /private\/print|print\.pdf|secret|bg\.png|d-vc-draft/);
+});
+
+test('add-on options: both sides, frame and installation priced on top, staff-only details never leak', () => {
+  const options = [
+    { optionUuid: 'o-sides', name: 'Printing sides', scope: 'item', itemUuids: ['i-vc'], selection: 'one', required: true, status: 'active',
+      choices: [{ choiceUuid: 's1', label: 'Single side', priceType: 'none', isDefault: true, production: { vendorUuid: 'v-secret', costAmount: 0.1 } },
+        { choiceUuid: 's2', label: 'Both sides', priceType: 'per_piece', amount: 0.5 }] },
+    { optionUuid: 'o-frame', name: 'Frame', scope: 'group', groupNames: ['Flex Banners'], selection: 'one', status: 'active',
+      choices: [{ choiceUuid: 'f1', label: 'With frame', priceType: 'per_running_ft', amount: 20 }] },
+    { optionUuid: 'o-inst', name: 'Installation', scope: 'all', selection: 'many', status: 'active',
+      choices: [{ choiceUuid: 'i1', label: 'With installation', priceType: 'flat', amount: 300 }, { choiceUuid: 'i2', label: 'Lamination', priceType: 'per_sqft', amount: 8 }] },
+    { optionUuid: 'o-off', name: 'Old', scope: 'all', status: 'hidden', choices: [{ choiceUuid: 'x', label: 'x', priceType: 'flat', amount: 1 }] },
+  ];
+  const c = buildCatalog({ ...inputs, options });
+  const vc = c.products.find((p) => p.title === 'Visiting Card');
+  const flex = c.products.find((p) => p.title === 'Star Flex');
+  const wed = c.products.find((p) => p.kind === 'wedding_card');
+  assert.deepEqual(vc.options.map((o) => o.optionUuid), ['o-inst', 'o-sides']);
+  assert.deepEqual(vc.options[0].choices.map((x) => x.choiceUuid), ['i1']); // no sq-ft lamination on cards
+  assert.deepEqual(flex.options.map((o) => o.optionUuid).sort(), ['o-frame', 'o-inst']);
+  assert.equal(wed.options, undefined);
+  assert.doesNotMatch(JSON.stringify(c.products.map(toPublicProduct)), /v-secret|costAmount|production/);
+
+  // 200 cards both sides: slab 1.5 x 200 = 300 + 0.5 x 200 = 100
+  const q1 = priceQuote(vc, { qty: 200, addons: { 'o-sides': 's2' } });
+  assert.equal(q1.subtotal, 400);
+  assert.deepEqual(q1.inputs.addons.map((a) => a.label), ['Printing sides: Both sides']);
+  assert.equal(priceQuote(vc, { qty: 200 }).subtotal, 300); // single side is the default
+  assert.match(priceQuote(vc, { qty: 200, addons: { 'o-sides': 'nope' } }).error, /valid/);
+
+  // Flex 6 x 3 ft, 1 piece: 18 sq ft x 12 = 216; frame 18 running ft x 20 = 360; installation 300; lamination 18 x 8 = 144; GST 18%
+  const q2 = priceQuote(flex, { qty: 1, width: 6, height: 3, sizeUnit: 'ft', addons: { 'o-frame': 'f1', 'o-inst': ['i1', 'i2'] } });
+  assert.equal(q2.subtotal, 1020);
+  assert.equal(q2.gst, 183.6);
+  assert.equal(q2.lines.length, 4);
 });

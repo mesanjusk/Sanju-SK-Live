@@ -7,8 +7,9 @@ import StoreHeader, { StoreDock } from '../components/store/StoreHeader';
 import { newAttemptId, shopApi, shopMessage } from '../components/store/shopApi';
 import '../components/store/store.css';
 
-const optionText = (o) => [
+const optionText = (o, addons = []) => [
   o.width ? `${o.width} × ${o.height} ${o.sizeUnit}` : '',
+  ...addons.map((a) => a.replace(/^[^:]+:\s*/, '')),
   `Qty ${Number(o.qty).toLocaleString('en-IN')}`,
 ].filter(Boolean).join(' · ');
 
@@ -28,7 +29,7 @@ function Line({ item, onRemove, busy }) {
       </Link>
       <div className="sk-cart-body">
         <h3>{product.title}</h3>
-        <p className="sk-muted">{optionText(options)}</p>
+        <p className="sk-muted">{optionText(options, price?.addons)}</p>
         <p className={details ? 'sk-cart-print' : 'sk-cart-print is-empty'}>{details ? `Wording: ${details}` : 'Add your wording in the print studio'}</p>
         <div className="sk-cart-line-actions">
           <Link to={`/cart/${item.cartItemUuid}/studio`} className="sk-store-btn small"><FaPen aria-hidden="true" /> Edit</Link>
