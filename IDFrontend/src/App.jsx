@@ -41,6 +41,8 @@ const Favorites      = lazy(() => import('./components/Favorites'));
 const ProductListing = lazy(() => import('./pages/ProductListing'));
 const MisCatalogue = lazy(() => import('./pages/MisCatalogue'));
 const MisProduct = lazy(() => import('./pages/MisProduct'));
+const Cart = lazy(() => import('./pages/Cart'));
+const PrintStudio = lazy(() => import('./pages/PrintStudio'));
 const ProductDetail  = lazy(() => import('./pages/ProductDetail'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const TrackOrder = lazy(() => import('./pages/TrackOrder'));
@@ -117,6 +119,7 @@ function AppRoutes() {
           <Route path="/products"      element={<ProductListing />} />
           <Route path="/catalogue"     element={<MisCatalogue />} />
           <Route path="/catalogue/:productUuid" element={<MisProduct />} />
+          <Route path="/shop"          element={<Navigate to="/catalogue" replace />} />
           <Route path="/products/:id"  element={<ProductDetail />} />
           {/* Uncached SPA fallback if the Render API cannot serve initial SEO HTML. */}
           <Route path="/product-view/:id" element={<ProductDetail />} />
@@ -155,8 +158,9 @@ function AppRoutes() {
           <Route path="/instagram"     element={<Insta />} />
           <Route path="/SocialMedia"   element={<SocialMedia />} />
 
-          {/* Direct Buy Now checkout; legacy cart remains a catalog redirect. */}
-          <Route path="/cart"      element={<Navigate to="/products" replace />} />
+          {/* Cart for live MIS products, kept per browser until the customer registers. */}
+          <Route path="/cart"      element={<Cart />} />
+          <Route path="/cart/:cartItemUuid/studio" element={<PrintStudio />} />
           <Route path="/checkout"  element={<Checkout />} />
           <Route path="/personalise/:productUuid" element={<Personalise />} />
           <Route path="/track-order" element={<TrackOrder />} />

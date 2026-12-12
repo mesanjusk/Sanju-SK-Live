@@ -1,8 +1,10 @@
 import { NavLink } from 'react-router-dom';
-import { FaHome, FaCompass, FaHeart, FaWhatsapp, FaPhoneAlt } from 'react-icons/fa';
+import { FaHome, FaCompass, FaHeart, FaWhatsapp, FaPhoneAlt, FaThLarge, FaShoppingBag } from 'react-icons/fa';
 
 const pages = [
   {to:'/',label:'Home feed',Icon:FaHome,end:true},
+  {to:'/catalogue',label:'Shop products',Icon:FaThLarge},
+  {to:'/cart',label:'Cart',Icon:FaShoppingBag},
   {to:'/allCategories',label:'Explore designs',Icon:FaCompass},
   {to:'/favorites',label:'Saved and liked',Icon:FaHeart},
 ];

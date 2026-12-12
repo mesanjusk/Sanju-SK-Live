@@ -35,3 +35,8 @@ export function priceLabel(product) {
 export function whatsappLink(number, text) {
   return `https://wa.me/${String(number).replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 }
+
+export async function fetchMisRelated(productUuid, limit = 24) {
+  const { data } = await api.get(`${base}/products/${encodeURIComponent(productUuid)}/related`, { params: { limit } });
+  return Array.isArray(data?.result) ? data.result : [];
+}

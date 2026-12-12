@@ -1,0 +1,160 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { FaPen, FaTrashAlt, FaWhatsapp } from 'react-icons/fa';
+import { SITE_META } from '../config/site';
+import { rupees, whatsappLink } from '../components/mis/misCatalogueApi';
+import StoreHeader, { StoreDock } from '../components/store/StoreHeader';
+import { newAttemptId, shopApi, shopMessage } from '../components/store/shopApi';
+import '../components/store/store.css';
+
+const optionText = (o) => [
+  o.width ? `${o.width} × ${o.height} ${o.sizeUnit}` : '',
+  `Qty ${Number(o.qty).toLocaleString('en-IN')}`,
+].filter(Boolean).join(' · ');
+
+const printText = (p) => {
+  if (!p) return '';
+  const words = Object.values(p.fields || {}).filter((v) => v?.trim());
+  return words.length ? words.slice(0, 2).join(' · ') + (words.length > 2 ? ' …' : '') : '';
+};
+
+function Line({ item, onRemove, busy }) {
+  const { product, options, price } = item;
+  const details = printText(item.print);
+  return (
+    <li className="sk-cart-line">
+      <Link to={`/catalogue/${product.productUuid}`} className="sk-cart-thumb">
+        {product.image ? <img src={product.image.replace('/image/upload/', '/image/upload/c_fill,w_200,h_200,q_auto,f_auto/')} alt="" /> : <span>{product.title.slice(0, 1)}</span>}
+      </Link>
+      <div className="sk-cart-body">
+        <h3>{product.title}</h3>
+        <p className="sk-muted">{optionText(options)}</p>
+        <p className={details ? 'sk-cart-print' : 'sk-cart-print is-empty'}>{details ? `Wording: ${details}` : 'Add your wording in the print studio'}</p>
+        <div className="sk-cart-line-actions">
+          <Link to={`/cart/${item.cartItemUuid}/studio`} className="sk-store-btn small"><FaPen aria-hidden="true" /> Edit</Link>
+          <button type="button" className="sk-store-btn small ghost" disabled={busy} onClick={() => onRemove(item)} aria-label={`Remove ${product.title}`}><FaTrashAlt aria-hidden="true" /></button>
+        </div>
+      </div>
+      <div className="sk-cart-price">
+        {price.total != null ? <strong>{rupees(price.total)}</strong>
+          : price.priceOnRequest ? <span className="is-ask">Price to confirm</span>
+            : <span className="sk-error">{price.error || 'Unavailable'}</span>}
+      </div>
+    </li>
+  );
+}
+
+// Cart: lines can be edited in the print studio, then confirmed as one order.
+// Until the customer registers, the cart belongs to this browser only.
+export default function Cart() {
+  const [cart, setCart] = useState(undefined);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [contact, setContact] = useState({ name: '', mobile: '', notes: '' });
+  const [done, setDone] = useState(null);
+  const attempt = useRef(newAttemptId());
+
+  const load = useCallback(() => {
+    setError('');
+    return shopApi.cart().then(setCart).catch((err) => { setCart(null); setError(shopMessage(err, 'Your cart could not be loaded.')); });
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const remove = async (item) => {
+    setBusy(true);
+    try { await shopApi.remove(item.cartItemUuid); await load(); } catch (err) { setError(shopMessage(err)); } finally { setBusy(false); }
+  };
+
+  const confirm = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError('');
+    const body = { attemptId: attempt.current, notes: contact.notes };
+    if (!cart.customer && (contact.name.trim() || contact.mobile.trim())) Object.assign(body, { name: contact.name, mobile: contact.mobile });
+    try {
+      const result = await shopApi.confirm(body);
+      setDone(result);
+      attempt.current = newAttemptId();
+      await load();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setError(shopMessage(err, 'Your order could not be confirmed. Nothing was charged; please try again.'));
+    } finally { setBusy(false); }
+  };
+
+  const register = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try { await shopApi.register({ name: contact.name, mobile: contact.mobile }); await load(); } catch (err) { setError(shopMessage(err)); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="sk-store">
+      <StoreHeader />
+      <main className="sk-store-main sk-cart">
+        <h1>Your cart</h1>
+        {done && (
+          <section className="sk-cart-done" role="status">
+            <h2>Order confirmed</h2>
+            <p>Your order number is <strong>{done.orderNumber}</strong>.</p>
+            <p className="sk-muted">{done.needsQuote ? 'We will confirm prices for the marked items. ' : ''}Send it to us on WhatsApp so our studio can start. No payment now.</p>
+            <a className="sk-store-btn primary" href={whatsappLink(SITE_META.whatsappNumber, done.whatsappText)} target="_blank" rel="noopener noreferrer"><FaWhatsapp aria-hidden="true" /> Send on WhatsApp</a>
+          </section>
+        )}
+        {cart === undefined && <div className="sk-store-skeleton" style={{ height: 220 }} aria-busy="true" />}
+        {cart === null && <div className="sk-store-empty"><p>{error}</p><button type="button" className="sk-store-btn" onClick={load}>Try again</button></div>}
+        {cart && (
+          <>
+            {!cart.items.length && !done && (
+              <div className="sk-store-empty"><p>Your cart is empty.</p><Link to="/catalogue" className="sk-store-btn primary">Browse products</Link></div>
+            )}
+            {cart.items.length > 0 && (
+              <div className="sk-cart-grid">
+                <ul className="sk-cart-lines" aria-label="Items in your cart">
+                  {cart.items.map((item) => <Line key={item.cartItemUuid} item={item} onRemove={remove} busy={busy} />)}
+                </ul>
+                <form className="sk-cart-summary" onSubmit={confirm}>
+                  <div className="sk-cart-total"><span>Estimated total</span><strong>{rupees(cart.subtotal)}</strong></div>
+                  {cart.needsQuote && <p className="sk-muted">Plus items we will price for you.</p>}
+                  {cart.customer
+                    ? <p className="sk-cart-who">Ordering as <strong>{cart.customer.name}</strong> ({cart.customer.mobile})</p>
+                    : (
+                      <>
+                        <label className="sk-store-field">Your name<input value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} autoComplete="name" /></label>
+                        <label className="sk-store-field">Mobile number<input value={contact.mobile} onChange={(e) => setContact({ ...contact, mobile: e.target.value })} inputMode="tel" autoComplete="tel" placeholder="10-digit mobile" /></label>
+                        <p className="sk-muted">Optional now. Add it so we can call you, or send your order on WhatsApp after confirming.</p>
+                      </>
+                    )}
+                  <label className="sk-store-field">Notes (optional)<textarea rows={2} maxLength={1000} value={contact.notes} onChange={(e) => setContact({ ...contact, notes: e.target.value })} placeholder="Deadline, delivery or pickup…" /></label>
+                  {error && <p role="alert" className="sk-error">{error}</p>}
+                  <button type="submit" className="sk-store-btn primary wide" disabled={busy}>{busy ? 'Confirming…' : 'Confirm order'}</button>
+                  <p className="sk-muted">No payment now. Our studio confirms the final price and delivery date with you.</p>
+                </form>
+              </div>
+            )}
+            {!cart.customer && !cart.items.length && cart.orders.length > 0 && (
+              <form className="sk-cart-register" onSubmit={register}>
+                <h2>Save your orders to your mobile number</h2>
+                <div className="sk-cart-register-row">
+                  <input value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} placeholder="Your name" aria-label="Your name" autoComplete="name" />
+                  <input value={contact.mobile} onChange={(e) => setContact({ ...contact, mobile: e.target.value })} placeholder="10-digit mobile" aria-label="Mobile number" inputMode="tel" autoComplete="tel" />
+                  <button type="submit" className="sk-store-btn" disabled={busy}>Save</button>
+                </div>
+              </form>
+            )}
+            {cart.orders.length > 0 && (
+              <section className="sk-cart-orders" aria-label="Your orders">
+                <h2>Your orders</h2>
+                <ul>
+                  {cart.orders.map((o) => (
+                    <li key={o.orderNumber}><strong>{o.orderNumber}</strong><span>{o.lineCount} item{o.lineCount === 1 ? '' : 's'}</span><span>{o.estimate ? rupees(o.estimate) : 'Price to confirm'}</span><span className="sk-muted">{new Date(o.createdAt).toLocaleDateString('en-IN')}</span></li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </main>
+      <StoreDock />
+    </div>
+  );
+}
