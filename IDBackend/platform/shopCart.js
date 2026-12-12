@@ -62,6 +62,19 @@ export function cleanOptions(product, input = {}) {
     const selected = Array.isArray(input.selected) ? [...new Set(input.selected.filter((s) => WEDDING_SERVICES.includes(s)))] : ['card'];
     out.selected = selected.length ? selected : ['card'];
   }
+  // Add-on options (printing sides, lamination, frame…): keep only picks that
+  // exist on this product. The price engine checks the rest.
+  const productOptions = product.options || [];
+  if (productOptions.length && input.addons && typeof input.addons === 'object' && !Array.isArray(input.addons)) {
+    const addons = {};
+    for (const option of productOptions) {
+      const raw = input.addons[option.optionUuid];
+      const wanted = (Array.isArray(raw) ? raw : raw == null ? [] : [raw]).map(String);
+      const valid = [...new Set(wanted.filter((id) => option.choices.some((c) => c.choiceUuid === id)))];
+      if (valid.length) addons[option.optionUuid] = option.selection === 'many' ? valid : valid.slice(0, 1);
+    }
+    if (Object.keys(addons).length) out.addons = addons;
+  }
   return out;
 }
 
@@ -87,6 +100,7 @@ const publicCard = (p) => ({
   productUuid: p.productUuid, title: p.title, kind: p.kind, slug: p.slug, categoryId: p.categoryId,
   image: p.images?.[0] || '', priceOnRequest: Boolean(p.priceOnRequest), pricingType: p.pricing?.pricingType || '',
   minQty: Number(p.pricing?.minQty) || 1, unit: p.pricing?.unit || '',
+  options: (p.options || []).map((o) => ({ ...o, choices: o.choices.map((c) => ({ ...c })) })),
 });
 
 /** Price one line on the server. Never throws; a line that cannot be priced says why. */
@@ -95,7 +109,7 @@ export function priceLine(product, options, quote) {
   if (product.priceOnRequest) return { available: true, priceOnRequest: true };
   const q = quote(product, { productUuid: product.productUuid, ...options, nameLabelQty: options.qty });
   if (q.error) return { available: true, error: q.error };
-  return { available: true, total: q.total, gst: q.gst || 0, lines: q.lines };
+  return { available: true, total: q.total, gst: q.gst || 0, lines: q.lines, addons: (q.inputs?.addons || []).map((a) => a.label) };
 }
 
 const ownerFilter = (guest) => ({ guestKey: guest });
@@ -264,7 +278,7 @@ export async function confirmCart(db, { guest, catalog, quote, input }) {
     const price = priceLine(product, row.options, quote);
     return {
       cartItemUuid: row.cartItemUuid, productUuid: row.productUuid, itemUuid: row.itemUuid || '', title: product?.title || row.title,
-      options: row.options, print: row.print || null,
+      options: row.options, print: row.print || null, addons: price.addons || [],
       estimate: price.total ?? null, priceOnRequest: Boolean(price.priceOnRequest || price.error || !price.available),
     };
   });
@@ -300,7 +314,8 @@ export function cartWhatsappText(order) {
   const out = ['Hello SK Digital, I confirmed order ' + order.orderNumber + ' on sanjusk.in.'];
   order.lines.forEach((l, i) => {
     const size = l.options.width ? ` (${l.options.width} x ${l.options.height} ${l.options.sizeUnit})` : '';
-    out.push(`${i + 1}. ${l.title}${size} x ${l.options.qty}` + (l.priceOnRequest ? ' (price to confirm)' : ' ' + rupees(l.estimate)));
+    const extras = l.addons?.length ? ` [${l.addons.join('; ')}]` : '';
+    out.push(`${i + 1}. ${l.title}${size}${extras} x ${l.options.qty}` + (l.priceOnRequest ? ' (price to confirm)' : ' ' + rupees(l.estimate)));
   });
   if (order.estimate) out.push('Estimate: ' + rupees(order.estimate) + (order.needsQuote ? ' + items to quote' : ''));
   return out.join('\n');

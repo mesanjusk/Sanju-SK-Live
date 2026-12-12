@@ -10,6 +10,7 @@ import crypto from 'node:crypto';
 import { v5 as uuidv5 } from 'uuid';
 import { computeRateCardAmount, computeGst } from './misPricing/rateCardPricing.js';
 import { calculateWeddingQuote, roundMoney } from './misPricing/weddingCardPricing.js';
+import { optionsForItem, priceOptions } from './misPricing/optionPricing.js';
 
 // Fixed namespace so the same MIS record always gets the same product UUID.
 const PRODUCT_NAMESPACE = '6f1c2a5e-9d3b-5c7a-8e41-2b9d0c7f3a10';
@@ -115,6 +116,20 @@ function publicDesign(design) {
   };
 }
 
+// Public view of an add-on option: names, how each choice is charged and its
+// selling price. Staff-only production details (vendor, our cost) are never
+// read from MIS, and are dropped here too in case they ever arrive.
+function publicOption(o) {
+  return {
+    optionUuid: text(o.optionUuid, 40), name: text(o.name, 60), help: text(o.help, 200),
+    selection: o.selection === 'many' ? 'many' : 'one', required: Boolean(o.required),
+    choices: (o.choices || []).map((c) => ({
+      choiceUuid: text(c.choiceUuid, 40), label: text(c.label, 60), priceType: text(c.priceType, 20) || 'none',
+      amount: money(c.amount), isDefault: Boolean(c.isDefault),
+    })),
+  };
+}
+
 // Builds the published catalogue from MIS masters. Products are:
 // - finished, active items with an active rate card, in groups that are not
 //   raw materials, consumables or outsourced work;
@@ -124,7 +139,9 @@ function publicDesign(design) {
 // request" (no price shown). publishWithoutImage: wedding designs with no
 // photo appear with imagePlaceholder: true. Both only use selling data.
 function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent = null, hiddenItemUuids = [],
-  publishUnpriced = false, publishWithoutImage = false, webProfiles = [], designs = [] }) {
+  publishUnpriced = false, publishWithoutImage = false, webProfiles = [], designs = [], options = [] }) {
+  const activeOptions = options.filter((o) => o && o.status !== 'hidden' && text(o.optionUuid));
+  const optionsFor = (item, sizePriced) => optionsForItem(activeOptions, item, { sizePriced }).map(publicOption);
   const hidden = new Set(hiddenItemUuids.map((v) => text(v)).filter(Boolean));
   // Designs from MIS "Website Designs". Published ones add photos; a hidden
   // Wedding Card design takes that card off the website; drafts change nothing.
@@ -163,7 +180,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
 
   const products = [];
   const skipped = { noItemUuid: 0, notFinishedItem: 0, noRateCard: 0, hiddenGroup: 0, unknownGroup: 0,
-    weddingWithoutImage: 0, weddingArchived: 0, weddingHiddenDesign: 0, withDesigns: 0, hiddenByOwner: 0, rateCardMatchedByName: 0,
+    weddingWithoutImage: 0, weddingArchived: 0, weddingHiddenDesign: 0, withDesigns: 0, withOptions: 0, hiddenByOwner: 0, rateCardMatchedByName: 0,
     unpricedPublished: 0, withoutImagePublished: 0, hiddenOnWebsite: 0, withWebsiteDetails: 0,
     weddingItemFound: Boolean(weddingParent), weddingDesigns: (weddingParent?.weddingCardVariants || []).length };
   const weddingItemUuid = weddingParent ? text(weddingParent.Item_uuid || weddingParent.rateCard_uuid) : '';
@@ -215,6 +232,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
         priceOnRequest: true,
         startingPrice: null,
         pricing: { pricingType: 'on_request', unit: text(item.unit, 20) || 'Nos', minQty: 1 },
+        options: optionsFor(item, false),
         ...webFields,
         _source: {},
       });
@@ -231,6 +249,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
       imagePlaceholder: true,
       startingPrice: startingPrice(card),
       pricing: publicRateCard(card),
+      options: optionsFor(item, card.pricingType === 'per_sqft'),
       ...webFields,
       _source: { card },
     });
@@ -269,6 +288,8 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
       });
     }
   }
+
+  skipped.withOptions = products.filter((p) => p.options && p.options.length).length;
 
   // Categories: every group holding a product, plus its ancestors.
   const counts = new Map();
@@ -312,6 +333,9 @@ function toPublicProduct(product) {
     out.brand = product.brand; out.code = product.code;
     if (product.designUuid) { out.designUuid = product.designUuid; out.templates = (product.templates || []).map((t) => ({ ...t })); }
   }
+  if (product.options && product.options.length) {
+    out.options = product.options.map((o) => ({ ...o, choices: o.choices.map((c) => ({ ...c })) }));
+  }
   if (product.designs) {
     out.designs = product.designs.map((d) => ({ ...d, images: [...d.images], imageAlts: [...d.imageAlts], templates: d.templates.map((t) => ({ ...t })) }));
   }
@@ -347,19 +371,29 @@ function quoteRateCard(product, input) {
   }
   const result = computeRateCardAmount(card, { widthFt, heightFt, qty });
   if (result.error) return { error: result.error };
-  const subtotal = money(result.amount);
+  const baseAmount = money(result.amount);
   let line;
   if (card.pricingType === 'per_sqft') {
-    line = { label: text(product.title), qty, rate: money(result.unitAmount), unit: `per piece (${roundMoney(result.sqft)} sq ft)`, total: subtotal };
+    line = { label: text(product.title), qty, rate: money(result.unitAmount), unit: `per piece (${roundMoney(result.sqft)} sq ft)`, total: baseAmount };
   } else if (card.pricingType === 'slab') {
     const flat = Number(result.matchedSlab.flatPrice) > 0;
-    line = { label: text(product.title), qty, rate: flat ? subtotal : money(result.matchedSlab.ratePerPiece), unit: flat ? 'package' : 'per piece', total: subtotal };
+    line = { label: text(product.title), qty, rate: flat ? baseAmount : money(result.matchedSlab.ratePerPiece), unit: flat ? 'package' : 'per piece', total: baseAmount };
   } else {
-    line = { label: text(product.title), qty, rate: money(result.unitAmount), unit: 'per piece', total: subtotal };
+    line = { label: text(product.title), qty, rate: money(result.unitAmount), unit: 'per piece', total: baseAmount };
   }
+  // Add-on options (printing sides, lamination, frame, installation…) priced
+  // with the same MIS option engine, on top of the rate card amount.
+  const addons = priceOptions(product.options || [], input.addons, {
+    qty, baseAmount,
+    sqftPerPiece: card.pricingType === 'per_sqft' ? result.sqft : 0,
+    perimeterFtPerPiece: card.pricingType === 'per_sqft' ? 2 * (widthFt + heightFt) : 0,
+  });
+  if (addons.error) return { error: addons.error };
+  const subtotal = money(baseAmount + addons.total);
+  const chosen = addons.chosen.map(({ option, choice }) => ({ optionUuid: option.optionUuid, choiceUuid: choice.choiceUuid, label: `${option.name}: ${choice.label}` }));
   const gstPercent = Number(card.gstPercent) || 0;
   const { gst } = computeGst(subtotal, gstPercent);
-  return { qty, inputs: { widthFt: roundMoney(widthFt), heightFt: roundMoney(heightFt) }, lines: [line],
+  return { qty, inputs: { widthFt: roundMoney(widthFt), heightFt: roundMoney(heightFt), addons: chosen }, lines: [line, ...addons.lines],
     subtotal, gstPercent, gst: money(gst), total: money(subtotal + money(gst)) };
 }
 
@@ -422,7 +456,7 @@ async function findWeddingParent(mis) {
 }
 
 export async function loadMisCatalogInputs(mis) {
-  const [groups, items, rateCards, weddingParent, webProfiles, designs] = await Promise.all([
+  const [groups, items, rateCards, weddingParent, webProfiles, designs, options] = await Promise.all([
     mis.find('itemgroups', {}, { Item_group_uuid: 1, Item_group: 1, parentGroup_uuid: 1, parentGroup: 1, groupType: 1 }),
     mis.find('items', { isActive: { $ne: false } }, { Item_uuid: 1, Item_name: 1, Item_group: 1, itemType: 1, isActive: 1, unit: 1 }),
     mis.find('ratecards', { isActive: { $ne: false } }, { weddingCardVariants: 0, notes: 0 }),
@@ -438,8 +472,14 @@ export async function loadMisCatalogInputs(mis) {
       designUuid: 1, itemUuid: 1, weddingBrand: 1, weddingCode: 1, name: 1, code: 1, status: 1, sortOrder: 1,
       'photos.url': 1, 'photos.alt': 1, 'templates.templateUuid': 1, 'templates.name': 1, 'templates.side': 1, 'templates.active': 1,
     }).catch(() => []),
+    // Selling fields only; staff-only production details (vendor, our cost) are never read.
+    mis.find('item_options', { status: 'active' }, {
+      optionUuid: 1, name: 1, help: 1, scope: 1, groupNames: 1, itemUuids: 1, excludeItemUuids: 1, selection: 1, required: 1,
+      status: 1, sortOrder: 1, 'choices.choiceUuid': 1, 'choices.label': 1, 'choices.priceType': 1, 'choices.amount': 1,
+      'choices.isDefault': 1, 'choices.active': 1,
+    }).catch(() => []),
   ]);
-  return { groups, items, rateCards, weddingParent, webProfiles, designs };
+  return { groups, items, rateCards, weddingParent, webProfiles, designs, options };
 }
 
 export {

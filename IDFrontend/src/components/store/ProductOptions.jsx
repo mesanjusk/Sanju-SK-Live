@@ -11,13 +11,37 @@ export function defaultOptions(product, saved) {
     qty: saved?.qty ?? (product?.kind === 'wedding_card' ? Math.max(100, minQty) : minQty),
     width: saved?.width ?? '', height: saved?.height ?? '', sizeUnit: saved?.sizeUnit ?? 'ft',
     selected: saved?.selected ?? ['card', 'design', 'printing', 'packing'],
+    addons: saved?.addons ?? defaultAddons(product),
   };
 }
+
+// Add-on options (printing sides, lamination, frame…): start on each option's default choice.
+export function defaultAddons(product) {
+  const out = {};
+  for (const o of product?.options || []) {
+    const d = o.choices.find((c) => c.isDefault);
+    if (d) out[o.optionUuid] = [d.choiceUuid];
+  }
+  return out;
+}
+
+const addonPrice = (c) => {
+  const a = Number(c.amount) || 0;
+  switch (c.priceType) {
+    case 'per_piece': return `+${rupees(a)} each`;
+    case 'per_sqft': return `+${rupees(a)}/sq ft`;
+    case 'per_running_ft': return `+${rupees(a)}/running ft`;
+    case 'flat': return `+${rupees(a)}`;
+    case 'percent': return `+${a}%`;
+    default: return '';
+  }
+};
 
 export function optionsBody(product, o) {
   const body = { qty: Number(o.qty) };
   if (isSqft(product)) Object.assign(body, { width: Number(o.width), height: Number(o.height), sizeUnit: o.sizeUnit });
   if (product.kind === 'wedding_card') body.selected = o.selected;
+  if (product.options?.length && o.addons && Object.keys(o.addons).length) body.addons = o.addons;
   return body;
 }
 
@@ -65,6 +89,26 @@ export default function ProductOptions({ product, value, onChange }) {
           ))}
         </fieldset>
       )}
+      {(product.options || []).map((o) => {
+        const picked = value.addons?.[o.optionUuid] || [];
+        const many = o.selection === 'many';
+        const pick = (id, on) => {
+          const next = many ? (on ? [...picked, id] : picked.filter((x) => x !== id)) : (on ? [id] : (o.required ? picked : []));
+          set({ addons: { ...(value.addons || {}), [o.optionUuid]: next } });
+        };
+        return (
+          <fieldset key={o.optionUuid} className="sk-store-services"><legend>{o.name}</legend>
+            {o.help && <p className="sk-muted">{o.help}</p>}
+            {o.choices.map((c) => (
+              <label key={c.choiceUuid} className={picked.includes(c.choiceUuid) ? 'is-on' : ''}>
+                <input type={many ? 'checkbox' : 'radio'} name={'opt-' + o.optionUuid} checked={picked.includes(c.choiceUuid)}
+                  onChange={(e) => pick(c.choiceUuid, e.target.checked)} onClick={(e) => { if (!many && !o.required && picked.includes(c.choiceUuid)) { e.preventDefault(); pick(c.choiceUuid, false); } }} />
+                {c.label}{addonPrice(c) && <small> {addonPrice(c)}</small>}
+              </label>
+            ))}
+          </fieldset>
+        );
+      })}
       {!product.priceOnRequest && (
         <div className="sk-store-quote" role="status" aria-live="polite">
           {quote.state === 'idle' && <span className="sk-muted">{sqft ? 'Enter a size to see the price' : 'Enter a quantity to see the price'}</span>}
@@ -74,6 +118,11 @@ export default function ProductOptions({ product, value, onChange }) {
             <>
               <span className="sk-muted">Estimated total{quote.result.gst > 0 ? ` incl. GST ${quote.result.gstPercent}%` : ''}</span>
               <strong>{rupees(quote.result.total)}</strong>
+              {quote.result.lines?.length > 1 && (
+                <ul className="sk-store-quote-lines">
+                  {quote.result.lines.map((l) => <li key={l.label}><span>{l.label}</span><span>{rupees(l.total)}</span></li>)}
+                </ul>
+              )}
             </>
           )}
         </div>
