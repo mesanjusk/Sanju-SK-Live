@@ -15,7 +15,9 @@ const WEBSITE_DATABASES = ['sanjusk', 'sanjusk_fresh'];
 
 // item_web_profiles: photos, description and show/hide that MIS saves for
 // its items from the "Website Items" screen.
-export const MIS_READ_COLLECTIONS = Object.freeze(['itemgroups', 'items', 'ratecards', 'item_web_profiles']);
+// item_designs: designs of a product (photos, template names) from the MIS
+// "Website Designs" screen. Print files are never read.
+export const MIS_READ_COLLECTIONS = Object.freeze(['itemgroups', 'items', 'ratecards', 'item_web_profiles', 'item_designs']);
 const MAX_ROWS = 20000;
 const QUERY_MS = 15000;
 
