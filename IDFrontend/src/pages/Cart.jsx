@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FaPen, FaTrashAlt, FaWhatsapp } from 'react-icons/fa';
+import { FaChevronDown, FaChevronUp, FaPen, FaTimes, FaTrashAlt, FaWhatsapp } from 'react-icons/fa';
 import { SITE_META } from '../config/site';
 import { rupees, whatsappLink } from '../components/mis/misCatalogueApi';
 import StoreHeader, { StoreDock } from '../components/store/StoreHeader';
@@ -53,6 +53,8 @@ export default function Cart() {
   const [busy, setBusy] = useState(false);
   const [contact, setContact] = useState({ name: '', mobile: '', notes: '' });
   const [done, setDone] = useState(null);
+  // Order details (total, name, mobile, notes) open as a popup from the footer.
+  const [sheet, setSheet] = useState(false);
   const attempt = useRef(newAttemptId());
 
   const load = useCallback(() => {
@@ -74,11 +76,13 @@ export default function Cart() {
     try {
       const result = await shopApi.confirm(body);
       setDone(result);
+      setSheet(false);
       attempt.current = newAttemptId();
       await load();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setError(shopMessage(err, 'Your order could not be confirmed. Nothing was charged; please try again.'));
+      setSheet(true);
     } finally { setBusy(false); }
   };
 
@@ -113,22 +117,6 @@ export default function Cart() {
                 <ul className="sk-cart-lines" aria-label="Items in your cart">
                   {cart.items.map((item) => <Line key={item.cartItemUuid} item={item} onRemove={remove} busy={busy} />)}
                 </ul>
-                <form id="sk-cart-confirm" className="sk-cart-summary" onSubmit={confirm}>
-                  <div className="sk-cart-total"><span>Estimated total</span><strong>{rupees(cart.subtotal)}</strong></div>
-                  {cart.needsQuote && <p className="sk-muted">Plus items we will price for you.</p>}
-                  {cart.customer
-                    ? <p className="sk-cart-who">Ordering as <strong>{cart.customer.name}</strong> ({cart.customer.mobile})</p>
-                    : (
-                      <>
-                        <label className="sk-store-field">Your name<input value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} autoComplete="name" /></label>
-                        <label className="sk-store-field">Mobile number<input value={contact.mobile} onChange={(e) => setContact({ ...contact, mobile: e.target.value })} inputMode="tel" autoComplete="tel" placeholder="10-digit mobile" /></label>
-                        <p className="sk-muted">Optional now. Add it so we can call you, or send your order on WhatsApp after confirming.</p>
-                      </>
-                    )}
-                  <label className="sk-store-field">Notes (optional)<textarea rows={2} maxLength={1000} value={contact.notes} onChange={(e) => setContact({ ...contact, notes: e.target.value })} placeholder="Deadline, delivery or pickup…" /></label>
-                  {error && <p role="alert" className="sk-error">{error}</p>}
-                  <p className="sk-muted">No payment now. Our studio confirms the final price and delivery date with you.</p>
-                </form>
               </div>
             )}
             {!cart.customer && !cart.items.length && cart.orders.length > 0 && (
@@ -155,16 +143,42 @@ export default function Cart() {
         )}
       </main>
       {cart?.items?.length > 0 ? (
-        // Fixed footer like other shopping apps: quantity, amount, Confirm.
-        <footer className="sk-cart-footer" aria-label="Confirm your order">
-          <div className="sk-cart-footer-inner">
-            <div className="sk-cart-footer-sum">
-              <span className="sk-muted">{cart.items.length === 1 ? `Qty ${totalQty(cart.items).toLocaleString('en-IN')}` : `${cart.items.length} items`}</span>
-              <strong>{rupees(cart.subtotal)}{cart.needsQuote ? ' +' : ''}</strong>
-            </div>
-            <button type="submit" form="sk-cart-confirm" className="sk-store-btn primary" disabled={busy}>{busy ? 'Confirming…' : 'Confirm order'}</button>
+        <>
+          {/* Popup with the estimated total and contact details. It stays in the page
+              when closed so the footer's Confirm button can still submit it. */}
+          <div className={'sk-cart-sheet' + (sheet ? ' is-open' : '')} id="sk-cart-sheet" role="dialog" aria-modal="true" aria-labelledby="sk-cart-sheet-title"
+            onClick={(e) => e.target === e.currentTarget && setSheet(false)}>
+            <form id="sk-cart-confirm" className="sk-cart-summary" onSubmit={confirm}>
+              <div className="sk-cart-sheet-head"><h2 id="sk-cart-sheet-title">Order details</h2><button type="button" className="sk-ed-close" onClick={() => setSheet(false)} aria-label="Close order details"><FaTimes aria-hidden="true" /></button></div>
+              <div className="sk-cart-total"><span>Estimated total</span><strong>{rupees(cart.subtotal)}</strong></div>
+              {cart.needsQuote && <p className="sk-muted">Plus items we will price for you.</p>}
+              {cart.customer
+                ? <p className="sk-cart-who">Ordering as <strong>{cart.customer.name}</strong> ({cart.customer.mobile})</p>
+                : (
+                  <>
+                    <label className="sk-store-field">Your name<input value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} autoComplete="name" /></label>
+                    <label className="sk-store-field">Mobile number<input value={contact.mobile} onChange={(e) => setContact({ ...contact, mobile: e.target.value })} inputMode="tel" autoComplete="tel" placeholder="10-digit mobile" /></label>
+                    <p className="sk-muted">Optional now. Add it so we can call you, or send your order on WhatsApp after confirming.</p>
+                  </>
+                )}
+              <label className="sk-store-field">Notes (optional)<textarea rows={2} maxLength={1000} value={contact.notes} onChange={(e) => setContact({ ...contact, notes: e.target.value })} placeholder="Deadline, delivery or pickup…" /></label>
+              {error && <p role="alert" className="sk-error">{error}</p>}
+              <p className="sk-muted">No payment now. Our studio confirms the final price and delivery date with you.</p>
+            </form>
           </div>
-        </footer>
+          {/* Fixed footer like other shopping apps: quantity (opens order details), amount, Confirm. */}
+          <footer className="sk-cart-footer" aria-label="Confirm your order">
+            <div className="sk-cart-footer-inner">
+              <button type="button" className="sk-cart-footer-sum" aria-expanded={sheet} aria-controls="sk-cart-sheet" onClick={() => setSheet((v) => !v)}>
+                <span className="sk-muted">{cart.items.length === 1 ? `Qty ${totalQty(cart.items).toLocaleString('en-IN')}` : `${cart.items.length} items`}
+                  <span className="sk-cart-footer-arrow" aria-hidden="true">{sheet ? <FaChevronDown /> : <FaChevronUp />}</span></span>
+                <strong>{rupees(cart.subtotal)}{cart.needsQuote ? ' +' : ''}</strong>
+                <span className="sk-visually-hidden">{sheet ? 'Hide order details' : 'Show order details'}</span>
+              </button>
+              <button type="submit" form="sk-cart-confirm" className="sk-store-btn primary" disabled={busy}>{busy ? 'Confirming…' : 'Confirm order'}</button>
+            </div>
+          </footer>
+        </>
       ) : <StoreDock />}
     </div>
   );

@@ -107,10 +107,12 @@ function AppRoutes() {
   useAnalytics();
   const { pathname } = useLocation();
   const isPrivateRoute = /^\/(?:admin|login|profile|upload|add|listing|list\/|allListing|SocialMedia)/i.test(pathname);
+  // The print studio is a full-screen editor with its own tool rail.
+  const isEditor = /^\/cart\/[^/]+\/studio\/?$/.test(pathname);
   return (
     <PageWithSeo>
       <div className={isPrivateRoute ? undefined : 'sk-public-site'}>
-        {!isPrivateRoute && <PinterestDesktopRail />}
+        {!isPrivateRoute && !isEditor && <PinterestDesktopRail />}
         <Suspense fallback={<RouteLoading />}>
         <SplashRelease pathname={pathname} />
         <Routes>
