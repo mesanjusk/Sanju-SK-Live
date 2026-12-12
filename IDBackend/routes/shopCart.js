@@ -29,6 +29,8 @@ export function cartFailureReason(error) {
   const text = String(error?.message || '');
   const name = String(error?.codeName || error?.name || '');
   if (error?.misCatalogue) return 'catalogue_unavailable';
+  // Free and Flex Atlas clusters allow 500 collections in total.
+  if (/cannot create a new collection/i.test(text)) return 'database_collection_limit';
   if (code === 8000 || /space quota/i.test(text)) return 'database_full';
   if (code === 13 || name === 'Unauthorized' || /not authorized/i.test(text)) return 'database_read_only';
   if (code === 11000) return 'duplicate_key';

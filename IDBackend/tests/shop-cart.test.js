@@ -261,6 +261,7 @@ test('a failed index build does not take the cart down', async () => {
 test('a database failure tells the browser a short reason code, never the message', async () => {
   assert.equal(cartFailureReason(Object.assign(new Error('not authorized on MISSK to execute command { insert: "web_cart_items" }'), { code: 13, codeName: 'Unauthorized' })), 'database_read_only');
   assert.equal(cartFailureReason(Object.assign(new Error('you are over your space quota, using 513 MB of 512 MB'), { code: 8000 })), 'database_full');
+  assert.equal(cartFailureReason(Object.assign(new Error('cannot create a new collection -- already using 511 collections of 500'), { code: 8000, codeName: 'AtlasError' })), 'database_collection_limit');
   assert.equal(cartFailureReason(Object.assign(new Error('x'), { name: 'MongoServerSelectionError' })), 'database_offline');
   assert.equal(cartFailureReason(Object.assign(new Error('E11000'), { code: 11000 })), 'duplicate_key');
   assert.equal(cartFailureReason(new TypeError('boom')), 'server_TypeError');
