@@ -39,15 +39,17 @@ export default function MisProduct() {
     return () => { document.title = before; };
   }, [product]);
 
-  const add = async (then) => {
-    setAdding(then); setMessage({ kind: '', text: '' });
+  // One Order button: the item goes into the cart and the customer lands on
+  // the confirm screen.
+  const order = async () => {
+    setAdding('order'); setMessage({ kind: '', text: '' });
     try {
       await shopApi.add({ productUuid: product.productUuid, ...optionsBody(product, options) });
-      if (then === 'order') navigate('/cart');
-      else setMessage({ kind: 'ok', text: 'Added to your cart.' });
+      navigate('/cart');
     } catch (err) {
       setMessage({ kind: 'error', text: shopMessage(err, 'Could not add this item. Please try again.') });
-    } finally { setAdding(''); }
+      setAdding('');
+    }
   };
 
   const images = product?.images?.length && !product.imagePlaceholder ? product.images : [];
@@ -94,10 +96,9 @@ export default function MisProduct() {
               <ProductOptions product={product} value={options} onChange={setOptions} />
               {product.priceOnRequest && <p className="sk-muted">We will confirm the price for this item after you order. No payment now.</p>}
               <div className="sk-store-actions">
-                <button type="button" className="sk-store-btn primary" disabled={Boolean(adding)} onClick={() => add('order')}>{adding === 'order' ? 'Adding…' : 'Order'}</button>
-                <button type="button" className="sk-store-btn" disabled={Boolean(adding)} onClick={() => add('stay')}>{adding === 'stay' ? 'Adding…' : 'Add to cart'}</button>
+                <button type="button" className="sk-store-btn primary" disabled={Boolean(adding)} onClick={order}>{adding ? 'Opening…' : 'Order'}</button>
               </div>
-              {message.text && <p role={message.kind === 'error' ? 'alert' : 'status'} className={message.kind === 'error' ? 'sk-error' : 'sk-ok'}>{message.text} {message.kind === 'ok' && <Link to="/cart">View cart</Link>}</p>}
+              {message.text && <p role="alert" className="sk-error">{message.text}</p>}
               <a className="sk-store-wa" href={whatsappLink(SITE_META.whatsappNumber, enquiry)} target="_blank" rel="noopener noreferrer"><FaWhatsapp aria-hidden="true" /> Ask a question on WhatsApp</a>
               {(product.details?.youtubeUrl || product.details?.instagramUrl) && (
                 <p className="sk-store-links">

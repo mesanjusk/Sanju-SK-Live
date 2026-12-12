@@ -113,7 +113,7 @@ export default function Cart() {
                 <ul className="sk-cart-lines" aria-label="Items in your cart">
                   {cart.items.map((item) => <Line key={item.cartItemUuid} item={item} onRemove={remove} busy={busy} />)}
                 </ul>
-                <form className="sk-cart-summary" onSubmit={confirm}>
+                <form id="sk-cart-confirm" className="sk-cart-summary" onSubmit={confirm}>
                   <div className="sk-cart-total"><span>Estimated total</span><strong>{rupees(cart.subtotal)}</strong></div>
                   {cart.needsQuote && <p className="sk-muted">Plus items we will price for you.</p>}
                   {cart.customer
@@ -127,7 +127,6 @@ export default function Cart() {
                     )}
                   <label className="sk-store-field">Notes (optional)<textarea rows={2} maxLength={1000} value={contact.notes} onChange={(e) => setContact({ ...contact, notes: e.target.value })} placeholder="Deadline, delivery or pickup…" /></label>
                   {error && <p role="alert" className="sk-error">{error}</p>}
-                  <button type="submit" className="sk-store-btn primary wide" disabled={busy}>{busy ? 'Confirming…' : 'Confirm order'}</button>
                   <p className="sk-muted">No payment now. Our studio confirms the final price and delivery date with you.</p>
                 </form>
               </div>
@@ -155,7 +154,20 @@ export default function Cart() {
           </>
         )}
       </main>
-      <StoreDock />
+      {cart?.items?.length > 0 ? (
+        // Fixed footer like other shopping apps: quantity, amount, Confirm.
+        <footer className="sk-cart-footer" aria-label="Confirm your order">
+          <div className="sk-cart-footer-inner">
+            <div className="sk-cart-footer-sum">
+              <span className="sk-muted">{cart.items.length === 1 ? `Qty ${totalQty(cart.items).toLocaleString('en-IN')}` : `${cart.items.length} items`}</span>
+              <strong>{rupees(cart.subtotal)}{cart.needsQuote ? ' +' : ''}</strong>
+            </div>
+            <button type="submit" form="sk-cart-confirm" className="sk-store-btn primary" disabled={busy}>{busy ? 'Confirming…' : 'Confirm order'}</button>
+          </div>
+        </footer>
+      ) : <StoreDock />}
     </div>
   );
 }
+
+const totalQty = (items) => items.reduce((s, i) => s + (Number(i.options?.qty) || 0), 0);
