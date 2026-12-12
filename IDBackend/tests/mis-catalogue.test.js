@@ -137,7 +137,7 @@ test('read-only MIS facade exposes only reads on the allowed collections', async
   await assert.rejects(mis.find('orders', {}), /not readable/);
   await assert.rejects(mis.find('items', { $where: 'x' }), /\$where/);
   assert.deepEqual(calls, ['items.find', 'ratecards.findOne']);
-  assert.deepEqual([...MIS_READ_COLLECTIONS], ['itemgroups', 'items', 'ratecards', 'item_web_profiles']);
+  assert.deepEqual([...MIS_READ_COLLECTIONS], ['itemgroups', 'items', 'ratecards', 'item_web_profiles', 'item_designs']);
 });
 
 test('switched off unless both the flag and the URI are set', () => {
@@ -236,4 +236,34 @@ test('MIS Website Items details: photos, text, slug and draft/hidden status', ()
   // Items without website details are unchanged.
   const sticker = c.products.find((p) => p.title === 'Sticker Sheet');
   assert.equal(toPublicProduct(sticker).details, undefined);
+});
+
+test('designs from MIS Website Designs add photos without new products and never leak print files', () => {
+  const designs = [
+    { designUuid: 'd-vc-2', itemUuid: 'i-vc', name: 'Doctor Blue 12', status: 'published', sortOrder: 2,
+      photos: [{ url: 'https://res.cloudinary.com/dmvvfvlrc/b.jpg', alt: 'blue' }],
+      templates: [{ templateUuid: 't1', name: 'Front', side: 'front', active: true, layout: { secret: 1 }, background: { url: 'https://x/bg.png' } },
+        { templateUuid: 't2', name: 'Old', active: false }],
+      originals: [{ publicId: 'private/print', name: 'print.pdf' }] },
+    { designUuid: 'd-vc-1', itemUuid: 'i-vc', name: 'Shop Opening', status: 'published', sortOrder: 1, photos: [{ url: 'https://res.cloudinary.com/dmvvfvlrc/a.jpg' }] },
+    { designUuid: 'd-vc-draft', itemUuid: 'i-vc', name: 'Draft', status: 'draft', photos: [{ url: 'https://x/d.jpg' }] },
+    { designUuid: 'd-vc-nophoto', itemUuid: 'i-vc', name: 'No photo', status: 'published', photos: [] },
+    { designUuid: 'd-w1', itemUuid: 'i-wed', weddingBrand: 'M', weddingCode: '1234', status: 'published',
+      photos: [{ url: 'https://res.cloudinary.com/dmvvfvlrc/w.jpg' }], templates: [{ templateUuid: 'tw', name: 'Front', side: 'front' }] },
+    { designUuid: 'd-w2', itemUuid: 'i-wed', weddingBrand: 'M', weddingCode: '9999', status: 'hidden', photos: [] },
+  ];
+  const before = buildCatalog({ ...inputs, publishWithoutImage: true });
+  const c = buildCatalog({ ...inputs, designs, publishWithoutImage: true });
+  assert.equal(c.products.length, before.products.length - 1); // only the hidden wedding card goes
+  const vc = toPublicProduct(c.products.find((p) => p.title === 'Visiting Card'));
+  assert.deepEqual(vc.designs.map((d) => d.name), ['Shop Opening', 'Doctor Blue 12']);
+  assert.deepEqual(vc.images, ['https://res.cloudinary.com/dmvvfvlrc/a.jpg']);
+  assert.equal(vc.imagePlaceholder, false);
+  assert.deepEqual(vc.designs[1].templates, [{ templateUuid: 't1', name: 'Front', side: 'front' }]);
+  const card = toPublicProduct(c.products.find((p) => p.kind === 'wedding_card' && p.code === '1234'));
+  assert.deepEqual(card.images, ['https://res.cloudinary.com/x/a.jpg', 'https://res.cloudinary.com/dmvvfvlrc/w.jpg']);
+  assert.equal(card.designUuid, 'd-w1');
+  assert.ok(!c.products.some((p) => p.code === '9999'));
+  const json = JSON.stringify(c.products.map(toPublicProduct));
+  assert.doesNotMatch(json, /private\/print|print\.pdf|secret|bg\.png|d-vc-draft/);
 });

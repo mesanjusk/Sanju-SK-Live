@@ -95,6 +95,26 @@ function publicProfile(profile) {
   };
 }
 
+// Public view of a design from MIS item_designs: name, photos and the names of
+// its editable templates only. Print files, template artwork and layouts stay
+// in MIS.
+const MAX_DESIGN_PHOTOS = 12;
+function publicDesign(design) {
+  const photos = (design.photos || [])
+    .map((p) => ({ url: text(p && p.url, 500), alt: text(p && p.alt, 160) }))
+    .filter((p) => /^https:\/\//.test(p.url))
+    .slice(0, MAX_DESIGN_PHOTOS);
+  return {
+    designUuid: text(design.designUuid, 40),
+    name: text(design.name, 120),
+    code: text(design.code, 40),
+    images: photos.map((p) => p.url),
+    imageAlts: photos.map((p) => p.alt),
+    templates: (design.templates || []).filter((t) => t && t.active !== false && text(t.templateUuid))
+      .map((t) => ({ templateUuid: text(t.templateUuid, 40), name: text(t.name, 80), side: text(t.side, 20) || 'single' })),
+  };
+}
+
 // Builds the published catalogue from MIS masters. Products are:
 // - finished, active items with an active rate card, in groups that are not
 //   raw materials, consumables or outsourced work;
@@ -104,8 +124,25 @@ function publicProfile(profile) {
 // request" (no price shown). publishWithoutImage: wedding designs with no
 // photo appear with imagePlaceholder: true. Both only use selling data.
 function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent = null, hiddenItemUuids = [],
-  publishUnpriced = false, publishWithoutImage = false, webProfiles = [] }) {
+  publishUnpriced = false, publishWithoutImage = false, webProfiles = [], designs = [] }) {
   const hidden = new Set(hiddenItemUuids.map((v) => text(v)).filter(Boolean));
+  // Designs from MIS "Website Designs". Published ones add photos; a hidden
+  // Wedding Card design takes that card off the website; drafts change nothing.
+  const designsByItem = new Map();
+  const cardDesign = new Map();
+  const sortedDesigns = [...designs].sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || text(a.name).localeCompare(text(b.name)));
+  for (const d of sortedDesigns) {
+    if (!d || !text(d.itemUuid)) continue;
+    if (text(d.weddingCode)) {
+      if (d.status === 'published' || d.status === 'hidden') cardDesign.set(`${text(d.itemUuid)}:${text(d.weddingBrand)}:${text(d.weddingCode)}`, d);
+      continue;
+    }
+    if (d.status !== 'published') continue;
+    const pd = publicDesign(d);
+    if (!pd.designUuid || !pd.images.length) continue;
+    if (!designsByItem.has(text(d.itemUuid))) designsByItem.set(text(d.itemUuid), []);
+    designsByItem.get(text(d.itemUuid)).push(pd);
+  }
   const profileByItem = new Map(webProfiles.filter((p) => text(p.itemUuid)).map((p) => [text(p.itemUuid), p]));
   const groupByName = new Map();
   const groupById = new Map();
@@ -126,7 +163,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
 
   const products = [];
   const skipped = { noItemUuid: 0, notFinishedItem: 0, noRateCard: 0, hiddenGroup: 0, unknownGroup: 0,
-    weddingWithoutImage: 0, weddingArchived: 0, hiddenByOwner: 0, rateCardMatchedByName: 0,
+    weddingWithoutImage: 0, weddingArchived: 0, weddingHiddenDesign: 0, withDesigns: 0, hiddenByOwner: 0, rateCardMatchedByName: 0,
     unpricedPublished: 0, withoutImagePublished: 0, hiddenOnWebsite: 0, withWebsiteDetails: 0,
     weddingItemFound: Boolean(weddingParent), weddingDesigns: (weddingParent?.weddingCardVariants || []).length };
   const weddingItemUuid = weddingParent ? text(weddingParent.Item_uuid || weddingParent.rateCard_uuid) : '';
@@ -147,6 +184,17 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
       slug: web.slug || slugify(item.Item_name), images: web.images, imageAlts: web.imageAlts,
       imagePlaceholder: !web.images.length, details: web.details,
     } : {};
+    const itemDesigns = designsByItem.get(text(item.Item_uuid));
+    if (itemDesigns) {
+      skipped.withDesigns += 1;
+      webFields.designs = itemDesigns;
+      // No product photo yet: use the first design's cover.
+      if (!webFields.images || !webFields.images.length) {
+        webFields.images = itemDesigns[0].images.slice(0, 1);
+        webFields.imageAlts = itemDesigns[0].imageAlts.slice(0, 1);
+        webFields.imagePlaceholder = false;
+      }
+    }
     const group = groupByName.get(key(item.Item_group));
     if (!group) { skipped.unknownGroup += 1; continue; }
     if (HIDDEN_GROUP_TYPES.has(group.groupType)) { skipped.hiddenGroup += 1; continue; }
@@ -193,7 +241,11 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
     const labels = new Map((weddingParent.weddingCardSubcategories || []).map((s) => [text(s.code), text(s.label, 60)]));
     for (const variant of weddingParent.weddingCardVariants || []) {
       if (variant.isDeleted) { skipped.weddingArchived += 1; continue; }
-      const images = publicImages(variant.images, variant.imageUrl);
+      const design = cardDesign.get(`${weddingItemUuid}:${text(variant.brand, 12)}:${text(variant.code, 5)}`);
+      if (design && design.status === 'hidden') { skipped.weddingHiddenDesign += 1; continue; }
+      const extra = design ? publicDesign(design) : null;
+      // The card's own photos first, then photos added in Website Designs.
+      const images = [...new Set([...publicImages(variant.images, variant.imageUrl), ...(extra ? extra.images : [])])].slice(0, MAX_DESIGN_PHOTOS);
       if (!images.length && !publishWithoutImage) { skipped.weddingWithoutImage += 1; continue; }
       if (!images.length) skipped.withoutImagePublished += 1;
       const brand = text(variant.brand, 12);
@@ -212,6 +264,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
         code,
         startingPrice: quote.error ? null : quote.discountedUnitPrice,
         pricing: { pricingType: 'wedding_card', unit: 'Nos', minQty: 1, services: WEDDING_SERVICES },
+        ...(extra ? { designUuid: extra.designUuid, templates: extra.templates } : {}),
         _source: { variant },
       });
     }
@@ -255,7 +308,13 @@ function toPublicProduct(product) {
     priceOnRequest: Boolean(product.priceOnRequest),
     startingPrice: product.startingPrice, pricing: product.pricing,
   };
-  if (product.kind === 'wedding_card') { out.brand = product.brand; out.code = product.code; }
+  if (product.kind === 'wedding_card') {
+    out.brand = product.brand; out.code = product.code;
+    if (product.designUuid) { out.designUuid = product.designUuid; out.templates = (product.templates || []).map((t) => ({ ...t })); }
+  }
+  if (product.designs) {
+    out.designs = product.designs.map((d) => ({ ...d, images: [...d.images], imageAlts: [...d.imageAlts], templates: d.templates.map((t) => ({ ...t })) }));
+  }
   if (product.details) { out.details = { ...product.details }; out.imageAlts = product.imageAlts || []; }
   return out;
 }
@@ -363,7 +422,7 @@ async function findWeddingParent(mis) {
 }
 
 export async function loadMisCatalogInputs(mis) {
-  const [groups, items, rateCards, weddingParent, webProfiles] = await Promise.all([
+  const [groups, items, rateCards, weddingParent, webProfiles, designs] = await Promise.all([
     mis.find('itemgroups', {}, { Item_group_uuid: 1, Item_group: 1, parentGroup_uuid: 1, parentGroup: 1, groupType: 1 }),
     mis.find('items', { isActive: { $ne: false } }, { Item_uuid: 1, Item_name: 1, Item_group: 1, itemType: 1, isActive: 1, unit: 1 }),
     mis.find('ratecards', { isActive: { $ne: false } }, { weddingCardVariants: 0, notes: 0 }),
@@ -374,8 +433,13 @@ export async function loadMisCatalogInputs(mis) {
       'images.url': 1, 'images.kind': 1, 'images.alt': 1, youtubeUrl: 1, instagramUrl: 1,
       'seo.seoTitle': 1, 'seo.seoDescription': 1, 'seo.slug': 1, 'seo.searchIndexable': 1,
     }).catch(() => []),
+    // Public fields only; print files, template artwork and layouts are never read.
+    mis.find('item_designs', { status: { $in: ['published', 'hidden'] } }, {
+      designUuid: 1, itemUuid: 1, weddingBrand: 1, weddingCode: 1, name: 1, code: 1, status: 1, sortOrder: 1,
+      'photos.url': 1, 'photos.alt': 1, 'templates.templateUuid': 1, 'templates.name': 1, 'templates.side': 1, 'templates.active': 1,
+    }).catch(() => []),
   ]);
-  return { groups, items, rateCards, weddingParent, webProfiles };
+  return { groups, items, rateCards, weddingParent, webProfiles, designs };
 }
 
 export {
