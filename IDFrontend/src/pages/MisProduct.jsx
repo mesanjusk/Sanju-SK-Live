@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { FaArrowLeft, FaWhatsapp } from 'react-icons/fa';
-import { SITE_META } from '../config/site';
-import { fetchMisProduct, fetchMisRelated, priceLabel, whatsappLink } from '../components/mis/misCatalogueApi';
+import { FaArrowLeft, FaPen } from 'react-icons/fa';
+import { fetchMisProduct, fetchMisRelated, priceLabel } from '../components/mis/misCatalogueApi';
 import StoreHeader, { StoreDock } from '../components/store/StoreHeader';
 import StoreMasonry, { MasonrySkeleton } from '../components/store/StoreMasonry';
 import ProductOptions, { defaultOptions, optionsBody } from '../components/store/ProductOptions';
 import { shopApi, shopMessage } from '../components/store/shopApi';
 import '../components/store/store.css';
 
-// Pinterest-style close-up: big image, details and Order on the right,
-// "More like this" masonry underneath. All prices come from the server.
+const needsSize = (p) => (p?.pricing?.pricingType || p?.pricingType) === 'per_sqft';
+const hasSize = (o) => Number(o?.width) > 0 && Number(o?.height) > 0;
+
+// Pinterest-style close-up: a swipeable photo carousel, then one row with the
+// name, price, Edit and Order, and "More like this" underneath. Quantity,
+// wording and add-ons are chosen in the print studio (Edit) or the cart.
+// All prices come from the server.
 export default function MisProduct() {
   const { productUuid } = useParams();
   const navigate = useNavigate();
@@ -20,6 +24,8 @@ export default function MisProduct() {
   const [options, setOptions] = useState(null);
   const [adding, setAdding] = useState('');
   const [message, setMessage] = useState({ kind: '', text: '' });
+  const [sizeFor, setSizeFor] = useState('');
+  const track = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -39,21 +45,31 @@ export default function MisProduct() {
     return () => { document.title = before; };
   }, [product]);
 
-  // One Order button: the item goes into the cart and the customer lands on
-  // the confirm screen.
-  const order = async () => {
-    setAdding('order'); setMessage({ kind: '', text: '' });
+  // Order: the item goes into the cart and the customer lands on the confirm
+  // screen. Edit: the item goes into the cart and opens in the print studio.
+  // Items priced by area cannot be added without a size, so ask for it first.
+  const go = async (mode) => {
+    if (needsSize(product) && !hasSize(options)) { setSizeFor(mode); return; }
+    setSizeFor(''); setAdding(mode); setMessage({ kind: '', text: '' });
     try {
-      await shopApi.add({ productUuid: product.productUuid, ...optionsBody(product, options) });
-      navigate('/cart');
+      const line = await shopApi.add({ productUuid: product.productUuid, ...optionsBody(product, options) });
+      navigate(mode === 'edit' && line?.cartItemUuid ? `/cart/${line.cartItemUuid}/studio` : '/cart');
     } catch (err) {
       setMessage({ kind: 'error', text: shopMessage(err, 'Could not add this item. Please try again.') });
       setAdding('');
     }
   };
 
+  const showImage = (i) => {
+    const el = track.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+  const onScroll = () => {
+    const el = track.current;
+    if (el && el.clientWidth) setImageIndex(Math.round(el.scrollLeft / el.clientWidth));
+  };
+
   const images = product?.images?.length && !product.imagePlaceholder ? product.images : [];
-  const enquiry = product ? `Hello, I'd like to know more about ${product.title}.\nProduct ref: ${product.productUuid}` : '';
 
   return (
     <div className="sk-store">
@@ -67,46 +83,43 @@ export default function MisProduct() {
           <article className="sk-store-closeup">
             <div className="sk-store-closeup-media">
               <button type="button" className="sk-store-back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/catalogue'))} aria-label="Back"><FaArrowLeft aria-hidden="true" /></button>
-              {images.length
-                ? <img src={images[imageIndex]} alt={product.imageAlts?.[imageIndex] || product.title} />
-                : <div className="sk-store-pin-placeholder big"><span>{product.title}</span><small>Photo coming soon</small></div>}
-              {images.length > 1 && (
-                <div className="sk-store-thumbs" role="tablist" aria-label="Photos">
+              {images.length ? (
+                <div className="sk-store-carousel" ref={track} onScroll={onScroll} aria-roledescription="carousel" aria-label="Photos">
                   {images.map((src, i) => (
-                    <button type="button" key={src} role="tab" aria-selected={i === imageIndex} onClick={() => setImageIndex(i)}>
-                      <img src={src.replace('/image/upload/', '/image/upload/c_fill,w_120,h_120,q_auto,f_auto/')} alt="" />
-                    </button>
+                    <img key={src} src={src} alt={product.imageAlts?.[i] || product.title} loading={i ? 'lazy' : 'eager'} aria-hidden={i !== imageIndex} />
+                  ))}
+                </div>
+              ) : <div className="sk-store-pin-placeholder big"><span>{product.title}</span><small>Photo coming soon</small></div>}
+              {images.length > 1 && (
+                <div className="sk-store-dots" role="tablist" aria-label="Choose photo">
+                  {images.map((src, i) => (
+                    <button type="button" key={src} role="tab" aria-selected={i === imageIndex} aria-label={`Photo ${i + 1} of ${images.length}`} onClick={() => showImage(i)} />
                   ))}
                 </div>
               )}
             </div>
-            <div className="sk-store-closeup-info">
-              {product.details?.badge && <span className="sk-store-pill">{product.details.badge}</span>}
-              <h1>{product.title}</h1>
-              <p className={'sk-store-price' + (product.priceOnRequest ? ' is-ask' : '')}>{priceLabel(product)}</p>
-              {product.details?.description && <p className="sk-store-desc">{product.details.description}</p>}
-              {(product.details?.size || product.details?.material || product.details?.customizationDetails) && (
-                <dl className="sk-store-specs">
-                  {product.details.size && <><dt>Size</dt><dd>{product.details.size}</dd></>}
-                  {product.details.material && <><dt>Material</dt><dd>{product.details.material}</dd></>}
-                  {product.details.customizationDetails && <><dt>Customisation</dt><dd>{product.details.customizationDetails}</dd></>}
-                </dl>
-              )}
-              {product.pricing?.minBillingSqft > 0 && <p className="sk-muted">Minimum billing {product.pricing.minBillingSqft} sq ft per piece</p>}
-              <ProductOptions product={product} value={options} onChange={setOptions} />
-              {product.priceOnRequest && <p className="sk-muted">We will confirm the price for this item after you order. No payment now.</p>}
-              <div className="sk-store-actions">
-                <button type="button" className="sk-store-btn primary" disabled={Boolean(adding)} onClick={order}>{adding ? 'Opening…' : 'Order'}</button>
+            <div className="sk-store-closeup-row">
+              <div className="sk-store-closeup-title">
+                <h1>{product.title}</h1>
+                <p className={'sk-store-price' + (product.priceOnRequest ? ' is-ask' : '')}>{priceLabel(product)}</p>
               </div>
-              {message.text && <p role="alert" className="sk-error">{message.text}</p>}
-              <a className="sk-store-wa" href={whatsappLink(SITE_META.whatsappNumber, enquiry)} target="_blank" rel="noopener noreferrer"><FaWhatsapp aria-hidden="true" /> Ask a question on WhatsApp</a>
-              {(product.details?.youtubeUrl || product.details?.instagramUrl) && (
-                <p className="sk-store-links">
-                  {product.details.youtubeUrl && <a href={product.details.youtubeUrl} target="_blank" rel="noopener noreferrer">Watch video</a>}
-                  {product.details.instagramUrl && <a href={product.details.instagramUrl} target="_blank" rel="noopener noreferrer">See on Instagram</a>}
-                </p>
-              )}
+              <button type="button" className="sk-store-btn" disabled={Boolean(adding)} onClick={() => go('edit')}><FaPen aria-hidden="true" /> {adding === 'edit' ? 'Opening…' : 'Edit'}</button>
+              <button type="button" className="sk-store-btn primary" disabled={Boolean(adding)} onClick={() => go('order')}>{adding === 'order' ? 'Opening…' : 'Order'}</button>
             </div>
+            {message.text && <p role="alert" className="sk-error sk-store-closeup-msg">{message.text}</p>}
+            {sizeFor && (
+              <div className="sk-store-sheet" role="dialog" aria-modal="true" aria-label="Enter your size" onClick={(e) => e.target === e.currentTarget && setSizeFor('')}>
+                <form className="sk-store-sheet-body" onSubmit={(e) => { e.preventDefault(); if (hasSize(options)) go(sizeFor); }}>
+                  <h2>Enter your size</h2>
+                  <p className="sk-muted">This item is priced by area.</p>
+                  <ProductOptions product={product} value={options} onChange={setOptions} />
+                  <div className="sk-store-actions">
+                    <button type="button" className="sk-store-btn" onClick={() => setSizeFor('')}>Cancel</button>
+                    <button type="submit" className="sk-store-btn primary" disabled={!hasSize(options) || Boolean(adding)}>{sizeFor === 'edit' ? 'Continue to edit' : 'Order'}</button>
+                  </div>
+                </form>
+              </div>
+            )}
           </article>
         )}
         {product !== null && (
