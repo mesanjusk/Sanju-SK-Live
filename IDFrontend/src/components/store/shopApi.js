@@ -33,7 +33,10 @@ function setCount(n) {
 export function shopMessage(error, fallback = 'Something went wrong. Please try again.') {
   if (!error?.response) return 'No connection. Check your internet and try again.';
   if (error.response.status === 429) return 'Too many requests. Please wait a minute and try again.';
-  return error.response.data?.message || fallback;
+  const message = error.response.data?.message || fallback;
+  const reason = error.response.data?.reason;
+  // A short code (for example database_read_only) helps the studio fix it fast.
+  return reason ? `${message} (code: ${String(reason).slice(0, 40)})` : message;
 }
 
 export const shopApi = {
