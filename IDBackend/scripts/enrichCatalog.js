@@ -100,6 +100,8 @@ async function databaseModels(){
  const Category=(await import('../models/Category.js')).default;
  const Subcategory=(await import('../models/Subcategory.js')).default;
  const {bumpCatalogCacheRevision}=await import('../utils/catalogCacheRevision.js');
+ const {websiteDatabaseName}=await import('../utils/websiteDatabaseGuard.js');
+ websiteDatabaseName(process.env.MONGO_URI,mongoose.mongo.MongoClient);
  await mongoose.connect(process.env.MONGO_URI,{serverSelectionTimeoutMS:12000});
  return {mongoose,Listing,Category,Subcategory,bumpCatalogCacheRevision};
 }
