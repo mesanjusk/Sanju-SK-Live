@@ -78,6 +78,38 @@ export function cleanOptions(product, input = {}) {
   return out;
 }
 
+const num = (value, min, max, fallback) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : fallback;
+};
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/**
+ * Where each piece of wording sits on the design, from the editor: centre
+ * point and width in percent of the page, size in percent of page width,
+ * rotation in degrees and its own style. Numbers only; at most 12 boxes.
+ */
+export function cleanLayout(input) {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const box of input) {
+    if (out.length >= 12) break;
+    if (!box || typeof box !== 'object' || !PRINT_FIELD.test(box.k ?? '') || seen.has(box.k)) continue;
+    seen.add(box.k);
+    out.push({
+      k: box.k,
+      x: num(box.x, -50, 150, 50), y: num(box.y, -50, 150, 50),
+      w: num(box.w, 5, 200, 80), size: num(box.size, 1, 40, 5), rot: num(box.rot, -180, 180, 0),
+      font: clean(box.font, 40),
+      color: HEX.test(box.color ?? '') ? box.color.toLowerCase() : '',
+      bold: box.bold === true, italic: box.italic === true,
+      align: ['left', 'center', 'right'].includes(box.align) ? box.align : 'center',
+    });
+  }
+  return out;
+}
+
 /** What the customer typed in the print studio. Text only; at most 12 fields. */
 export function cleanPrint(input) {
   if (input == null) return null;
@@ -90,11 +122,18 @@ export function cleanPrint(input) {
     fields,
     language: ['en', 'hi', 'mr'].includes(input.language) ? input.language : 'en',
     font: clean(input.font, 40),
-    color: /^#[0-9a-f]{6}$/i.test(input.color ?? '') ? input.color.toLowerCase() : '',
+    color: HEX.test(input.color ?? '') ? input.color.toLowerCase() : '',
     notes: clean(input.notes, 1000),
+    layout: cleanLayout(input.layout),
+    imageIndex: num(input.imageIndex, 0, 20, 0) | 0,
     updatedAt: new Date(),
   };
 }
+
+const publicPrint = (print) => (print ? {
+  fields: print.fields, language: print.language, font: print.font, color: print.color, notes: print.notes,
+  layout: print.layout || [], imageIndex: print.imageIndex || 0,
+} : null);
 
 const publicCard = (p) => ({
   productUuid: p.productUuid, title: p.title, kind: p.kind, slug: p.slug, categoryId: p.categoryId,
@@ -154,7 +193,7 @@ export async function readCart(db, { guest, catalog, quote }) {
       cartItemUuid: row.cartItemUuid,
       product: product ? publicCard(product) : { productUuid: row.productUuid, title: row.title, image: row.image || '' },
       options: row.options,
-      print: row.print ? { fields: row.print.fields, language: row.print.language, font: row.print.font, color: row.print.color, notes: row.print.notes } : null,
+      print: publicPrint(row.print),
       price: priceLine(product, row.options, quote),
     };
   });
@@ -201,7 +240,7 @@ export async function getItem(db, { guest, catalog, quote, cartItemUuid }) {
     cartItemUuid: row.cartItemUuid,
     product: product ? { ...publicCard(product), images: product.images || [] } : { productUuid: row.productUuid, title: row.title, image: row.image, images: row.image ? [row.image] : [] },
     options: row.options,
-    print: row.print ? { fields: row.print.fields, language: row.print.language, font: row.print.font, color: row.print.color, notes: row.print.notes } : null,
+    print: publicPrint(row.print),
     price: priceLine(product, row.options, quote),
   };
 }
