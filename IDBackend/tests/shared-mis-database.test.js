@@ -5,6 +5,7 @@ import { readdirSync } from 'node:fs';
 import mongoose from 'mongoose';
 import { webCollection, collectionPrefix, prefixedDb, assertSafeDatabase, refuseInSharedMode } from '../utils/collectionPrefix.mjs';
 import { copyWebsiteIntoMis, targetName } from '../utils/copyWebsiteIntoMis.mjs';
+import { dbErrorText } from '../utils/dbErrorText.mjs';
 import { ensurePlatformDatabase, PLATFORM_COLLECTIONS } from '../platform/collections.js';
 import { configureSharedDatabase } from '../../unified/shared-database.mjs';
 
@@ -119,4 +120,31 @@ test('website copy is dry-run by default, insert-only, web_ only and repeat-safe
   assert.ok(again.collections.every((r) => r.inserted === 0 && r.toCopy === 0));
   assert.equal(targetName('web_x'), 'web_x');
   await assert.rejects(copyWebsiteIntoMis({ source, target: source }), /different databases/);
+});
+
+test('an Atlas limit during the copy is reported per collection, not hidden as 0 inserted', async () => {
+  const source = fakeDb('sanjusk');
+  source.store.set('roles', [{ _id: 'r1' }, { _id: 'r2' }]);
+  source.store.set('users', [{ _id: 'a' }]);
+  const target = fakeDb('MISSK');
+  const original = target.collection;
+  const atlas = Object.assign(new Error('cannot create a new collection -- already using 511 collections of 500'), { name: 'MongoServerError', code: 8000, codeName: 'AtlasError' });
+  target.collection = (n) => ({ ...original(n), insertMany: async () => { throw atlas; } });
+  const report = await copyWebsiteIntoMis({ source, target, apply: true });
+  assert.equal(report.failed, 2);
+  assert.ok(report.collections.every((r) => r.inserted === 0 && /8000 \(AtlasError\).*511 collections of 500.*collection limit/.test(r.error)));
+
+  // Duplicates from an earlier run are still fine.
+  const dup = Object.assign(new Error('E11000'), { code: 11000, writeErrors: [{ code: 11000 }], result: { insertedCount: 0 } });
+  const target2 = fakeDb('MISSK');
+  const original2 = target2.collection;
+  target2.collection = (n) => ({ ...original2(n), insertMany: async () => { throw dup; } });
+  assert.equal((await copyWebsiteIntoMis({ source, target: target2, apply: true })).failed, 0);
+});
+
+test('database error text names the real cause and hides connection details', () => {
+  const text = dbErrorText(Object.assign(new Error('connect failed mongodb+srv://user:secret@cluster0.abcd.mongodb.net/MISSK over quota user:secret@x'), { name: 'MongoServerError', code: 8000 }));
+  assert.ok(!/secret|abcd|cluster0/.test(text), text);
+  assert.match(text, /^MongoServerError 8000: /);
+  assert.match(dbErrorText(Object.assign(new Error('you are over your space quota, using 513 MB of 512 MB'), { code: 8000 })), /storage limit/);
 });

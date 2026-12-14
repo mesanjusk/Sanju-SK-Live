@@ -8,6 +8,8 @@
 //   updates, deletes or drops anything, and never touches MIS collections.
 // - Dry run unless apply is true.
 
+import { dbErrorText } from './dbErrorText.mjs';
+
 const PREFIX = 'web_';
 const BATCH = 500;
 
@@ -50,18 +52,30 @@ export async function copyWebsiteIntoMis({ source, target, apply = false, log = 
           inserted += res.insertedCount;
         } catch (error) {
           // Another run inserted some first: duplicates are fine, anything else is not.
-          if (error?.code !== 11000 && !(error?.writeErrors || []).every((e) => e.code === 11000)) throw error;
+          // (An error with no writeErrors list, such as an Atlas limit, is never a duplicate.)
+          const writeErrors = Array.isArray(error?.writeErrors) ? error.writeErrors : [];
+          const onlyDuplicates = error?.code === 11000 || (writeErrors.length > 0 && writeErrors.every((e) => e.code === 11000));
+          if (!onlyDuplicates) throw error;
           inserted += error?.result?.insertedCount ?? error?.insertedCount ?? 0;
         }
       }
       ids = [];
     };
-    for await (const doc of cursor) { ids.push(doc._id); if (ids.length >= BATCH) await flush(); }
-    await flush();
+    // One collection failing (for example an Atlas limit) is reported on its
+    // row and does not stop the others from being tried.
+    let failure;
+    try {
+      for await (const doc of cursor) { ids.push(doc._id); if (ids.length >= BATCH) await flush(); }
+      await flush();
+    } catch (error) {
+      failure = dbErrorText(error);
+    }
     const targetAfter = apply ? await targetCol.countDocuments({}) : targetBefore;
     const row = { source: name, target: to, sourceCount, targetBefore, toCopy, inserted, targetAfter };
+    if (failure) row.error = failure;
     log(row);
     report.push(row);
   }
-  return { apply, sourceDatabase: source.databaseName, targetDatabase: target.databaseName, collections: report };
+  const failed = report.filter((r) => r.error).length;
+  return { apply, failed, sourceDatabase: source.databaseName, targetDatabase: target.databaseName, collections: report };
 }
