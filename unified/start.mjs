@@ -121,10 +121,11 @@ async function startEmbedded() {
         });
         console.log('SK database initialised: ' + JSON.stringify(summary));
       } catch (error) {
-        // Never print driver messages: they can include connection details.
+        // Driver messages are printed with connection details masked.
+        const { dbErrorText } = await import('../IDBackend/utils/dbErrorText.mjs');
         const reason = error?.code === 13 ? 'the database account cannot create collections or indexes; run npm run db:initialize with a provisioning account'
           : error?.name === 'AdminConfigError' ? error.message
-          : (error?.name ?? 'Error') + (typeof error?.code === 'number' ? ' ' + error.code : '');
+          : dbErrorText(error);
         console.error('SK database initialisation failed: ' + reason + '. Nothing was deleted.');
       }
     })();
@@ -155,10 +156,12 @@ async function copyOldWebsiteDatabase() {
     client = await new MongoClient(sourceUri, { serverSelectionTimeoutMS: 10000, maxPoolSize: 2 }).connect();
     const report = await copyWebsiteIntoMis({ source: client.db(sourceName), target: mongoose.connection.db, apply: true });
     console.log('SK website copy into MIS: ' + JSON.stringify(report.collections.map(r =>
-      ({ c: r.target, source: r.sourceCount, inserted: r.inserted, after: r.targetAfter }))));
+      ({ c: r.target, source: r.sourceCount, inserted: r.inserted, after: r.targetAfter, ...(r.error ? { error: r.error } : {}) }))));
+    if (report.failed) console.error('SK website copy into MIS: ' + report.failed + ' collection(s) could not be copied (see error above). Nothing was deleted; safe to retry.');
   } catch (error) {
-    // Never print driver messages: they can include connection details.
-    console.error('SK website copy into MIS failed: ' + (error?.name ?? 'Error') + (typeof error?.code === 'number' ? ' ' + error.code : '') + '. Nothing was deleted; safe to retry.');
+    // Driver messages are printed with connection details masked.
+    const { dbErrorText } = await import('../IDBackend/utils/dbErrorText.mjs');
+    console.error('SK website copy into MIS failed: ' + dbErrorText(error) + '. Nothing was deleted; safe to retry.');
   } finally {
     await client?.close().catch(() => {});
   }
