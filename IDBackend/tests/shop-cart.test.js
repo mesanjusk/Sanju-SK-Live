@@ -112,6 +112,24 @@ test('mobile numbers are normalised and print details are cleaned', () => {
   assert.equal(p.language, 'en');
   assert.equal(p.color, '');
   assert.equal(p.price, undefined);
+  assert.deepEqual(p.layout, []);
+});
+
+test('editor layout keeps only known boxes with numbers in range', () => {
+  const p = cleanPrint({
+    fields: { brideName: 'Asha' },
+    imageIndex: 2.7,
+    layout: [
+      { k: 'brideName', x: 40, y: 999, w: 1, size: 7.123, rot: 400, font: 'Cinzel', color: '#AA0000', bold: true, italic: 'yes', align: 'left', extra: 1 },
+      { k: 'brideName', x: 1 },
+      { k: 'bad key', x: 1 },
+      null,
+    ],
+  });
+  assert.equal(p.layout.length, 1);
+  assert.deepEqual(p.layout[0], { k: 'brideName', x: 40, y: 150, w: 5, size: 7.12, rot: 180, font: 'Cinzel', color: '#aa0000', bold: true, italic: false, align: 'left' });
+  assert.equal(p.imageIndex, 2);
+  assert.equal(cleanPrint({ layout: Array.from({ length: 20 }, (_, i) => ({ k: 't' + i })) }).layout.length, 12);
 });
 
 test('related products put the same category first and never the product itself', () => {
