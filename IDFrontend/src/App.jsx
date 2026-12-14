@@ -117,7 +117,9 @@ function AppRoutes() {
         <SplashRelease pathname={pathname} />
         <Routes>
           {/* Main pages */}
-          <Route path="/"              element={<Home />} />
+          {/* All products now come from MIS, so the home address opens the Shop. */}
+          <Route path="/"              element={<Navigate to="/catalogue" replace />} />
+          <Route path="/designs"       element={<Home />} />
           <Route path="/products"      element={<ProductListing />} />
           <Route path="/catalogue"     element={<MisCatalogue />} />
           <Route path="/catalogue/:productUuid" element={<MisProduct />} />
