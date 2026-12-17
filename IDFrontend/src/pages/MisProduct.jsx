@@ -6,10 +6,13 @@ import StoreHeader, { StoreDock } from '../components/store/StoreHeader';
 import StoreMasonry, { MasonrySkeleton } from '../components/store/StoreMasonry';
 import ProductOptions, { defaultOptions, optionsBody } from '../components/store/ProductOptions';
 import { shopApi, shopMessage } from '../components/store/shopApi';
+import { choicesReady, isPriceTable } from '../components/store/priceTableModel.mjs';
 import '../components/store/store.css';
 
 const needsSize = (p) => (p?.pricing?.pricingType || p?.pricingType) === 'per_sqft';
 const hasSize = (o) => Number(o?.width) > 0 && Number(o?.height) > 0;
+// Ready to go in the cart: a size for area-priced items, every option for price-list items.
+const ready = (p, o) => (isPriceTable(p) ? choicesReady(p, o) : !needsSize(p) || hasSize(o));
 
 // Pinterest-style close-up: a swipeable photo carousel, then one row with the
 // name, price, Edit and Order, and "More like this" underneath. Quantity,
@@ -49,7 +52,7 @@ export default function MisProduct() {
   // screen. Edit: the item goes into the cart and opens in the print studio.
   // Items priced by area cannot be added without a size, so ask for it first.
   const go = async (mode) => {
-    if (needsSize(product) && !hasSize(options)) { setSizeFor(mode); return; }
+    if (!ready(product, options)) { setSizeFor(mode); return; }
     setSizeFor(''); setAdding(mode); setMessage({ kind: '', text: '' });
     try {
       const line = await shopApi.add({ productUuid: product.productUuid, ...optionsBody(product, options) });
@@ -108,14 +111,14 @@ export default function MisProduct() {
             </div>
             {message.text && <p role="alert" className="sk-error sk-store-closeup-msg">{message.text}</p>}
             {sizeFor && (
-              <div className="sk-store-sheet" role="dialog" aria-modal="true" aria-label="Enter your size" onClick={(e) => e.target === e.currentTarget && setSizeFor('')}>
-                <form className="sk-store-sheet-body" onSubmit={(e) => { e.preventDefault(); if (hasSize(options)) go(sizeFor); }}>
-                  <h2>Enter your size</h2>
-                  <p className="sk-muted">This item is priced by area.</p>
+              <div className="sk-store-sheet" role="dialog" aria-modal="true" aria-label={isPriceTable(product) ? 'Choose your options' : 'Enter your size'} onClick={(e) => e.target === e.currentTarget && setSizeFor('')}>
+                <form className="sk-store-sheet-body" onSubmit={(e) => { e.preventDefault(); if (ready(product, options)) go(sizeFor); }}>
+                  <h2>{isPriceTable(product) ? 'Choose your options' : 'Enter your size'}</h2>
+                  <p className="sk-muted">{isPriceTable(product) ? 'Pick each option to see your price.' : 'This item is priced by area.'}</p>
                   <ProductOptions product={product} value={options} onChange={setOptions} />
                   <div className="sk-store-actions">
                     <button type="button" className="sk-store-btn" onClick={() => setSizeFor('')}>Cancel</button>
-                    <button type="submit" className="sk-store-btn primary" disabled={!hasSize(options) || Boolean(adding)}>{sizeFor === 'edit' ? 'Continue to edit' : 'Order'}</button>
+                    <button type="submit" className="sk-store-btn primary" disabled={!ready(product, options) || Boolean(adding)}>{sizeFor === 'edit' ? 'Continue to edit' : 'Order'}</button>
                   </div>
                 </form>
               </div>

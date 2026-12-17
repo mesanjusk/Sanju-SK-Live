@@ -382,3 +382,7 @@
 .sk-cart-sheet-head{display:flex;align-items:center;justify-content:space-between;}
 .sk-cart-sheet-head h2{font-size:18px;font-weight:700;}
 @media(prefers-reduced-motion:reduce){.sk-cart-sheet,.sk-cart-sheet .sk-cart-summary{transition:none;}}
+/* Price-list items: size, paper, GSM… asked in order */
+.sk-store-choices{display:grid;gap:8px;}
+.sk-store-choices .sk-store-size{grid-template-columns:1fr 1fr;}
+@media (min-width:600px){.sk-store-choices{grid-template-columns:repeat(2,minmax(0,1fr));}.sk-store-choices .sk-store-size,.sk-store-choices > p{grid-column:1 / -1;}}

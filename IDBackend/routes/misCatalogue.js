@@ -5,7 +5,8 @@
 //   GET  /api/mis-catalogue/products?category=&q=&limit=&offset=
 //   GET  /api/mis-catalogue/products/:uuid   (or the item's URL slug)
 //   GET  /api/mis-catalogue/products/:uuid/related?limit=  ("more like this")
-//   POST /api/mis-catalogue/price-quote { productUuid, qty, width, height, sizeUnit, selected, nameLabelQty }
+//   POST /api/mis-catalogue/price-quote { productUuid, qty, width, height, sizeUnit, selected, nameLabelQty, addons, choices }
+//   POST /api/mis-catalogue/price-choices { productUuid, choices }  (items priced from MIS "Options & prices")
 //
 // Off unless MIS_CATALOGUE_ENABLED=1 and MIS_DATABASE_URI are set. Every
 // response is built from the allow-list in utils/misCatalog.js, so supplier
@@ -13,7 +14,7 @@
 
 import express from 'express';
 import { rateLimit } from '../platform/rateLimit.js';
-import { buildCatalog, loadMisCatalogInputs, priceQuote, toPublicProduct } from '../utils/misCatalog.js';
+import { buildCatalog, loadMisCatalogInputs, priceChoices, priceQuote, toPublicProduct } from '../utils/misCatalog.js';
 import { connectMisReadOnly, misCatalogueEnabled } from '../utils/misReadOnly.js';
 import { relatedProducts } from '../utils/relatedProducts.js';
 
@@ -112,6 +113,18 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       if (quote.priceOnRequest) return res.status(409).json({ message: quote.error, priceOnRequest: true });
       if (quote.error) return res.status(400).json({ message: quote.error });
       return res.json({ result: quote });
+    } catch (error) { return fail(res, error); }
+  });
+
+  router.post('/price-choices', express.json({ limit: '4kb' }), async (req, res) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      const body = req.body || {};
+      const product = (await catalog()).byUuid.get(String(body.productUuid || ''));
+      if (!product) return res.status(404).json({ message: 'Product not found.' });
+      const result = priceChoices(product, body.choices);
+      if (result.error) return res.status(400).json({ message: result.error });
+      return res.json({ result });
     } catch (error) { return fail(res, error); }
   });
 

@@ -19,7 +19,9 @@ const WEBSITE_DATABASES = ['sanjusk', 'sanjusk_fresh'];
 // "Website Designs" screen. Print files are never read.
 // item_options: add-on options (printing sides, lamination, frame…). Only
 // selling fields are read; staff-only production details never are.
-export const MIS_READ_COLLECTIONS = Object.freeze(['itemgroups', 'items', 'ratecards', 'item_web_profiles', 'item_designs', 'item_options']);
+// item_price_tables: an item's "Options & prices" (size, GSM, paper… and the
+// selling rate of each mix). Our cost per row is never read.
+export const MIS_READ_COLLECTIONS = Object.freeze(['itemgroups', 'items', 'ratecards', 'item_web_profiles', 'item_designs', 'item_options', 'item_price_tables']);
 const MAX_ROWS = 20000;
 const QUERY_MS = 15000;
 

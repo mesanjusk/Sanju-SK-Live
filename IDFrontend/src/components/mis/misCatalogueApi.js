@@ -1,5 +1,6 @@
 // Live products and prices from the MIS database (read-only, customer-safe).
 import api from '../../api';
+import { isPriceTable, priceTableLabel } from '../store/priceTableModel.mjs';
 
 const base = '/api/mis-catalogue';
 
@@ -18,6 +19,12 @@ export async function fetchMisProduct(productUuid) {
   return data?.result || null;
 }
 
+/** Items with MIS "Options & prices": the options still possible after the earlier picks. */
+export async function fetchMisChoices(productUuid, choices) {
+  const { data } = await api.post(`${base}/price-choices`, { productUuid, choices });
+  return data?.result || null;
+}
+
 export async function fetchMisQuote(body) {
   const { data } = await api.post(`${base}/price-quote`, body);
   return data?.result || null;
@@ -27,6 +34,7 @@ export const rupees = (value) => '₹' + Number(value || 0).toLocaleString('en-I
 
 export function priceLabel(product) {
   if (product.priceOnRequest || product.startingPrice == null) return 'Ask for price';
+  if (isPriceTable(product)) return priceTableLabel(product);
   if (product.pricing?.pricingType === 'per_sqft') return `${rupees(product.startingPrice)} / sq ft`;
   if (product.kind === 'wedding_card') return `${rupees(product.startingPrice)} / card`;
   return `From ${rupees(product.startingPrice)}`;

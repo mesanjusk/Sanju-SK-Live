@@ -137,7 +137,7 @@ test('read-only MIS facade exposes only reads on the allowed collections', async
   await assert.rejects(mis.find('orders', {}), /not readable/);
   await assert.rejects(mis.find('items', { $where: 'x' }), /\$where/);
   assert.deepEqual(calls, ['items.find', 'ratecards.findOne']);
-  assert.deepEqual([...MIS_READ_COLLECTIONS], ['itemgroups', 'items', 'ratecards', 'item_web_profiles', 'item_designs', 'item_options']);
+  assert.deepEqual([...MIS_READ_COLLECTIONS], ['itemgroups', 'items', 'ratecards', 'item_web_profiles', 'item_designs', 'item_options', 'item_price_tables']);
 });
 
 test('switched off unless both the flag and the URI are set', () => {
@@ -185,12 +185,14 @@ test('vendored MIS pricing files are unchanged copies', () => {
   assert.equal(hash('rateCardPricing.js'), PINNED.rateCardPricing);
   assert.equal(hash('weddingCardPricing.js'), PINNED.weddingCardPricing);
   assert.equal(hash('optionPricing.js'), PINNED.optionPricing);
+  assert.equal(hash('priceTablePricing.js'), PINNED.priceTablePricing);
 });
 
 const PINNED = {
   rateCardPricing: '6525ed987e389446c20a36b4fb965885e34a4faaad42f24f79841401354b98ca',
   weddingCardPricing: '0b70aa160aabf50cd1847cf48f612da9ab02e41301a4d2bb13ae8c7deb8cea50',
   optionPricing: '44a3da3827575cf62bd7372c0b5f4e8c2ddd17bd6e9302dee57fe08e3086d119',
+  priceTablePricing: '1962aee3665ce81b905b6a77dc934aafce950634d3abe314d25894980e9c1439',
 };
 
 test('optional publishing of unpriced items and imageless wedding designs', () => {

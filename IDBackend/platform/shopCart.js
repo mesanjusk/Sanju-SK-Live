@@ -58,6 +58,21 @@ export function cleanOptions(product, input = {}) {
     if (!(width > 0 && width <= 100000 && height > 0 && height <= 100000)) throw new CartInputError('Enter the width and height.');
     Object.assign(out, { width, height, sizeUnit });
   }
+  if (product.kind === 'price_table') {
+    // Options from the item's MIS price list (size, GSM, paper…); only its keys are kept.
+    const raw = input.choices && typeof input.choices === 'object' && !Array.isArray(input.choices) ? input.choices : {};
+    const choices = {};
+    for (const o of product.pricing?.options || []) {
+      const v = clean(raw[o.key], 60);
+      if (v) choices[o.key] = v;
+    }
+    out.choices = choices;
+    if (product.pricing?.mode === 'sqft') {
+      const width = Number(input.width), height = Number(input.height);
+      if (!(width > 0 && width <= 100000 && height > 0 && height <= 100000)) throw new CartInputError('Enter the width and height.');
+      Object.assign(out, { width, height, sizeUnit: product.pricing.sizeUnit || 'ft' });
+    }
+  }
   if (product.kind === 'wedding_card') {
     const selected = Array.isArray(input.selected) ? [...new Set(input.selected.filter((s) => WEDDING_SERVICES.includes(s)))] : ['card'];
     out.selected = selected.length ? selected : ['card'];
@@ -140,6 +155,9 @@ const publicCard = (p) => ({
   image: p.images?.[0] || '', priceOnRequest: Boolean(p.priceOnRequest), pricingType: p.pricing?.pricingType || '',
   minQty: Number(p.pricing?.minQty) || 1, unit: p.pricing?.unit || '',
   options: (p.options || []).map((o) => ({ ...o, choices: o.choices.map((c) => ({ ...c })) })),
+  // Price-list items: what to ask (size, GSM…) when the line is edited.
+  ...(p.kind === 'price_table' ? { pricing: { pricingType: 'price_table', mode: p.pricing.mode, sizeUnit: p.pricing.sizeUnit,
+    minQty: 1, unit: p.pricing.unit, options: (p.pricing.options || []).map((o) => ({ ...o })) } } : {}),
 });
 
 /** Price one line on the server. Never throws; a line that cannot be priced says why. */
@@ -148,7 +166,9 @@ export function priceLine(product, options, quote) {
   if (product.priceOnRequest) return { available: true, priceOnRequest: true };
   const q = quote(product, { productUuid: product.productUuid, ...options, nameLabelQty: options.qty });
   if (q.error) return { available: true, error: q.error };
-  return { available: true, total: q.total, gst: q.gst || 0, lines: q.lines, addons: (q.inputs?.addons || []).map((a) => a.label) };
+  // The picked options (8 X 10 in · Artcard · 250…) lead the list shown on the line and in WhatsApp.
+  const picked = q.inputs?.summary ? [q.inputs.summary] : [];
+  return { available: true, total: q.total, gst: q.gst || 0, lines: q.lines, addons: [...picked, ...(q.inputs?.addons || []).map((a) => a.label)] };
 }
 
 const ownerFilter = (guest) => ({ guestKey: guest });
