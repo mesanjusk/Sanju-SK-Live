@@ -11,6 +11,7 @@ import { v5 as uuidv5 } from 'uuid';
 import { computeRateCardAmount, computeGst } from './misPricing/rateCardPricing.js';
 import { calculateWeddingQuote, roundMoney } from './misPricing/weddingCardPricing.js';
 import { optionsForItem, priceOptions } from './misPricing/optionPricing.js';
+import { choicesFor, quote as quoteTable } from './misPricing/priceTablePricing.js';
 
 // Fixed namespace so the same MIS record always gets the same product UUID.
 const PRODUCT_NAMESPACE = '6f1c2a5e-9d3b-5c7a-8e41-2b9d0c7f3a10';
@@ -130,6 +131,27 @@ function publicOption(o) {
   };
 }
 
+// An item's "Options & prices" from MIS, selling fields only (no cost).
+function cleanPriceTable(t) {
+  if (!t || t.status === 'off' || !text(t.itemUuid)) return null;
+  const mode = ['pack', 'piece', 'sqft'].includes(t.mode) ? t.mode : null;
+  if (!mode) return null;
+  const options = (t.options || []).map((o) => ({ key: text(o.key, 30), name: text(o.name, 40), ask: o.ask !== false })).filter((o) => o.key && o.name);
+  const rows = (t.rows || []).filter((r) => r && r.active !== false && Number(r.rate) > 0).map((r) => ({
+    rowUuid: text(r.rowUuid, 40),
+    values: Object.fromEntries(options.map((o) => [o.key, text(r.values?.[o.key], 60)]).filter(([, v]) => v)),
+    qty: Number(r.qty) || 0, rate: Number(r.rate), minSqft: Number(r.minSqft) || 0, days: Number(r.days) || 0, active: true,
+  }));
+  if (!rows.length || !options.some((o) => o.ask)) return null;
+  return { itemUuid: text(t.itemUuid), mode, sizeUnit: ['in', 'ft'].includes(t.sizeUnit) ? t.sizeUnit : '', status: 'active', options, rows };
+}
+
+// "From" price shown on the card: the cheapest pack, piece rate or sq ft rate.
+function tableStartingPrice(table) {
+  const cheapest = [...table.rows].sort((a, b) => a.rate - b.rate)[0];
+  return { startingPrice: money(cheapest.rate), startingQty: table.mode === 'pack' ? cheapest.qty : null };
+}
+
 // Builds the published catalogue from MIS masters. Products are:
 // - finished, active items with an active rate card, in groups that are not
 //   raw materials, consumables or outsourced work;
@@ -139,7 +161,13 @@ function publicOption(o) {
 // request" (no price shown). publishWithoutImage: wedding designs with no
 // photo appear with imagePlaceholder: true. Both only use selling data.
 function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent = null, hiddenItemUuids = [],
-  publishUnpriced = false, publishWithoutImage = false, webProfiles = [], designs = [], options = [] }) {
+  publishUnpriced = false, publishWithoutImage = false, webProfiles = [], designs = [], options = [], priceTables = [] }) {
+  // Items priced from their own "Options & prices" (size, GSM, paper…).
+  const tableByItem = new Map();
+  for (const t of priceTables) {
+    const clean = cleanPriceTable(t);
+    if (clean) tableByItem.set(clean.itemUuid, clean);
+  }
   const activeOptions = options.filter((o) => o && o.status !== 'hidden' && text(o.optionUuid));
   const optionsFor = (item, sizePriced) => optionsForItem(activeOptions, item, { sizePriced }).map(publicOption);
   const hidden = new Set(hiddenItemUuids.map((v) => text(v)).filter(Boolean));
@@ -181,7 +209,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
   const products = [];
   const skipped = { noItemUuid: 0, notFinishedItem: 0, noRateCard: 0, hiddenGroup: 0, unknownGroup: 0,
     weddingWithoutImage: 0, weddingArchived: 0, weddingHiddenDesign: 0, withDesigns: 0, withOptions: 0, hiddenByOwner: 0, rateCardMatchedByName: 0,
-    unpricedPublished: 0, withoutImagePublished: 0, hiddenOnWebsite: 0, withWebsiteDetails: 0,
+    unpricedPublished: 0, withoutImagePublished: 0, hiddenOnWebsite: 0, withWebsiteDetails: 0, withPriceTable: 0,
     weddingItemFound: Boolean(weddingParent), weddingDesigns: (weddingParent?.weddingCardVariants || []).length };
   const weddingItemUuid = weddingParent ? text(weddingParent.Item_uuid || weddingParent.rateCard_uuid) : '';
 
@@ -215,6 +243,32 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
     const group = groupByName.get(key(item.Item_group));
     if (!group) { skipped.unknownGroup += 1; continue; }
     if (HIDDEN_GROUP_TYPES.has(group.groupType)) { skipped.hiddenGroup += 1; continue; }
+    const table = tableByItem.get(text(item.Item_uuid));
+    if (table) {
+      // The item's own price list wins over a rate card: it is what MIS bills.
+      skipped.withPriceTable += 1;
+      const { startingPrice: from, startingQty } = tableStartingPrice(table);
+      products.push({
+        productUuid: productUuid('item', item.Item_uuid),
+        kind: 'price_table',
+        itemUuid: text(item.Item_uuid),
+        title: text(item.Item_name),
+        slug: slugify(item.Item_name),
+        categoryId: categoryId(group),
+        images: [],
+        imagePlaceholder: true,
+        startingPrice: from,
+        pricing: {
+          pricingType: 'price_table', mode: table.mode, sizeUnit: table.sizeUnit, unit: text(item.unit, 20) || 'Nos', minQty: 1,
+          ...(startingQty ? { startingQty } : {}),
+          options: table.options.filter((o) => o.ask).map((o) => ({ key: o.key, name: o.name })),
+        },
+        options: optionsFor(item, table.mode === 'sqft'),
+        ...webFields,
+        _source: { table },
+      });
+      continue;
+    }
     let card = cardByItem.get(text(item.Item_uuid));
     if (!card && (card = cardByName.get(key(item.Item_name)))) skipped.rateCardMatchedByName += 1;
     if (!card && !publishUnpriced) { skipped.noRateCard += 1; continue; }
@@ -397,6 +451,53 @@ function quoteRateCard(product, input) {
     subtotal, gstPercent, gst: money(gst), total: money(subtotal + money(gst)) };
 }
 
+// Item "Options & prices": the customer picks each option (size, GSM…), the
+// MIS price list gives the amount, and add-ons go on top as for rate cards.
+function quotePriceTable(product, input) {
+  const table = product._source.table;
+  const qty = validQty(input.qty);
+  if (!qty) return { error: 'Quantity must be a whole number from 1 to 1,000,000' };
+  const raw = input.choices && typeof input.choices === 'object' && !Array.isArray(input.choices) ? input.choices : {};
+  const values = {};
+  for (const o of table.options) if (o.ask && typeof raw[o.key] === 'string') values[o.key] = text(raw[o.key], 60);
+  const width = Number(input.width) || 0;
+  const height = Number(input.height) || 0;
+  if (table.mode === 'sqft' && !(width > 0 && width <= 100000 && height > 0 && height <= 100000)) {
+    return { error: `Enter width and height in ${table.sizeUnit === 'in' ? 'inches' : 'feet'}` };
+  }
+  const q = quoteTable(table, { values, qty, width, height });
+  if (q.error) return { error: q.noRow ? 'This combination is not in our price list. Ask us for a quote.' : q.error };
+  const baseAmount = money(q.amount);
+  const toFt = table.sizeUnit === 'in' ? 1 / 12 : 1;
+  const addons = priceOptions(product.options || [], input.addons, {
+    qty, baseAmount,
+    sqftPerPiece: table.mode === 'sqft' ? q.sqft : 0,
+    perimeterFtPerPiece: table.mode === 'sqft' ? 2 * (width + height) * toFt : 0,
+  });
+  if (addons.error) return { error: addons.error };
+  const subtotal = money(baseAmount + addons.total);
+  const chosen = addons.chosen.map(({ option, choice }) => ({ optionUuid: option.optionUuid, choiceUuid: choice.choiceUuid, label: `${option.name}: ${choice.label}` }));
+  const line = { label: text(product.title), qty, rate: money(q.rate), unit: 'per piece', total: baseAmount };
+  return {
+    qty,
+    // The size is shown from width/height on the line, so it is not repeated in the summary.
+    inputs: { choices: values, summary: text(table.mode === 'sqft' ? q.summary.split(' · ').slice(1).join(' · ') : q.summary, 300), dispatchDays: q.days || 0,
+      ...(table.mode === 'sqft' ? { width, height, sizeUnit: table.sizeUnit } : {}), addons: chosen },
+    lines: [line, ...addons.lines], subtotal, gstPercent: 0, gst: 0, total: subtotal,
+  };
+}
+
+/** The options still possible for a price-list product after the earlier answers. */
+function priceChoices(product, picked = {}) {
+  if (product.kind !== 'price_table') return { error: 'This product has no options to choose.' };
+  const raw = picked && typeof picked === 'object' && !Array.isArray(picked) ? picked : {};
+  const values = {};
+  for (const o of product._source.table.options) if (typeof raw[o.key] === 'string') values[o.key] = text(raw[o.key], 60);
+  const out = choicesFor(product._source.table, values);
+  return { options: out.options.map((o) => ({ key: o.key, name: o.name, unit: o.unit || '', values: o.values, value: o.value || '' })),
+    quantities: out.quantities, complete: out.complete };
+}
+
 function quoteWeddingCard(product, input) {
   const qty = validQty(input.qty);
   if (!qty) return { error: 'Quantity must be a whole number from 1 to 1,000,000' };
@@ -438,7 +539,8 @@ function verifyQuoteToken(token, secret, now = Date.now()) {
 
 function priceQuote(product, input = {}, { secret, now = new Date(), ttlMinutes = 30 } = {}) {
   if (product.priceOnRequest) return { error: 'This product is priced on request. Ask us for a quote.', priceOnRequest: true };
-  const result = product.kind === 'wedding_card' ? quoteWeddingCard(product, input) : quoteRateCard(product, input);
+  const result = product.kind === 'wedding_card' ? quoteWeddingCard(product, input)
+    : product.kind === 'price_table' ? quotePriceTable(product, input) : quoteRateCard(product, input);
   if (result.error) return result;
   const expiresAt = new Date(now.getTime() + ttlMinutes * 60000).toISOString();
   const snapshot = { productUuid: product.productUuid, itemUuid: product.itemUuid, currency: 'INR',
@@ -456,7 +558,7 @@ async function findWeddingParent(mis) {
 }
 
 export async function loadMisCatalogInputs(mis) {
-  const [groups, items, rateCards, weddingParent, webProfiles, designs, options] = await Promise.all([
+  const [groups, items, rateCards, weddingParent, webProfiles, designs, options, priceTables] = await Promise.all([
     mis.find('itemgroups', {}, { Item_group_uuid: 1, Item_group: 1, parentGroup_uuid: 1, parentGroup: 1, groupType: 1 }),
     mis.find('items', { isActive: { $ne: false } }, { Item_uuid: 1, Item_name: 1, Item_group: 1, itemType: 1, isActive: 1, unit: 1 }),
     mis.find('ratecards', { isActive: { $ne: false } }, { weddingCardVariants: 0, notes: 0 }),
@@ -478,10 +580,15 @@ export async function loadMisCatalogInputs(mis) {
       status: 1, sortOrder: 1, 'choices.choiceUuid': 1, 'choices.label': 1, 'choices.priceType': 1, 'choices.amount': 1,
       'choices.isDefault': 1, 'choices.active': 1,
     }).catch(() => []),
+    // Selling fields only; our cost per row (rows.cost) is never read.
+    mis.find('item_price_tables', { status: 'active' }, {
+      itemUuid: 1, mode: 1, sizeUnit: 1, status: 1, 'options.key': 1, 'options.name': 1, 'options.ask': 1,
+      'rows.rowUuid': 1, 'rows.values': 1, 'rows.qty': 1, 'rows.rate': 1, 'rows.minSqft': 1, 'rows.days': 1, 'rows.active': 1,
+    }).catch(() => []),
   ]);
-  return { groups, items, rateCards, weddingParent, webProfiles, designs, options };
+  return { groups, items, rateCards, weddingParent, webProfiles, designs, options, priceTables };
 }
 
 export {
-  buildCatalog, toPublicProduct, priceQuote, verifyQuoteToken, signQuote, toFeet, slugify, productUuid,
+  buildCatalog, toPublicProduct, priceQuote, priceChoices, verifyQuoteToken, signQuote, toFeet, slugify, productUuid,
 };
