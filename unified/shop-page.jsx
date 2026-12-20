@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
+import { readMisProduct, misProductMetadata } from '@/lib/sk-mis-product-seo.mjs';
 import { publicListing, snapshotDb } from '@/lib/sk-snapshot.mjs';
 import { privatePaths, storefrontOrigin } from '../../sk-runtime-mode.mjs';
 import StorefrontClient from '../storefront-client';
@@ -13,11 +14,16 @@ const listingFor = cache(async id => {
   return snapshotDb().then(db => publicListing(db, id)).catch(() => undefined);
 });
 
+const misProductFor = cache(readMisProduct);
+
 export async function generateMetadata({ params }) {
   const segments = (await params).path ?? [];
   const pathname = '/' + segments.map(encodeURIComponent).join('/');
   const privateRoute = privatePaths.some(path => pathname.toLowerCase().startsWith(path.toLowerCase()));
   if (preview || privateRoute) return { robots: { index: false, follow: false } };
+  if (segments[0] === 'catalogue' && segments.length === 2) {
+    return misProductMetadata(await misProductFor(segments[1]), storefrontOrigin, storeName);
+  }
   if (segments[0] === 'products' && segments.length === 2) {
     const product = await listingFor(segments[1]);
     if (!product) return { robots: { index: false, follow: false } };
@@ -37,12 +43,14 @@ export async function generateMetadata({ params }) {
 
 export default async function Page({ params }) {
   const [section, id, ...rest] = (await params).path ?? [];
+  const misProduct = !preview && section === 'catalogue' && id && !rest.length ? await misProductFor(id) : undefined;
   const product = !preview && section === 'products' && id && !rest.length ? await listingFor(id) : undefined;
-  if (product === null) notFound();
+  if (product === null || misProduct === null) notFound();
   return (
     <>
       <Splash />
       {product && <noscript><main><h1>{product.title}</h1><p>{product.description}</p></main></noscript>}
+      {misProduct && <noscript><main><h1>{misProduct.title}</h1><p>{misProduct.details?.description}</p></main></noscript>}
       <StorefrontClient />
     </>
   );

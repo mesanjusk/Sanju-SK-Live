@@ -558,6 +558,8 @@ async function findWeddingParent(mis) {
 }
 
 export async function loadMisCatalogInputs(mis) {
+  let visibilityReady = true;
+  const onVisibilityError = () => { visibilityReady = false; return []; };
   const [groups, items, rateCards, weddingParent, webProfiles, designs, options, priceTables] = await Promise.all([
     mis.find('itemgroups', {}, { Item_group_uuid: 1, Item_group: 1, parentGroup_uuid: 1, parentGroup: 1, groupType: 1 }),
     mis.find('items', { isActive: { $ne: false } }, { Item_uuid: 1, Item_name: 1, Item_group: 1, itemType: 1, isActive: 1, unit: 1 }),
@@ -568,12 +570,12 @@ export async function loadMisCatalogInputs(mis) {
       itemUuid: 1, status: 1, sku: 1, badge: 1, description: 1, size: 1, material: 1, customizationDetails: 1,
       'images.url': 1, 'images.kind': 1, 'images.alt': 1, youtubeUrl: 1, instagramUrl: 1,
       'seo.seoTitle': 1, 'seo.seoDescription': 1, 'seo.slug': 1, 'seo.searchIndexable': 1,
-    }).catch(() => []),
+    }).catch(onVisibilityError),
     // Public fields only; print files, template artwork and layouts are never read.
     mis.find('item_designs', { status: { $in: ['published', 'hidden'] } }, {
       designUuid: 1, itemUuid: 1, weddingBrand: 1, weddingCode: 1, name: 1, code: 1, status: 1, sortOrder: 1,
       'photos.url': 1, 'photos.alt': 1, 'templates.templateUuid': 1, 'templates.name': 1, 'templates.side': 1, 'templates.active': 1,
-    }).catch(() => []),
+    }).catch(onVisibilityError),
     // Selling fields only; staff-only production details (vendor, our cost) are never read.
     mis.find('item_options', { status: 'active' }, {
       optionUuid: 1, name: 1, help: 1, scope: 1, groupNames: 1, itemUuids: 1, excludeItemUuids: 1, selection: 1, required: 1,
@@ -586,7 +588,7 @@ export async function loadMisCatalogInputs(mis) {
       'rows.rowUuid': 1, 'rows.values': 1, 'rows.qty': 1, 'rows.rate': 1, 'rows.minSqft': 1, 'rows.days': 1, 'rows.active': 1,
     }).catch(() => []),
   ]);
-  return { groups, items, rateCards, weddingParent, webProfiles, designs, options, priceTables };
+  return { groups, items, rateCards, weddingParent, webProfiles, designs, options, priceTables, visibilityReady };
 }
 
 export {
