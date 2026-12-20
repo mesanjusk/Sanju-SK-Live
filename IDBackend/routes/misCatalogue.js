@@ -30,7 +30,6 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
     res.set('Cache-Control', 'public, max-age=30');
     return next();
   });
-  router.use(rateLimit({ windowMs: 60_000, max: 120 }));
 
   async function catalog() {
     if (cache && now().getTime() - cache.at < CACHE_MS) return cache.value;
@@ -40,8 +39,10 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
         const hiddenItemUuids = String(env.MIS_HIDDEN_ITEM_UUIDS || '').split(',');
         // On unless set to 0: show items without a rate card as "price on
         // request" and wedding designs without a photo with a placeholder.
-        const value = buildCatalog({ ...(await loadMisCatalogInputs(mis)), hiddenItemUuids,
+        const inputs = await loadMisCatalogInputs(mis);
+        const value = buildCatalog({ ...inputs, hiddenItemUuids,
           publishUnpriced: env.MIS_SHOW_UNPRICED !== '0', publishWithoutImage: env.MIS_SHOW_WITHOUT_IMAGE !== '0' });
+        value.visibilityReady = inputs.visibilityReady;
         value.byUuid = new Map(value.products.map((p) => [p.productUuid, p]));
         // Items with website details can also be opened by their URL slug.
         value.bySlug = new Map(value.products.filter((p) => p.details && p.slug).map((p) => [p.slug, p]));
@@ -57,6 +58,23 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
     // Fail closed: no partial catalogue, no guessed prices.
     return res.status(503).json({ message: 'Catalogue temporarily unavailable.' });
   };
+
+  async function seoCatalog() {
+    const value = await catalog();
+    if (!value.visibilityReady) throw new Error('Catalogue visibility unavailable');
+    return value;
+  }
+
+  router.get('/seo-product/:id', rateLimit({ windowMs: 60_000, max: 120 }), async (req, res) => {
+    try {
+      const c = await seoCatalog();
+      const p = c.byUuid.get(req.params.id) || c.bySlug.get(req.params.id);
+      if (!p) return res.status(404).json({ message: 'Product not found.' });
+      const { productUuid, title, images, imagePlaceholder, details } = toPublicProduct(p);
+      return res.json({ result: { productUuid, title, images, imagePlaceholder, details } });
+    } catch (error) { return fail(res, error); }
+  });
+  router.use(rateLimit({ windowMs: 60_000, max: 120 }));
 
   // Counts only: how many MIS items were published and why others were not.
   router.get('/status', async (req, res) => {
@@ -130,6 +148,7 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
 
   // The website cart prices lines with the same cached catalogue (server side only).
   router.catalog = catalog;
+  router.seoCatalog = seoCatalog;
   router.quote = (product, body) => priceQuote(product, body, { secret: env.MIS_QUOTE_SECRET, now: now() });
   return router;
 }

@@ -30,7 +30,8 @@ import printTemplateRoutes from './routes/printTemplates.js';
 import pdfStudioAuth from './routes/pdfStudioAuth.js';
 import calendarAuthRoutes from './routes/calendarAuth.js';
 import {verifyToken} from './utils/authMiddleware.js';
-import seoRoutes from './routes/seoRoutes.js';
+import { createSeoRouter } from './routes/seoRoutes.js';
+import { misCatalogueEnabled } from './utils/misReadOnly.js';
 import googleMerchantFeedRoutes from './routes/googleMerchantFeed.js';
 import mongoose from 'mongoose';
 import Listing from './models/Listing.js';
@@ -93,7 +94,8 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
     next();
   });
 
-  app.use(seoRoutes);
+  const misCatalogue = createMisCatalogueRouter({ mongoose });
+  app.use(createSeoRouter({ misCatalog: misCatalogueEnabled() ? misCatalogue.seoCatalog : undefined }));
   app.use('/feeds',googleMerchantFeedRoutes);
   app.use('/api/images', imageRoutes);
   app.use('/api/assets', assetRoutes);
@@ -122,7 +124,6 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use('/api/calendar-auth',calendarAuthRoutes);
   app.use('/api/pdf-studio-auth',pdfStudioAuth);
   // Read-only products and prices from the live MIS database (off by default).
-  const misCatalogue = createMisCatalogueRouter({ mongoose });
   app.use('/api/mis-catalogue', misCatalogue);
   // Website cart for MIS products, kept per browser until the customer registers.
   app.use('/api/shop', createShopCartRouter({ getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, quote: misCatalogue.quote }));
