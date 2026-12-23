@@ -25,7 +25,7 @@ const WEBHOOK_URL = 'https://sanju-sk-live.onrender.com/api/webhook';
 
 const empty = Object.fromEntries([
   ...FIELDS.map((f) => [f.key, '']),
-  ['metaAccessToken', ''], ['metaPhoneNumberId', ''], ['metaWebhookToken', ''],
+  ['metaAccessToken', ''], ['metaPhoneNumberId', ''], ['metaWebhookToken', ''], ['metaAppSecret', ''],
 ]);
 
 export default function ConfiManager() {
@@ -38,9 +38,9 @@ export default function ConfiManager() {
   const showToast = (message, severity = 'success') => setToast({ open: true, message, severity });
 
   useEffect(() => {
-    api.get('/api/confi/GetConfiList').then((r) => {
-      if (r.data?.result?.length > 0) {
-        const c = r.data.result[0];
+    api.get('/api/confi/settings').then((r) => {
+      if (r.data?.result) {
+        const c = r.data.result;
         setConfi(c);
         setForm({
           name:              c.name            || '',
@@ -53,12 +53,12 @@ export default function ConfiManager() {
           twitter:           c.twitter         || '',
           linkedIn:          c.linkedIn        || '',
           youtube:           c.youtube         || '',
-          metaAccessToken:   c.metaAccessToken  || '',
+          // Saved secrets are never sent back; a blank box keeps them.
+          metaAccessToken: '', metaWebhookToken: '', metaAppSecret: '',
           metaPhoneNumberId: c.metaPhoneNumberId || '',
-          metaWebhookToken:  c.metaWebhookToken  || '',
         });
       }
-    }).catch(() => {});
+    }).catch(() => showToast('Could not load the settings. Refresh before saving.', 'error'));
   }, []);
 
   const handleLogoChange = (e) => {
@@ -84,13 +84,16 @@ export default function ConfiManager() {
         await api.post('/api/confi/add', fd);
         showToast('Settings created');
       }
-      const r = await api.get('/api/confi/GetConfiList');
-      if (r.data?.result?.length > 0) setConfi(r.data.result[0]);
+      const r = await api.get('/api/confi/settings');
+      if (r.data?.result) setConfi(r.data.result);
+      setForm((p) => ({ ...p, metaAccessToken: '', metaWebhookToken: '', metaAppSecret: '' }));
     } catch { showToast('Save failed', 'error'); }
     finally { setLoading(false); }
   };
 
-  const metaConfigured = !!(form.metaAccessToken && form.metaPhoneNumberId && form.metaWebhookToken);
+  const saved = confi?.savedSecrets || {};
+  const savedHint = (key) => (saved[key] ? 'Saved. Leave blank to keep it. ' : '');
+  const metaConfigured = !!(saved.metaAccessToken && confi?.metaPhoneNumberId && saved.metaWebhookToken);
 
   return (
     <Box sx={{ maxWidth: 800, mx: 'auto' }}>
@@ -146,15 +149,25 @@ export default function ConfiManager() {
             type="password"
             value={form.metaAccessToken}
             onChange={(e) => setForm((p) => ({ ...p, metaAccessToken: e.target.value }))}
-            helperText="Generate a permanent system user token — do NOT use the temporary test token"
+            helperText={savedHint('metaAccessToken') + 'Generate a permanent system user token — do NOT use the temporary test token'}
           />
           <TextField
             label="Webhook Verify Token"
             size="small"
             fullWidth
+            type="password"
             value={form.metaWebhookToken}
             onChange={(e) => setForm((p) => ({ ...p, metaWebhookToken: e.target.value }))}
-            helperText="Any random secret string you set in Meta webhook configuration"
+            helperText={savedHint('metaWebhookToken') + 'Any random secret string you set in Meta webhook configuration'}
+          />
+          <TextField
+            label="App Secret"
+            size="small"
+            fullWidth
+            type="password"
+            value={form.metaAppSecret}
+            onChange={(e) => setForm((p) => ({ ...p, metaAppSecret: e.target.value }))}
+            helperText={savedHint('metaAppSecret') + 'Meta for Developers → your app → App settings → Basic. Used to reject fake WhatsApp messages'}
           />
         </Box>
 

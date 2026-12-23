@@ -13,7 +13,7 @@
 // cost, the price cipher, markup, discounts, vendors and notes never leave.
 
 import express from 'express';
-import { rateLimit } from '../platform/rateLimit.js';
+import { rateLimit, isInternalCall } from '../platform/rateLimit.js';
 import { buildCatalog, loadMisCatalogInputs, priceChoices, priceQuote, toPublicProduct } from '../utils/misCatalog.js';
 import { connectMisReadOnly, misCatalogueEnabled } from '../utils/misReadOnly.js';
 import { relatedProducts } from '../utils/relatedProducts.js';
@@ -65,7 +65,7 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
     return value;
   }
 
-  router.get('/seo-product/:id', rateLimit({ windowMs: 60_000, max: 120 }), async (req, res) => {
+  router.get('/seo-product/:id', rateLimit({ windowMs: 60_000, max: 120, skip: isInternalCall }), async (req, res) => {
     try {
       const c = await seoCatalog();
       const p = c.byUuid.get(req.params.id) || c.bySlug.get(req.params.id);
@@ -74,7 +74,7 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       return res.json({ result: { productUuid, title, images, imagePlaceholder, details } });
     } catch (error) { return fail(res, error); }
   });
-  router.use(rateLimit({ windowMs: 60_000, max: 120 }));
+  router.use(rateLimit({ windowMs: 60_000, max: 120, skip: isInternalCall }));
 
   // Counts only: how many MIS items were published and why others were not.
   router.get('/status', async (req, res) => {

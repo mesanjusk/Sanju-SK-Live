@@ -19,6 +19,7 @@ const confiSchema = new mongoose.Schema({
   metaAccessToken: { type: String, default: '' },
   metaPhoneNumberId: { type: String, default: '' },
   metaWebhookToken:   { type: String, default: '' },
+  metaAppSecret:      { type: String, default: '' },
   metaDisplayPhone:   { type: String, default: '' },
   createdAt: { type: Date, default: Date.now },
 });

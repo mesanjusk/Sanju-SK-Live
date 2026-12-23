@@ -3,11 +3,20 @@ import Users, { checkUserPassword, hashUserPassword } from '../models/User.js';
 import { v4 as uuid } from 'uuid';
 import { generateToken, verifyToken } from '../utils/authMiddleware.js';
 import { canAccessAccounts, parseAccount } from '../utils/userAccounts.js';
+import { rateLimit, clientAddress } from '../platform/rateLimit.js';
 import { createWorkspaceLogin } from '../utils/workspaceAuthentication.js';
 
 const router = express.Router();
 
-router.post('/login', createWorkspaceLogin({
+const loginWindow = 10 * 60_000;
+const loginLimits = [
+  rateLimit({ windowMs: loginWindow, max: 40 }),
+  rateLimit({ windowMs: loginWindow, max: 10,
+    key: req => clientAddress(req) + '|' + String(req.body?.User_name ?? '').trim().toLowerCase().slice(0, 150) }),
+];
+
+router.post('/login', loginLimits, createWorkspaceLogin({
+  hasAdministrator: () => Users.exists({ role: 'admin' }),
   findAccount: username => Users.findOne({ User_name: username }).lean(),
   checkPassword: checkUserPassword,
   upgradeLegacyPassword: async (user, password) => {

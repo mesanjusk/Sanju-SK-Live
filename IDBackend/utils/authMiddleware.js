@@ -12,6 +12,7 @@ export function generateToken(payload) {
 }
 
 export const verifyToken = createWorkspaceSessionVerifier({
+  hasAdministrator: () => Users.exists({ role: 'admin' }),
   configured: () => Boolean(JWT_SECRET),
   verifyBearer: token => jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }),
   isAccountId: id => mongoose.isValidObjectId(id),

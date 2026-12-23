@@ -8,7 +8,7 @@ const messageSchema = new mongoose.Schema({
   body:              { type: String, default: '' },
   type:              { type: String, default: 'text' },
   direction:         { type: String, enum: ['inbound', 'outbound'], required: true },
-  metaMessageId:     { type: String, default: '' },
+  metaMessageId:     { type: String, default: '', index: true },
 }, { timestamps: true });
 
 export default mongoose.model('Message', messageSchema, webModelCollection('Message'));

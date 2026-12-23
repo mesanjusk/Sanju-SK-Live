@@ -16,15 +16,11 @@ import {
 import { ImpositionError, autoGrid, cropMarks, duplexBack, packMixed, sequence } from './imposition.js';
 import { EXPORT_FORMATS, PrintInputError, STANDARD_DPI, effectiveDpi, outputPixels, renderStrategy, resolutionCheck } from './printMath.js';
 import { OrderInputError, createPlatformOrder, whatsappOrderText } from './orders.js';
-import { rateLimit } from './rateLimit.js';
+import { rateLimit, clientAddress } from './rateLimit.js';
 import { CUSTOMER_PHOTO_MAX_BYTES, designAssets, editedImageUuids, ownedAssetUuids, saveCustomerPhoto } from './customerAssets.js';
 
 // Render appends the connecting client as the last X-Forwarded-For entry.
-export const clientAddress = req => {
-  const header = req.headers['x-forwarded-for'];
-  const last = typeof header === 'string' ? header.split(',').pop().trim() : '';
-  return last || req.socket?.remoteAddress || 'unknown';
-};
+export { clientAddress };
 
 function sendError(res, error) {
   if (error instanceof DesignInputError || error instanceof OrderInputError || error instanceof ImpositionError || error instanceof PrintInputError) {
