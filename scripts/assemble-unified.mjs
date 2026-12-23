@@ -11,7 +11,7 @@ const modify=(dir,fn)=>{for(const p of files(dir))if(/\.(?:js|jsx|mjs|ts|tsx|css
 if(!existsSync(join(root,'IDFrontend/dist')))throw Error('Build storefront CSS first: npm ci --prefix IDFrontend && npm run build --prefix IDFrontend');
 rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});
 const inv=join(root,'modules/einvite'),cal=join(root,'modules/calendar'),shop=join(root,'IDFrontend');
-for(const p of ['src','public','prisma','tsconfig.json','next.config.ts','postcss.config.mjs','eslint.config.mjs'])if(existsSync(join(inv,p)))cpSync(join(inv,p),join(out,p),{recursive:true});
+for(const p of ['src','public','prisma','tsconfig.json','next.config.ts','postcss.config.mjs','eslint.config.mjs'])if(existsSync(join(inv,p)))cpSync(join(inv,p),join(out,p),{recursive:true,filter:file=>!/\.test\.tsx?$/.test(file)}); // tests are checked in their own module
 const invApp=join(out,'src/app'),tempApp=join(out,'src/einvite-app-original');
 renameSync(invApp,tempApp);mkdirSync(invApp);renameSync(tempApp,join(invApp,'(invitations)'));
 const zone=join(invApp,'(invitations)');
@@ -125,7 +125,6 @@ write(schema,read(schema).replace(/@@map\("([^"]+)"\)/g,'@@map("'+collectionPref
 const config=join(out,'next.config.ts');
 const preview=mode==='preview';
 const options=`poweredByHeader: false,
-  eslint: { ignoreDuringBuilds: true },
   env: {
     NEXT_PUBLIC_SK_PREVIEW: "${preview ? '1' : '0'}",
     NEXT_PUBLIC_SK_STORE_EMBEDDED: "${preview ? '0' : '1'}",
