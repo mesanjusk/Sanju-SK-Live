@@ -35,7 +35,7 @@ export function parseAccount(body, current) {
   const username = body.User_name ?? current?.User_name;
   const mobile = body.Mobile_number ?? current?.Mobile_number;
   const password = body.Password;
-  const role = body.role ?? current?.role ?? (current ? 'admin' : 'viewer');
+  const role = body.role ?? current?.role ?? 'viewer';
   const sameMobile = current && String(mobile) === String(current.Mobile_number);
 
   if (typeof username !== 'string' || !username.trim() || username.trim().length > 150) {

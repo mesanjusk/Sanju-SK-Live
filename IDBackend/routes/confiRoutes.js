@@ -4,6 +4,7 @@ import multer from 'multer';
 import { CloudinaryStorage } from '../utils/cloudinaryStorage.js';
 import cloudinary from '../utils/cloudinary.js';
 import Confi from '../models/Confi.js';
+import { adminSettings, publicSettings, submittedSecrets } from '../utils/siteSettings.js';
 
 const router = express.Router();
 
@@ -67,16 +68,16 @@ router.get('/effective-wa-number', async (req, res) => {
 router.post('/add', upload.single('logo'), async (req, res) => {
   try {
     const { name, email, phone, whatsappNumber, address, fb, insta, twitter, linkedIn, youtube,
-            metaAccessToken, metaPhoneNumberId, metaWebhookToken } = req.body;
+            metaPhoneNumberId } = req.body;
     const logo = req.file ? req.file.path : '';
     const confi = new Confi({
       name, email, phone, whatsappNumber, address, fb, insta, twitter, linkedIn, youtube, logo,
-      whatsappProvider: 'official', metaAccessToken, metaPhoneNumberId, metaWebhookToken,
+      whatsappProvider: 'official', metaPhoneNumberId, ...submittedSecrets(req.body),
     });
     await confi.save();
     // Sync Meta phone in background
     syncMetaPhone(confi).catch(() => {});
-    res.status(201).json({ success: true, result: confi });
+    res.status(201).json({ success: true, result: adminSettings(confi) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -85,26 +86,38 @@ router.post('/add', upload.single('logo'), async (req, res) => {
 router.get('/GetConfiList', async (req, res) => {
   try {
     const data = await Confi.find().sort({ createdAt: -1 });
-    res.json({ success: true, result: data });
+    res.json({ success: true, result: data.map(publicSettings) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// Signed-in Settings screen only (guarded in app.js).
+router.get('/settings', async (req, res) => {
+  try {
+    const confi = await Confi.findOne().sort({ createdAt: -1 });
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ success: true, result: confi ? adminSettings(confi) : null });
+  } catch {
+    res.status(500).json({ success: false, message: 'Could not load the settings.' });
   }
 });
 
 router.put('/:id', upload.single('logo'), async (req, res) => {
   try {
     const { name, email, phone, whatsappNumber, address, fb, insta, twitter, linkedIn, youtube,
-            metaAccessToken, metaPhoneNumberId, metaWebhookToken } = req.body;
+            metaPhoneNumberId } = req.body;
     const update = {
       name, email, phone, whatsappNumber, address, fb, insta, twitter, linkedIn, youtube,
-      whatsappProvider: 'official', metaAccessToken, metaPhoneNumberId, metaWebhookToken,
+      whatsappProvider: 'official', metaPhoneNumberId, ...submittedSecrets(req.body),
       metaDisplayPhone: '', // reset cached phone so it re-fetches on next request
     };
     if (req.file) update.logo = req.file.path;
     const confi = await Confi.findByIdAndUpdate(req.params.id, update, { new: true });
+    if (!confi) return res.status(404).json({ success: false, message: 'Settings not found.' });
     // Re-sync Meta phone in background
     syncMetaPhone(confi).catch(() => {});
-    res.json({ success: true, result: confi });
+    res.json({ success: true, result: adminSettings(confi) });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

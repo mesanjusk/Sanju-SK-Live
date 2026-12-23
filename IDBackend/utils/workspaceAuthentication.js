@@ -5,7 +5,19 @@ export function isWorkspaceAccountActive(account) {
   return Boolean(account && (account.isActive === undefined || account.isActive === true));
 }
 
-export function createWorkspaceLogin({ findAccount, checkPassword, upgradeLegacyPassword, mintToken, logFailure }) {
+/**
+ * An account without a saved role gets the least access. The one exception keeps an
+ * old database usable: until any account is saved as admin, such an account still is one.
+ */
+export async function resolveRole(account, hasAdministrator) {
+  if (account.role) return account.role;
+  return await hasAdministrator() ? 'viewer' : 'admin';
+}
+
+// Checked when the username is unknown, so both failures take the same time.
+const UNKNOWN_ACCOUNT_HASH = 'scrypt$' + '0'.repeat(32) + '$' + '0'.repeat(128);
+
+export function createWorkspaceLogin({ hasAdministrator = async () => true, findAccount, checkPassword, upgradeLegacyPassword, mintToken, logFailure }) {
   return async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     const { User_name, Password } = req.body ?? {};
@@ -15,7 +27,10 @@ export function createWorkspaceLogin({ findAccount, checkPassword, upgradeLegacy
     }
     try {
       const user = await findAccount(User_name);
-      if (!user) return res.json({ status: 'notexist' });
+      if (!user) {
+        checkPassword(Password, UNKNOWN_ACCOUNT_HASH);
+        return res.json({ status: 'invalid', message: 'Invalid credentials.' });
+      }
       if (!isWorkspaceAccountActive(user) || !checkPassword(Password, user.Password)) {
         return res.json({ status: 'invalid', message: 'Invalid credentials.' });
       }
@@ -23,7 +38,7 @@ export function createWorkspaceLogin({ findAccount, checkPassword, upgradeLegacy
         return res.json({ status: 'invalid', message: 'Invalid credentials.' });
       }
 
-      const role = user.role || 'admin';
+      const role = await resolveRole(user, hasAdministrator);
       const permissions = permissionsFor(role, user.permissions);
       const token = mintToken({ id: user._id, username: user.User_name, role, permissions });
       return res.json({
@@ -38,7 +53,7 @@ export function createWorkspaceLogin({ findAccount, checkPassword, upgradeLegacy
   };
 }
 
-export function createWorkspaceSessionVerifier({ configured, verifyBearer, isAccountId, readAccount }) {
+export function createWorkspaceSessionVerifier({ hasAdministrator = async () => true, configured, verifyBearer, isAccountId, readAccount }) {
   return async (req, res, next) => {
     if (!configured()) return res.status(503).json({message:'Admin authentication is not configured.'});
     const authHeader = req.headers.authorization;
@@ -61,7 +76,7 @@ export function createWorkspaceSessionVerifier({ configured, verifyBearer, isAcc
     try {
       const account = await readAccount(claims.id);
       if (!isWorkspaceAccountActive(account)) return res.status(401).json({ message: 'Account is no longer active.' });
-      const role = account.role || 'admin';
+      const role = await resolveRole(account, hasAdministrator);
       req.user = { ...claims, username: account.User_name, role, permissions: permissionsFor(role, account.permissions),
         grants: Array.isArray(account.grants) ? account.grants : [], denies: Array.isArray(account.denies) ? account.denies : [] };
     } catch {

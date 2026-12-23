@@ -54,7 +54,7 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use(cors());
   app.use('/api/workspace/customers', customerOrderLookupRoutes);
   app.use(express.json({ limit: '20mb', verify(req,_res,buffer){
-    if(req.originalUrl.startsWith('/api/orders/webhook'))req.rawBody=Buffer.from(buffer);
+    if(/^\/api\/(orders\/)?webhook/i.test(req.originalUrl))req.rawBody=Buffer.from(buffer);
   } }));
   app.use(express.urlencoded({ extended: true, limit: '20mb' }));
   app.use('/uploads', express.static(uploadsDirectory));
@@ -87,6 +87,8 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
       return requireRole(req,res,next,'canManageLeads');
     if(pathname==='/api/analytics/summary' || pathname==='/api/analytics/insights')
       return requireRole(req,res,next,'canViewAnalytics');
+    if(pathname.startsWith('/api/confi/settings'))
+      return requireRole(req,res,next,'canManageSettings');
     if(!['GET','HEAD'].includes(req.method)){
       const found=guardedWrites.find(([prefix])=>pathname.startsWith(prefix));
       if(found)return requireRole(req,res,next,found[1]);

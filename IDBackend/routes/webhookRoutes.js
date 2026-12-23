@@ -6,8 +6,13 @@ import Lead from '../models/Lead.js';
 import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import { resolveAutoReply } from '../middleware/autoReply.js';
+import { createMessageGuard, escapeRegex, isMetaSignatureValid } from '../utils/whatsappWebhook.js';
 
 const router = express.Router();
+const isNewMessage = createMessageGuard({
+  alreadySaved: id => Message.exists({ metaMessageId: id, direction: 'inbound' }),
+});
+let warnedUnsigned = false;
 
 const getWAConfig = async () => {
   const confi = await Confi.findOne().sort({ createdAt: -1 }).lean();
@@ -15,6 +20,7 @@ const getWAConfig = async () => {
     accessToken:   confi?.metaAccessToken   || process.env.WHATSAPP_ACCESS_TOKEN || '',
     phoneNumberId: confi?.metaPhoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID || '',
     webhookToken:  confi?.metaWebhookToken  || process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || '',
+    appSecret:     confi?.metaAppSecret     || process.env.WHATSAPP_APP_SECRET || '',
     apiVersion:    process.env.WHATSAPP_API_VERSION || 'v19.0',
   };
 };
@@ -100,7 +106,7 @@ const autoSaveLead = async (from, text, contactName) => {
     const productName = extractProductFromMessage(text);
     let productId = null;
     if (productName) {
-      const product = await Listing.findOne({ title: { $regex: productName, $options: 'i' } });
+      const product = await Listing.findOne({ title: { $regex: escapeRegex(productName), $options: 'i' } });
       if (product) productId = product._id;
     }
 
@@ -122,7 +128,7 @@ const autoSaveLead = async (from, text, contactName) => {
 const buildProductReply = async (text) => {
   const productName = extractProductFromMessage(text);
   if (!productName) return null;
-  const product = await Listing.findOne({ title: { $regex: productName, $options: 'i' } });
+  const product = await Listing.findOne({ title: { $regex: escapeRegex(productName), $options: 'i' } });
   if (!product) return null;
   return (
     `Thank you for your enquiry! 🙏\n\n` +
@@ -141,7 +147,7 @@ router.get('/', async (req, res) => {
     const mode      = req.query['hub.mode'];
     const token     = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
-    if (mode === 'subscribe' && token === cfg.webhookToken) {
+    if (mode === 'subscribe' && cfg.webhookToken && token === cfg.webhookToken) {
       return res.status(200).send(challenge);
     }
     res.sendStatus(403);
@@ -152,7 +158,19 @@ router.get('/', async (req, res) => {
 
 // POST: receive incoming messages — save to inbox, capture lead, auto-reply
 router.post('/', async (req, res) => {
-  res.sendStatus(200); // Always ack immediately
+  let cfg;
+  try {
+    cfg = await getWAConfig();
+  } catch {
+    return res.sendStatus(503); // Meta retries later
+  }
+  if (cfg.appSecret) {
+    if (!isMetaSignatureValid(req.rawBody, req.get('x-hub-signature-256'), cfg.appSecret)) return res.sendStatus(401);
+  } else if (!warnedUnsigned) {
+    warnedUnsigned = true;
+    console.warn('[webhook] App Secret is not set, so message signatures are not checked. Add it in Settings.');
+  }
+  res.sendStatus(200); // Ack before the slower work
 
   try {
     const entry = req.body?.entry?.[0];
@@ -161,8 +179,9 @@ router.post('/', async (req, res) => {
     const messages = value?.messages;
     if (!Array.isArray(messages) || !messages.length) return;
 
-    const cfg = await getWAConfig();
     if (!cfg.accessToken || !cfg.phoneNumberId) return;
+    // Messages for another number are not ours to answer.
+    if (String(value?.metadata?.phone_number_id ?? '') !== String(cfg.phoneNumberId).trim()) return;
 
     const contacts = value?.contacts || [];
 
@@ -179,6 +198,7 @@ router.post('/', async (req, res) => {
         : null;
 
       if (!text) continue;
+      if (!await isNewMessage(metaMessageId)) continue;
 
       // 1. Save inbound message to inbox
       await saveInboundMessage(from, text, contactName, metaMessageId);

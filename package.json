@@ -3,15 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "description": "Sanju SK Live Monorepo",
-  "workspaces": [
-    "frontend",
-    "backend"
-  ],
   "scripts": {
-    "frontend": "npm run dev --workspace=frontend",
-    "backend": "npm run dev --workspace=backend",
-    "dev": "concurrently \"npm run dev --workspace=frontend\" \"npm run dev --workspace=backend\"",
-    "install-all": "npm install --workspaces"
+    "frontend": "npm run dev --prefix IDFrontend",
+    "backend": "npm run dev --prefix IDBackend",
+    "dev": "concurrently \"npm run frontend\" \"npm run backend\"",
+    "test": "npm test --prefix IDBackend",
+    "install-all": "npm install && npm ci --prefix IDFrontend && npm ci --prefix IDBackend"
   },
   "repository": {
     "type": "git",
