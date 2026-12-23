@@ -114,10 +114,9 @@ const listingSchema = new mongoose.Schema({
 });
 
 
-listingSchema.pre('validate',function(next){
+listingSchema.pre('validate',function(){
  if(this.isNew && !this.productUuid)this.productUuid=randomUUID();
  if(!this.slug && this.title)this.slug=slugForListing(this.title,this._id);
- next();
 });
 listingSchema.index(productUuidIndexKey,productUuidIndexOptions);
 listingSchema.index({slug:1},{unique:true,partialFilterExpression:{slug:{$type:'string'}}});

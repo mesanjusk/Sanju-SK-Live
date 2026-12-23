@@ -82,7 +82,7 @@ router.post('/:phone/send', async (req, res) => {
     await Conversation.findOneAndUpdate(
       { phone },
       { lastMessage: body, lastAt: new Date() },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     res.json({ success: true, result: msg });

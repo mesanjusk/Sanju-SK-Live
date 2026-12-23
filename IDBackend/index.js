@@ -54,7 +54,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 mongoose
-  .connect(MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true })
+  .connect(MONGO_URI)
   .then(async () => {
     // Never write website data into a non-website database (MIS) unless the
     // web_ collection prefix is switched on.

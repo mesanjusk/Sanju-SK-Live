@@ -113,7 +113,7 @@ router.put('/:id', upload.single('logo'), async (req, res) => {
       metaDisplayPhone: '', // reset cached phone so it re-fetches on next request
     };
     if (req.file) update.logo = req.file.path;
-    const confi = await Confi.findByIdAndUpdate(req.params.id, update, { new: true });
+    const confi = await Confi.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' });
     if (!confi) return res.status(404).json({ success: false, message: 'Settings not found.' });
     // Re-sync Meta phone in background
     syncMetaPhone(confi).catch(() => {});

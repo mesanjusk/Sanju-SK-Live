@@ -68,7 +68,7 @@ router.put('/:id', async (req, res) => {
     const { name, altText, ctaUrl } = req.body;
     const asset=req.body.assetId?await bannerAsset(req):null;
     if(req.body.assetId&&!asset)return res.status(400).json({message:'Choose a valid public library image.'});
-    const banner = await Banner.findByIdAndUpdate(req.params.id, { name, altText, ctaUrl,...(asset?{imageUrl:asset.originalUrl,public_id:asset.publicId,assetId:asset._id}:{}) }, { new: true });
+    const banner = await Banner.findByIdAndUpdate(req.params.id, { name, altText, ctaUrl,...(asset?{imageUrl:asset.originalUrl,public_id:asset.publicId,assetId:asset._id}:{}) }, { returnDocument: 'after' });
     res.json(banner);
   } catch (err) {
     res.status(500).json({ message: err.message });

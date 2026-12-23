@@ -85,9 +85,8 @@ const OrderSchema=new mongoose.Schema({
   refundedPaise:{type:Number,default:0,min:0},
   paidAt:Date
 },{timestamps:true,optimisticConcurrency:true});
-OrderSchema.pre('validate',function(next){
+OrderSchema.pre('validate',function(){
   if(this.isNew && !this.orderUuid)this.orderUuid=randomUUID();
-  next();
 });
 OrderSchema.index({orderUuid:1},{unique:true,sparse:true});
 OrderSchema.index({orderNumber:1},{unique:true,partialFilterExpression:{orderNumber:{$type:'string'}}});
