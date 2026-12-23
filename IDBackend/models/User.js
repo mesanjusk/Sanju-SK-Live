@@ -51,14 +51,13 @@ export function checkUserPassword(entered,stored) {
   return enteredBuffer.length===storedBuffer.length && timingSafeEqual(enteredBuffer,storedBuffer);
 }
 UsersSchema.index({User_uuid:1},{unique:true,sparse:true});
-UsersSchema.pre('save', function (next) {
+UsersSchema.pre('save', function () {
   if(this.isModified('Password') && !this.Password.startsWith('scrypt$')){
     this.Password=hashUserPassword(this.Password);
   }
   if (this.isModified('role') && !this.isModified('permissions')) {
     this.permissions = { ...ROLE_DEFAULTS[this.role] };
   }
-  next();
 });
 
 export { ROLE_DEFAULTS };

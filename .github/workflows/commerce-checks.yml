@@ -44,6 +44,16 @@ jobs:
         run: npm ci --prefix IDBackend --no-audit --no-fund
       - name: Test server-authoritative pricing and payment verification
         run: node --test IDBackend/tests/*.test.js
+      - name: Start a disposable MongoDB
+        run: |
+          docker run -d --name mongo -p 127.0.0.1:27017:27017 mongo:8 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do docker exec mongo mongosh --quiet --eval 'db.runCommand({ping:1}).ok' && break; sleep 1; done
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          docker exec mongo mongosh --quiet --eval 'while (!db.hello().isWritablePrimary) sleep(200)'
+      - name: Test the store API against a real database
+        env:
+          SK_TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+        run: npm run test:database --prefix IDBackend
       - name: Test Wedding-first order, intent ranking and return caching
         run: |
           node --test IDFrontend/src/components/admin/mediaWorkspace.test.mjs

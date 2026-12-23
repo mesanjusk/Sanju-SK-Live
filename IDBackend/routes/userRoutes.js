@@ -123,7 +123,7 @@ router.put('/updateUser/:id', async (req, res) => {
       updates.usernameKey = updates.User_name.toLowerCase();
     }
     if (Password) updates.Password = hashUserPassword(Password);
-    const user = await Users.findByIdAndUpdate(current._id, updates, { new: true, runValidators: true }).select('-Password');
+    const user = await Users.findByIdAndUpdate(current._id, updates, { returnDocument: 'after', runValidators: true }).select('-Password');
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
     return res.json({ success: true, result: user });
   } catch (error) {

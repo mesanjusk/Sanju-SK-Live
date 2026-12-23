@@ -11,6 +11,6 @@ export async function readCatalogCacheRevision(){
 export async function bumpCatalogCacheRevision(){
  const row=await CatalogCacheRevision.findByIdAndUpdate(
   CATALOG_CACHE_ID,{$inc:{revision:1}},
-  {upsert:true,new:true,setDefaultsOnInsert:true,runValidators:true});
+  {upsert:true,returnDocument: 'after',setDefaultsOnInsert:true,runValidators:true});
  return Number(row.revision);
 }

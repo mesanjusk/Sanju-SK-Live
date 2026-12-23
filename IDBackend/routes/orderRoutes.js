@@ -333,7 +333,7 @@ router.post('/webhook',async(req,res)=>{
         status:'pending_payment'
       },{$set:{status:'paid',gatewayPaymentId:payment.id,paidAt:new Date()},
         $push:{history:{event:'payment_verified',note:'Gateway capture confirmed',
-          by:'gateway',public:true}}},{new:true});
+          by:'gateway',public:true}}},{returnDocument: 'after'});
       if(update)await notifyMIS(update,'order.payment.verified');
     }
     if(event==='refund.processed'&&refund?.id&&refund?.payment_id&&
@@ -341,7 +341,7 @@ router.post('/webhook',async(req,res)=>{
       const order=await Order.findOneAndUpdate({
         gatewayPaymentId:refund.payment_id,
         'refundRecords.refundId':{$ne:refund.id}
-      },{$push:{refundRecords:{refundId:refund.id,amountPaise:refund.amount}}},{new:true});
+      },{$push:{refundRecords:{refundId:refund.id,amountPaise:refund.amount}}},{returnDocument: 'after'});
       if(order){
         const refundedPaise=order.refundRecords.reduce((n,r)=>n+(r.amountPaise||0),0);
         const fullyRefunded=refundedPaise>=order.amountPaise;

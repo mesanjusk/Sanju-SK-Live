@@ -195,7 +195,7 @@ router.put('/:id/search-visibility',requireProductMasterAccess,async(req,res)=>{
  try{
   const product=await Listing.findOneAndUpdate(
    {_id:id,...searchVisibilityExpectation(change.expected)},{$set:{searchIndexable:change.indexable}},
-   {new:true,runValidators:true,maxTimeMS:5000}).select('_id searchIndexable').lean();
+   {returnDocument: 'after',runValidators:true,maxTimeMS:5000}).select('_id searchIndexable').lean();
   if(!product){
    if(!(await Listing.exists({_id:id}).maxTimeMS(5000)))return res.status(404).json({error:'Product not found.'});
    return res.status(409).json({error:'Search settings changed. Reload before saving.'});
@@ -222,7 +222,7 @@ router.put('/:id/master',requireProductMasterAccess,async(req,res)=>{
   const master=parseProductMaster(req.body);
   const product=await Listing.findOneAndUpdate(masterRevisionFilter(id,master.revision),
    {$set:productMasterUpdate(master)},
-   {new:true,runValidators:true,maxTimeMS:5000}).select('+productMaster').lean();
+   {returnDocument: 'after',runValidators:true,maxTimeMS:5000}).select('+productMaster').lean();
   if(!product){
    if(!(await Listing.exists({_id:id}).maxTimeMS(5000)))return res.status(404).json({error:'Product not found.'});
    return res.status(409).json({error:'Product master changed. Refresh before saving.'});
@@ -318,7 +318,7 @@ router.put('/:id/images',(req,res,next)=>replacementUpload(req,res,error=>error?
    const images=plan(uploaded.map(r=>r.secure_url));
    attachment={images,imageAssetIds:await registeredImageRefs(images)};
   }
-  const product=await Listing.findOneAndUpdate(listingImageCompareAndSet(current),{$set:{...attachment,updatedAt:new Date()}},{new:true,runValidators:true});
+  const product=await Listing.findOneAndUpdate(listingImageCompareAndSet(current),{$set:{...attachment,updatedAt:new Date()}},{returnDocument: 'after',runValidators:true});
   if(!product){
    const latest=await Listing.findById(current._id).select('images').lean().maxTimeMS(3000).catch(()=>null);
    return res.status(409).json({error:'Product images changed. Refresh and try again.',...(latest?{currentImages:latest.images||[]}:{})});
@@ -331,7 +331,7 @@ router.put('/:id',upload.array('images',4),async(req,res)=>{
  try{
   await registerListingFiles(req);
   const data=payload(req);data.imageAssetIds=await registeredImageRefs(data.images);
-  const p=await Listing.findByIdAndUpdate(req.params.id,{$set:{...data,updatedAt:new Date()}},{new:true,runValidators:true});
+  const p=await Listing.findByIdAndUpdate(req.params.id,{$set:{...data,updatedAt:new Date()}},{returnDocument: 'after',runValidators:true});
   if(!p)return res.status(404).json({error:'Listing not found'});
   await afterCatalogWrite();res.json(p);
  }catch(e){res.status(500).json({error:e.message});}

@@ -79,7 +79,7 @@ router.post('/', async (req, res) => {
 // PUT /api/leads/:id - update lead
 router.put('/:id', async (req, res) => {
   try {
-    const lead = await Lead.findByIdAndUpdate(req.params.id, req.body, { new: true })
+    const lead = await Lead.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after' })
       .populate('assignedTo', 'User_name role');
     if (!lead) return res.status(404).json({ success: false, message: 'Lead not found' });
     res.json({ success: true, result: lead });

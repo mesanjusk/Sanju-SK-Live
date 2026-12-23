@@ -18,6 +18,9 @@ npm run dev        # store API and storefront
 npm test           # store API tests
 ```
 
+`npm run test:database --prefix IDBackend` runs the API against a real, disposable MongoDB replica set
+(see `IDBackend/tests/database`). It only accepts a database on your own machine.
+
 Copy `IDBackend/.env.example` to `IDBackend/.env` and `IDFrontend/.env.example` to `IDFrontend/.env` first.
 Use a separate test database, never the live one.
 

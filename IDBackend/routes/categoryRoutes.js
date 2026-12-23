@@ -76,7 +76,7 @@ router.put('/:id', upload.single('image'), async (req, res) => {
     const category = await Category.findByIdAndUpdate(
       req.params.id,
       updatedData,
-      { new: true }
+      { returnDocument: 'after' }
     );
     invalidateGoogleMerchantFeed();
     res.json(category);

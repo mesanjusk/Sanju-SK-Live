@@ -30,7 +30,7 @@ router.put('/:id', async (req, res) => {
     const rule = await AutoReply.findByIdAndUpdate(
       req.params.id,
       { keyword, matchType, reply, isActive, delaySeconds },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!rule) return res.status(404).json({ success: false, message: 'Rule not found' });
     res.json({ success: true, result: rule });
