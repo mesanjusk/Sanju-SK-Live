@@ -125,6 +125,7 @@ write(schema,read(schema).replace(/@@map\("([^"]+)"\)/g,'@@map("'+collectionPref
 const config=join(out,'next.config.ts');
 const preview=mode==='preview';
 const options=`poweredByHeader: false,
+  serverExternalPackages: ["exceljs"],
   env: {
     NEXT_PUBLIC_SK_PREVIEW: "${preview ? '1' : '0'}",
     NEXT_PUBLIC_SK_STORE_EMBEDDED: "${preview ? '0' : '1'}",
