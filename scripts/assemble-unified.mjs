@@ -107,7 +107,9 @@ const scripts = {
 if (mode !== 'preview') {
   scripts.prebuild = 'npm ci --prefix ../IDBackend --omit=dev --no-audit --no-fund';
 }
-const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts,dependencies:deps,devDependencies:ip.devDependencies};
+const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts,dependencies:deps,devDependencies:ip.devDependencies,
+  // Security pins must reach the deployed app too, not only the modules' own installs.
+  overrides:{...sp.overrides,...cp.overrides,...ip.overrides}};
 write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 cpSync(join(inv,'package-lock.json'),join(out,'package-lock.json'));
 // Pin the shared framework to the already tested Einvite versions. Calendar and storefront are separately tested in CI.

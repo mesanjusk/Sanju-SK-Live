@@ -30,5 +30,10 @@
     "postcss": "^8.4.21",
     "tailwindcss": "^3.3.2",
     "vite": "^6.3.3"
+  },
+  "overrides": {
+    "fabric": {
+      "jsdom": "~27.4.0"
+    }
   }
 }
