@@ -168,10 +168,10 @@ src/lib/                      auth.ts, db.ts, ai/, email/, media/, stripe.ts,
 
 Built and verified in this pass, in the order the original spec asked for:
 
-1. **Project setup** — Next.js 15 + TS + Tailwind v4, enterprise folder
+1. **Project setup** — Next.js 16 + TS + Tailwind v4, enterprise folder
    structure, Docker + docker-compose, Prettier, `.env.example`.
 2. **Auth** — Auth.js v5, Credentials + Google + Resend magic link, edge/
-   Node config split (middleware can't load Prisma directly — this tripped
+   Node config split (the request proxy can't load Prisma directly — this tripped
    the build once and is fixed via `auth.config.ts`).
 3. **Database** — full Prisma schema. Originally built and verified
    end-to-end against a real local Postgres instance; migrated to MongoDB

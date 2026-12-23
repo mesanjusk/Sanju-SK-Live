@@ -9,12 +9,12 @@ const { auth } = NextAuth(authConfig);
 const PROTECTED_PREFIXES = ["/dashboard", "/admin"];
 
 /**
- * Middleware answers one question — is anyone signed in? — and leaves the
+ * This proxy answers one question — is anyone signed in? — and leaves the
  * rest to the layouts.
  *
  * It used to turn away non-admins from `/admin` as well, and that check was
  * the reason a genuine admin could be locked out of their own panel. This
- * runs on the Edge runtime with no database, so the only thing it can read is
+ * runs before rendering, without reading the database, so the only thing it can read is
  * the role stamped into the session cookie, and that role is written once at
  * sign-in (`auth.config.ts`) into a token that lasts a year (`auth.ts`).
  * Promote an account to ADMIN in the database and the cookie still says USER,
@@ -50,7 +50,7 @@ const protectAccountRoutes = auth((req) => {
   return NextResponse.next();
 });
 
-export default function middleware(req: NextRequest) {
+export default function proxy(req: NextRequest) {
   if (req.nextUrl.pathname === "/_next/image") {
     // Do not allow Next to cache photos outside the invitation gate. Other
     // image requests do not need Auth.js and keep their existing cache policy.

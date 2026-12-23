@@ -11,7 +11,7 @@ const modify=(dir,fn)=>{for(const p of files(dir))if(/\.(?:js|jsx|mjs|ts|tsx|css
 if(!existsSync(join(root,'IDFrontend/dist')))throw Error('Build storefront CSS first: npm ci --prefix IDFrontend && npm run build --prefix IDFrontend');
 rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});
 const inv=join(root,'modules/einvite'),cal=join(root,'modules/calendar'),shop=join(root,'IDFrontend');
-for(const p of ['src','public','prisma','tsconfig.json','next.config.ts','postcss.config.mjs','eslint.config.mjs'])if(existsSync(join(inv,p)))cpSync(join(inv,p),join(out,p),{recursive:true});
+for(const p of ['src','public','prisma','tsconfig.json','next.config.ts','postcss.config.mjs','eslint.config.mjs'])if(existsSync(join(inv,p)))cpSync(join(inv,p),join(out,p),{recursive:true,filter:file=>!/\.test\.tsx?$/.test(file)}); // tests are checked in their own module
 const invApp=join(out,'src/app'),tempApp=join(out,'src/einvite-app-original');
 renameSync(invApp,tempApp);mkdirSync(invApp);renameSync(tempApp,join(invApp,'(invitations)'));
 const zone=join(invApp,'(invitations)');
@@ -107,7 +107,9 @@ const scripts = {
 if (mode !== 'preview') {
   scripts.prebuild = 'npm ci --prefix ../IDBackend --omit=dev --no-audit --no-fund';
 }
-const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts,dependencies:deps,devDependencies:ip.devDependencies};
+const pkg={name:'sanjusk-unified-web',version:'1.0.0',private:true,engines:{node:'>=22'},scripts,dependencies:deps,devDependencies:ip.devDependencies,
+  // Security pins must reach the deployed app too, not only the modules' own installs.
+  overrides:{...sp.overrides,...cp.overrides,...ip.overrides}};
 write(join(out,'package.json'),JSON.stringify(pkg,null,2)+'\n');
 cpSync(join(inv,'package-lock.json'),join(out,'package-lock.json'));
 // Pin the shared framework to the already tested Einvite versions. Calendar and storefront are separately tested in CI.
@@ -123,7 +125,7 @@ write(schema,read(schema).replace(/@@map\("([^"]+)"\)/g,'@@map("'+collectionPref
 const config=join(out,'next.config.ts');
 const preview=mode==='preview';
 const options=`poweredByHeader: false,
-  eslint: { ignoreDuringBuilds: true },
+  serverExternalPackages: ["exceljs"],
   env: {
     NEXT_PUBLIC_SK_PREVIEW: "${preview ? '1' : '0'}",
     NEXT_PUBLIC_SK_STORE_EMBEDDED: "${preview ? '0' : '1'}",
