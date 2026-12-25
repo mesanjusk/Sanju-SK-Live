@@ -4,12 +4,19 @@
 // `status` belongs to the cart ("confirmed"). The studio's own progress is kept
 // apart in `stage` / `stageHistory`, so nothing that reads `status` changes.
 
-export const CART_STAGES = Object.freeze(['new', 'designing', 'proof_sent', 'printing', 'ready', 'delivered', 'cancelled']);
+import { JOURNEY, MIS_STAGE, isConfirmed, journeyOf } from './storefront/journey.js';
+import { orderLink } from './shopCart.js';
+
+// Same steps as the MIS production board (storefront/journey.js MIS_STAGE).
+export const CART_STAGES = Object.freeze(['new', 'old_design', 'designing', 'proof_sent', 'ready_for_print', 'printing', 'post_print', 'fitting', 'ready', 'delivered', 'hold', 'cancelled']);
 export const PAGE_SIZE = 20;
+// Work that may only start once the customer has agreed to a price.
+const PRODUCTION = new Set(['ready_for_print', 'printing', 'post_print', 'fitting', 'ready', 'delivered']);
 const ORDERS = 'cart_orders';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_TIME = { maxTimeMS: 5000 };
 
+export { findOrder as findCartOrder };
 export class CartOrderInputError extends Error {}
 export class CartOrderNotFound extends Error {}
 export class CartOrderConflict extends Error {}
@@ -34,6 +41,7 @@ export function searchFilter(value) {
 function summary(order, { finance }) {
   return {
     orderUuid: order.orderUuid, orderNumber: order.orderNumber, createdAt: order.createdAt, stage: stageOf(order),
+    journey: journeyOf(order), journeyLabel: JOURNEY[journeyOf(order)].label, needsLegacyCheck: !order.journey,
     customer: order.customer ? { name: order.customer.name || '', mobile: order.customer.mobile || '' } : null,
     lines: (order.lines || []).map((line) => ({
       title: line.title, qty: line.options?.qty ?? null,
@@ -75,8 +83,10 @@ export async function readCartOrder(db, { orderUuid, finance, catalog }) {
   if (order.lines.some((line) => line.print && !line.images)) current = (await catalog().catch(() => null))?.byUuid ?? current;
   return {
     ...summary(order, { finance }),
-    canCancel: finance, notes: order.notes || '',
-    history: (order.stageHistory || []).map(({ stage, note, by, at }) => ({ stage, note, by, at })),
+    canCancel: finance, notes: order.notes || '', delivery: order.delivery || null, weddingDate: order.weddingDate || '', neededBy: order.neededBy || '', promisedOn: order.promisedOn || '',
+    misStage: MIS_STAGE[stageOf(order)], approvals: (order.approvals || []).filter((a) => finance || a.kind !== 'quotation'), proof: order.proof || null, printCheck: order.lines.map((line) => line.printCheck || null),
+    ...(finance ? { finalPaise: order.finalPaise ?? null, advancePaise: order.advancePaise ?? null, payments: order.payments || [], link: orderLink(order) } : {}),
+    history: (order.stageHistory || []).filter((h) => finance || !h.money).map(({ stage, note, by, at }) => ({ stage, note, by, at })),
     lines: order.lines.map((line) => {
       const product = current.get(line.productUuid);
       return {
@@ -97,6 +107,9 @@ export async function updateCartOrder(db, { orderUuid, input, finance, actor }) 
   if (stage === from && !note) throw new CartOrderInputError('Choose another stage or write a note.');
   if (stage !== from && [stage, from].includes('cancelled') && !finance) throw new CartOrderInputError('Only a manager can cancel or reopen an order.');
   const order = await findOrder(db, orderUuid);
+  if (stageOf(order) !== from) throw new CartOrderConflict('Someone else has just changed this order. It has been reloaded.');
+  // Requests made before prices were tracked here (no `journey`) can still move freely.
+  if (PRODUCTION.has(stage) && stage !== from && order.journey && !isConfirmed(order)) throw new CartOrderInputError('Confirm the order first: set the final price and record the customer’s approval.');
   const at = new Date();
   const { matchedCount } = await db.collection(ORDERS).updateOne(
     { orderUuid: order.orderUuid, stage: stageFilter(from) },

@@ -1,14 +1,19 @@
 const EVENTS=new Set([
   'pageview','category_view','product_view','product_click','search',
   'favorite_save','checkout_start','quote_request','whatsapp_click',
-  'payment_client_confirmed'
+  'payment_client_confirmed',
+  'search_empty','filter_use','product_share','sample_request','estimate_view',
+  'personalise_start','personalise_done','cart_add','enquiry_submit'
 ]);
+// MongoDB ids of older listings, and the UUIDs of MIS products.
+const PRODUCT_ID=/^(?:[a-f\d]{24}|[a-f\d]{8}-[a-f\d]{4}-5[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12})$/i;
 const DEVICE=new Set(['mobile','tablet','desktop']);
 const BROWSER=new Set(['Chrome','Firefox','Safari','Edge','Other']);
 const OS=new Set(['Android','iOS','Windows','macOS','Linux','Other']);
 const CONNECTION=new Set(['slow-2g','2g','3g','4g','unknown']);
 const ID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const escape=s=>String(s||'').replace(/[^a-zA-Z0-9 _.\/-]+/g,' ').trim();
+// Letters of any script are kept, so Hindi and Marathi searches are readable.
+const escape=s=>String(s||'').replace(/[^\p{L}\p{M}\p{N} _.\/-]+/gu,' ').trim();
 const limited=(s,n=64)=>escape(s).slice(0,n);
 const marketing=s=>{
   const raw=String(s||'');
@@ -25,7 +30,7 @@ export function cleanAnalyticsEvent(body={}){
     throw new Error('Analytics paths must exclude query and fragment data.');
   if(!/^\/(?!\/)[\w/-]*$/.test(path)||path.length>160)
     throw new Error('Invalid public page path.');
-  const productId=/^[a-f\d]{24}$/i.test(String(body.productId||''))
+  const productId=PRODUCT_ID.test(String(body.productId||''))
     ?String(body.productId).toLowerCase():'';
   return {
     visitorId:body.visitorId.toLowerCase(),sessionId:body.sessionId.toLowerCase(),

@@ -19,11 +19,13 @@ import { connectMisReadOnly, misCatalogueEnabled } from '../utils/misReadOnly.js
 import { relatedProducts } from '../utils/relatedProducts.js';
 
 const CACHE_MS = 60 * 1000;
+const STALE_MS = 10 * 60 * 1000;
 
-export function createMisCatalogueRouter({ env = process.env, mongoose, connect = connectMisReadOnly, now = () => new Date() } = {}) {
+export function createMisCatalogueRouter({ env = process.env, mongoose, connect = connectMisReadOnly, now = () => new Date(), decorate = async (value) => value } = {}) {
   const router = express.Router();
   let cache = null;
   let loading = null;
+  let version = 0;
 
   router.use((req, res, next) => {
     if (!misCatalogueEnabled(env)) return res.status(503).json({ message: 'MIS catalogue is not enabled.' });
@@ -31,25 +33,35 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
     return next();
   });
 
-  async function catalog() {
-    if (cache && now().getTime() - cache.at < CACHE_MS) return cache.value;
+  /**
+   * Prices and carts always use data under a minute old. Pages may show the
+   * last copy for up to ten minutes while a new one loads (`stale: true`), so
+   * no visitor waits for the database.
+   */
+  async function catalog({ stale = false } = {}) {
+    const age = cache ? now().getTime() - cache.at : Infinity;
+    if (age < CACHE_MS) return cache.value;
     if (!loading) {
+      const started = version;
       loading = (async () => {
         const mis = await connect({ env, mongoose });
         const hiddenItemUuids = String(env.MIS_HIDDEN_ITEM_UUIDS || '').split(',');
         // On unless set to 0: show items without a rate card as "price on
         // request" and wedding designs without a photo with a placeholder.
         const inputs = await loadMisCatalogInputs(mis);
-        const value = buildCatalog({ ...inputs, hiddenItemUuids,
-          publishUnpriced: env.MIS_SHOW_UNPRICED !== '0', publishWithoutImage: env.MIS_SHOW_WITHOUT_IMAGE !== '0' });
+        // `decorate` adds website details and approved prices (platform/storefront/service.js).
+        const value = await decorate(buildCatalog({ ...inputs, hiddenItemUuids,
+          publishUnpriced: env.MIS_SHOW_UNPRICED !== '0', publishWithoutImage: env.MIS_SHOW_WITHOUT_IMAGE !== '0' }));
         value.visibilityReady = inputs.visibilityReady;
         value.byUuid = new Map(value.products.map((p) => [p.productUuid, p]));
         // Items with website details can also be opened by their URL slug.
         value.bySlug = new Map(value.products.filter((p) => p.details && p.slug).map((p) => [p.slug, p]));
-        cache = { at: now().getTime(), value };
+        // A staff change during the load makes this copy out of date already.
+        if (started === version) cache = { at: now().getTime(), value };
         return value;
       })().finally(() => { loading = null; });
     }
+    if (stale && age < STALE_MS) { loading.catch(() => {}); return cache.value; }
     return loading;
   }
 
@@ -149,6 +161,8 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
   // The website cart prices lines with the same cached catalogue (server side only).
   router.catalog = catalog;
   router.seoCatalog = seoCatalog;
+  // After a staff change, so it shows at once instead of within a minute.
+  router.refresh = () => { version += 1; cache = null; loading = null; };
   router.quote = (product, body) => priceQuote(product, body, { secret: env.MIS_QUOTE_SECRET, now: now() });
   return router;
 }

@@ -6,7 +6,10 @@ import Lead from '../models/Lead.js';
 import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import { resolveAutoReply } from '../middleware/autoReply.js';
+import mongoose from 'mongoose';
 import { createMessageGuard, escapeRegex, isMetaSignatureValid } from '../utils/whatsappWebhook.js';
+import { rateLimit } from '../platform/rateLimit.js';
+import { recordWhatsappLead } from '../platform/storefront/leads.js';
 
 const router = express.Router();
 const isNewMessage = createMessageGuard({
@@ -97,30 +100,16 @@ const extractProductFromMessage = (text) => {
   return null;
 };
 
-// Auto-save lead when a customer messages
+// A message from a customer opens a lead, or adds to the one already open for
+// that number. The first message of a conversation is what matters; replies
+// within the hour are chat, which the inbox already keeps.
 const autoSaveLead = async (from, text, contactName) => {
   try {
-    const existing = await Lead.findOne({ phone: from }).sort({ createdAt: -1 });
-    if (existing && (Date.now() - new Date(existing.createdAt).getTime()) < 60 * 60 * 1000) return;
-
-    const productName = extractProductFromMessage(text);
-    let productId = null;
-    if (productName) {
-      const product = await Listing.findOne({ title: { $regex: escapeRegex(productName), $options: 'i' } });
-      if (product) productId = product._id;
-    }
-
-    await Lead.create({
-      phone: from,
-      name: contactName || '',
-      productId,
-      productName: productName || '',
-      message: text,
-      source: 'whatsapp',
-      status: 'new',
-    });
+    const existing = await Lead.findOne({ phone: from }).sort({ updatedAt: -1 }).select('updatedAt createdAt').lean();
+    if (existing && Date.now() - new Date(existing.updatedAt || existing.createdAt).getTime() < 60 * 60 * 1000) return;
+    await recordWhatsappLead(mongoose.connection.db, { from, name: contactName, text, productName: extractProductFromMessage(text) });
   } catch (err) {
-    console.error('[webhook] lead save error:', err.message);
+    console.error('[webhook] lead save error:', err?.codeName || err?.name || 'Error');
   }
 };
 
@@ -157,7 +146,7 @@ router.get('/', async (req, res) => {
 });
 
 // POST: receive incoming messages — save to inbox, capture lead, auto-reply
-router.post('/', async (req, res) => {
+router.post('/', rateLimit({ windowMs: 60_000, max: 600 }), async (req, res) => {
   let cfg;
   try {
     cfg = await getWAConfig();
@@ -173,17 +162,13 @@ router.post('/', async (req, res) => {
   res.sendStatus(200); // Ack before the slower work
 
   try {
-    const entry = req.body?.entry?.[0];
-    const change = entry?.changes?.[0];
-    const value = change?.value;
-    const messages = value?.messages;
-    if (!Array.isArray(messages) || !messages.length) return;
-
     if (!cfg.accessToken || !cfg.phoneNumberId) return;
-    // Messages for another number are not ours to answer.
-    if (String(value?.metadata?.phone_number_id ?? '') !== String(cfg.phoneNumberId).trim()) return;
-
-    const contacts = value?.contacts || [];
+    // Meta may put several changes in one delivery. Messages for another
+    // number are not ours to answer.
+    const values = (Array.isArray(req.body?.entry) ? req.body.entry : []).flatMap((entry) => (Array.isArray(entry?.changes) ? entry.changes : [])).map((change) => change?.value)
+      .filter((value) => Array.isArray(value?.messages) && String(value?.metadata?.phone_number_id ?? '') === String(cfg.phoneNumberId).trim());
+    const messages = values.flatMap((value) => value.messages);
+    const contacts = values.flatMap((value) => value.contacts || []);
 
     for (const msg of messages) {
       const from = msg.from;

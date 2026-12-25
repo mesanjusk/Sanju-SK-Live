@@ -182,7 +182,7 @@ test('customer photos belong to one browser and one cart line, and reach the ord
     assert.deepEqual((await a('GET', mine)).body.photos.map((x) => x.url), [photo.body.url]);
     assert.deepEqual((await b('GET', theirs)).body.photos, []);
 
-    await a('POST', '/cart/confirm', { attemptId: 'photo-attempt-0001' });
+    await a('POST', '/cart/confirm', { attemptId: 'photo-attempt-0001', name: 'Asha', mobile: '9876543210' });
     const [order] = db.data.get('cart_orders');
     assert.deepEqual(order.lines.map((l) => l.photos.map((x) => x.url)), [[photo.body.url], []]);
   } finally { s.close(); }
@@ -235,7 +235,7 @@ test('print studio details and quantity are saved; price is recomputed on the se
   } finally { s.close(); }
 });
 
-test('guest confirms by browser ID, then registering attaches everything to one customer', async () => {
+test('a cart request needs a contact, is not called an order, and belongs to one customer', async () => {
   const db = fakeDb();
   const { s, call } = await server(db);
   try {
@@ -244,21 +244,29 @@ test('guest confirms by browser ID, then registering attaches everything to one 
     await a('POST', '/cart/items', { productUuid: byTitle('Visiting Card').productUuid, qty: 100 });
     await a('POST', '/cart/items', { productUuid: byTitle('Letterhead').productUuid, qty: 50 });
     const attemptId = 'attempt-1234567890ab';
-    const confirmed = await a('POST', '/cart/confirm', { attemptId });
+    // Without a number nobody could answer it, so nothing is saved.
+    assert.equal((await a('POST', '/cart/confirm', { attemptId })).status, 422);
+    assert.equal((await a('POST', '/cart/confirm', { attemptId, name: 'Asha', mobile: '12345' })).status, 422);
+    assert.equal(db.data.get('cart_orders')?.length ?? 0, 0);
+    const contact = { attemptId, name: 'Asha', mobile: '+91 98765 43210' };
+    assert.equal((await a('POST', '/cart/confirm', { ...contact, delivery: { method: 'delivery', city: 'Nagpur' } })).status, 422); // half an address
+    const confirmed = await a('POST', '/cart/confirm', { ...contact, delivery: { method: 'pickup' }, weddingDate: '2027-02-14' });
     assert.equal(confirmed.status, 201);
+    assert.equal(confirmed.body.journey, 'enquiry');
+    assert.doesNotMatch(confirmed.body.whatsappText, /confirmed order/i);
     assert.match(confirmed.body.orderNumber, /^SK-\d{6}-[A-Z2-9]{5}$/);
     assert.equal(confirmed.body.estimate, 150);
     assert.equal(confirmed.body.needsQuote, true);
     assert.match(confirmed.body.whatsappText, /price to confirm/);
     // Retrying the same attempt returns the same order.
-    const again = await a('POST', '/cart/confirm', { attemptId });
+    const again = await a('POST', '/cart/confirm', contact);
     assert.equal(again.status, 200);
     assert.equal(again.body.orderNumber, confirmed.body.orderNumber);
     let cart = (await a('GET', '/cart')).body;
     assert.equal(cart.items.length, 0);
     assert.equal(cart.orders.length, 1);
-    assert.equal(cart.customer, null);
-    // New line after the order, then register.
+    assert.deepEqual([cart.orders[0].journey, cart.orders[0].label], ['enquiry', 'Enquiry received']);
+    // New line after the order, then the same person saves the details again.
     await a('POST', '/cart/items', { productUuid: byTitle('Visiting Card').productUuid, qty: 100 });
     const reg = await a('POST', '/customer', { name: 'Asha', mobile: '+91 98765 43210' });
     assert.equal(reg.status, 200);

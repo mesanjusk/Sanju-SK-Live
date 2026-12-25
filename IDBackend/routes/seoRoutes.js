@@ -2,14 +2,14 @@ import express from 'express';
 import Listing from '../models/Listing.js';
 import Category from '../models/Category.js';
 import {readCatalogCacheRevision} from '../utils/catalogCacheRevision.js';
-import {searchIndexFilter,slugify,withSeoSlug} from '../utils/productSeo.js';
+import {searchIndexFilter,withSeoSlug} from '../utils/productSeo.js';
 import {misSitemapPaths} from '../utils/misProductSeo.mjs';
+import {SERVICE_PAGES,isIndexable} from '../platform/storefront/servicePages.js';
+import {catalogueQuery} from '../platform/storefront/view.js';
 const SITE='https://www.sanjusk.in';
-const guideSlugs=['visiting-cards','birthday','mementos','cutouts','name-plates','envelopes','id-cards'];
-const staticPages=['/','/products','/contact','/wedding-card-printing-gondia/',
- '/3d-led-sign-boards-gondia/','/custom-trophies-awards-gondia/',
- '/flex-banner-printing-gondia/','/digital-wedding-invitations/',
- '/corporate-gifting-gondia/'];
+// Only addresses that open a real page. Service pages about a kind of card
+// join once enough cards match (platform/storefront/servicePages.js).
+const staticPages=['/','/catalogue','/wedding-packages','/invitations','/wedding-pdfs','/calendar','/contact'];
 let snapshot,loadedAt=0,observedRevision=null;
 async function data(){
  const revision=await readCatalogCacheRevision();
@@ -28,27 +28,46 @@ function entry(path,date,frequency,priority){
  const stamp=date&&!Number.isNaN(new Date(date).getTime())?'<lastmod>'+new Date(date).toISOString().slice(0,10)+'</lastmod>':'';
  return '<url><loc>'+esc(SITE+path)+'</loc>'+stamp+'<changefreq>'+frequency+'</changefreq><priority>'+priority+'</priority></url>';
 }
+/** Every catalogue address worth listing, from the same view customers see. */
+export function storefrontEntries({view,settings}){
+ const count=filter=>catalogueQuery(view,filter,{limit:1}).total;
+ return {
+  pages:[...SERVICE_PAGES.filter(p=>isIndexable(p,count)).map(p=>'/'+p.slug),
+   ...settings.locations.filter(l=>l.active).map(l=>'/areas/'+l.slug)],
+  categories:view.categories.map(c=>'/shop/'+c.slug),
+  // A page with neither a photo nor a price says nothing a searcher can use.
+  products:view.listed.filter(i=>i.seo.indexable&&(i.quality.hasPhoto||i.price!=null)),
+ };
+}
+const xml=(body,extra='')=>'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'+extra+'>\n'+body.join('\n')+'\n</urlset>\n';
 export function createSeoRouter({misCatalog, loadSeo = data} = {}) {
 const router = express.Router();
 router.get('/api/seo/index',async(_req,res)=>{
  try{res.set('Cache-Control','public, max-age=60, stale-while-revalidate=300').json(await loadSeo());}
  catch(e){console.error('SEO index failed',e);res.set('Retry-After','30').status(503).json({error:'SEO index unavailable'});}
 });
-router.get(['/sitemap.xml','/sitemap-products.xml'],async(req,res)=>{
+router.get(['/sitemap.xml','/sitemap-products.xml','/sitemap-images.xml'],async(req,res)=>{
  try{
   const [{products,categories}, catalogue] = await Promise.all([loadSeo(), misCatalog?.()]);
-  const urls=products.map(p=>entry('/products/'+encodeURIComponent(p.slug),p.updatedAt||p.createdAt,'weekly','0.6'));
-  if (catalogue) urls.push(...misSitemapPaths(catalogue.products).map(path => entry(path,null,'weekly','0.6')));
-  if(req.path==='/sitemap.xml')urls.unshift(
-   ...staticPages.map(p=>entry(p,null,p==='/'?'weekly':'monthly',p==='/'?'1.0':'0.7')),
-   ...[...new Set([...guideSlugs,...categories.map(c=>slugify(c.name))])]
-    .map(slug=>entry('/categories/'+encodeURIComponent(slug)+'/',null,'weekly','0.6'))
-  );
-  const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.join('\n')+'\n</urlset>\n';
+  const store=catalogue?.storefront?storefrontEntries(catalogue.storefront):null;
+  let body;
+  if(req.path==='/sitemap-images.xml'){
+   body=(store?.products||[]).filter(i=>i.images.length).map(i=>'<url><loc>'+esc(SITE+i.url)+'</loc>'+i.images.slice(0,10).map(x=>'<image:image><image:loc>'+esc(x.url)+'</image:loc></image:image>').join('')+'</url>');
+  }else{
+   body=products.map(p=>entry('/products/'+encodeURIComponent(p.slug),p.updatedAt||p.createdAt,'weekly','0.6'));
+   if(store)body.push(...store.products.map(i=>entry(i.url,i.addedAt,'weekly',i.quality.hasPhoto?'0.7':'0.4')));
+   else if(catalogue)body.push(...misSitemapPaths(catalogue.products).map(path => entry(path,null,'weekly','0.6')));
+   if(req.path==='/sitemap.xml')body.unshift(
+    ...staticPages.map(p=>entry(p,null,p==='/'?'weekly':'monthly',p==='/'?'1.0':'0.7')),
+    ...(store?[...store.categories.map(p=>entry(p,null,'weekly','0.9')),...store.pages.map(p=>entry(p,null,'monthly','0.8'))]:[]),
+    ...(products.length?[entry('/products',null,'weekly','0.6')]:[]),
+   );
+  }
   res.set('Content-Type','application/xml; charset=utf-8');
   res.set('Cache-Control','public, max-age=120, stale-while-revalidate=900');
   res.set('X-Content-Type-Options','nosniff');
-  res.status(200).send(req.method==='HEAD'?'':xml);
+  const text=xml(body,req.path==='/sitemap-images.xml'?' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"':'');
+  res.status(200).send(req.method==='HEAD'?'':text);
  }catch(e){console.error('Sitemap failed',e?.name || 'Error');res.set('Retry-After','30').status(503).send('Sitemap temporarily unavailable');}
 });
 router.get('/robots.txt',(_req,res)=>{
