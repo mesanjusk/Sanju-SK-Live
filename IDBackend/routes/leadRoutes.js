@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import Lead from '../models/Lead.js';
 import Listing from '../models/Listing.js';
+import { verifyToken } from '../utils/authMiddleware.js';
 import { rateLimit } from '../platform/rateLimit.js';
 import { escapeRegex } from '../utils/whatsappWebhook.js';
 import { LeadInputError, parseEnquiry, recordEnquiry, stageOf, LEAD_STAGES } from '../platform/storefront/leads.js';
@@ -10,6 +11,22 @@ const router = express.Router();
 const publicLimit = rateLimit({ windowMs: 10 * 60_000, max: 12 });
 // The fields staff may edit here. Nothing else in a request body is stored.
 const EDITABLE = ['name', 'phone', 'productName', 'message', 'notes'];
+
+/** The existing Leads screen adds one by hand: signed-in staff keep every field of that form. */
+function staffCreate(req, res, next) {
+  if (!req.headers.authorization || req.body?.source !== 'manual') return next();
+  return verifyToken(req, res, async () => {
+    if (req.user?.role !== 'admin' && req.user?.permissions?.canManageLeads !== true) return next();
+    try {
+      const body = req.body || {}, text = (key) => String(body[key] ?? '').slice(0, 2000);
+      const lead = await Lead.create({ name: text('name'), phone: text('phone'), productName: text('productName'), message: text('message'), notes: text('notes'), source: 'manual', status: body.status || 'new',
+        ...(mongoose.isValidObjectId(body.assignedTo) ? { assignedTo: body.assignedTo } : {}) });
+      return res.status(201).json({ success: true, result: lead });
+    } catch (err) {
+      return res.status(err?.name === 'ValidationError' ? 422 : 503).json({ success: false, message: 'Could not save this lead.' });
+    }
+  });
+}
 
 // GET /api/leads - list all leads with filters
 router.get('/', async (req, res) => {
@@ -58,7 +75,7 @@ router.get('/stats', async (req, res) => {
 // POST /api/leads - public enquiry from older screens. A mobile number is
 // required, and only the enquiry's own fields are kept: a visitor cannot set a
 // stage, a staff member or notes. New screens use /api/storefront/enquiries.
-router.post('/', publicLimit, async (req, res) => {
+router.post('/', staffCreate, publicLimit, async (req, res) => {
   try {
     const body = req.body || {};
     const e = parseEnquiry({ name: body.name || 'Website visitor', mobile: body.phone || body.mobile, message: body.message });

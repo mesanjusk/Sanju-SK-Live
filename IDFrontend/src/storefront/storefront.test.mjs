@@ -6,7 +6,7 @@ import { graph, jsonLd, meta, productData } from './seo.mjs';
 
 test('prices read naturally and a missing price is never a number', () => {
   assert.equal(money(7.7), '₹7.70'); assert.equal(money(150000), '₹1,50,000');
-  assert.equal(priceText({ price: 7.7, unit: 'card' }), '₹7.70 per card'); assert.equal(priceText({ price: null }), 'Ask for price');
+  assert.equal(priceText({ price: 7.7, unit: 'card' }), '₹7.7 / card'); assert.equal(priceText({ price: null }), 'Ask for price');
 });
 
 test('the WhatsApp message has the agreed lines and keeps blanks to fill in', () => {
@@ -28,7 +28,7 @@ test('a card that moved between pages is shown once; photos are resized', () => 
 });
 
 test('structured data never claims a price that is not shown, and cannot break out of its script', () => {
-  const p = { name: '</script><b>', url: '/catalogue/x', price: null, images: [], code: 'M 501', category: { name: 'Wedding cards' }, description: '', specs: [], availability: 'available' };
+  const p = { name: '</script><b>', url: '/shop/wedding-cards/x', price: null, images: [], code: 'M 501', category: { name: 'Wedding cards' }, description: '', specs: [], availability: 'available' };
   const data = productData(p); assert.equal(data.offers, undefined); assert.ok(!jsonLd(graph(data)).includes('</script>'));
   const m = meta({ title: 'T', description: 'D', path: '/x', index: false }); assert.equal(m.robots.index, false); assert.match(String(m.alternates.canonical), /\/x$/);
 });

@@ -1,6 +1,5 @@
-// Everything on the shop front that staff may change: home page sections,
-// wording, budgets, questions, reviews, packages, extra charges, discounts,
-// tax, delivery, category names, WhatsApp number and tracking IDs.
+// What staff may change for the new shop pages: packages, extra charges,
+// discounts, tax, delivery, category names, WhatsApp number and tracking IDs.
 //
 // One document in the existing `settings` collection ({ key: 'storefront' }).
 // Saves are checked against the revision the screen loaded, and the last ten
@@ -12,26 +11,6 @@ export class SettingsError extends Error {}
 export class SettingsConflict extends Error {}
 const KEY = 'storefront', KEEP = 10;
 
-/** Home page sections, in their starting order. */
-export const HOME_SECTIONS = Object.freeze([
-  ['budget', 'Shop by budget', 'Price per card, before printing.'],
-  ['style', 'Shop by wedding style', ''],
-  ['tradition', 'Shop by tradition', ''],
-  ['featured', 'Featured wedding cards', ''],
-  ['bestsellers', 'Most ordered on this website', ''],
-  ['new', 'New designs', ''],
-  ['premium', 'Laser-cut and premium cards', ''],
-  ['samples', 'Find a card by its number', 'Seen a card in our showroom or in a sample book? Open it by the number on its sticker.'],
-  ['digital', 'Invitations for phones', 'Send a link or a PDF to every guest, with or without printed cards.'],
-  ['packages', 'Order the full wedding set together', 'Choose what you need. We quote one price for the set.'],
-  ['services', 'We print more than wedding cards', ''],
-  ['how', 'How ordering works', ''],
-  ['reviews', 'What customers say', ''],
-  ['showroom', 'Visit the showroom', ''],
-  ['faq', 'Questions customers ask', ''],
-]);
-const SECTION_KEYS = new Set(HOME_SECTIONS.map(([k]) => k));
-
 export const PACKAGE_ADDONS = Object.freeze(['Save the date', 'Welcome banner', 'Wedding itinerary', 'Room tags', 'Luggage tags', 'Gift tags', 'Thank-you cards',
   'Wedding signage', 'Table numbers', 'QR location cards', 'Digital invitation', 'Wedding PDF']);
 
@@ -42,31 +21,6 @@ export function defaultSettings() {
     revision: 0,
     policy: { holdSuspiciousPrices: true, requireApproval: false, showWithoutPhoto: true },
     whatsapp: '',
-    announcement: { text: '', link: '' },
-    hero: {
-      title: 'Wedding cards, printed only when every word is right',
-      text: 'Choose a card, send us the wording in Hindi, Marathi or English, and approve the proof before we print. Our showroom is in Gondia.',
-      imageUrl: '', imageAlt: '',
-    },
-    sections: HOME_SECTIONS.map(([key, title, text]) => ({ key, title, text, enabled: true })),
-    budgets: [
-      { label: 'Under ₹10', min: 0, max: 10 }, { label: '₹10 to ₹20', min: 10, max: 20 },
-      { label: '₹20 to ₹35', min: 20, max: 35 }, { label: 'Above ₹35', min: 35, max: null },
-    ],
-    steps: [
-      { title: 'Choose a card', text: 'Shortlist designs here or at the showroom. Every card has a number.' },
-      { title: 'Send your details', text: 'Tell us the quantity, date and wording. We confirm the final price on WhatsApp.' },
-      { title: 'Approve the proof', text: 'We send the finished layout. Printing starts only after you approve it.' },
-      { title: 'Collect or get delivery', text: 'Pick up from the Gondia showroom, or ask us about delivery to your city.' },
-    ],
-    faqs: [
-      { q: 'What is the price shown on a wedding card?', a: 'It is the price of one card before printing. Design, printing and packing are added in the estimate on the card’s page, and we confirm the final amount before you order.' },
-      { q: 'Can the card be printed in Hindi or Marathi?', a: 'Yes. We set wording in Hindi, Marathi and English, and send you a proof to check spellings before printing.' },
-      { q: 'Can I see the card before ordering?', a: 'Yes. Visit the showroom in Gondia, or tap “Request a sample” on a card and we will tell you how to see it.' },
-      { q: 'Do I pay on this website?', a: 'No. Sending a request here is free. Payment details are shared only after you approve the final quotation.' },
-      { q: 'Where is the shop and when is it open?', a: 'Krishnapura Ward, in front of Santoshi Mata Mandir, Gondia, Maharashtra 441601. Open Monday to Saturday, 10 am to 8 pm. Closed on Sunday.' },
-    ],
-    reviews: [],
     packages: [
       pack('Printed cards and PDF invitation', ['Printed wedding card', 'PDF invitation for WhatsApp']),
       pack('Printed cards and digital invitation', ['Printed wedding card', 'Invitation website with RSVP']),
@@ -101,17 +55,6 @@ function whole(value, { min = 0, max, label, empty = null }) {
   if (!Number.isSafeInteger(n) || n < min || n > max) throw new SettingsError(`${label} is not valid.`);
   return n;
 }
-function pageLink(value) {
-  const v = cleanText(value, 300);
-  if (!v) return '';
-  if (/^\/(?!\/)[^\s\\]*$/.test(v) || /^https:\/\/[^\s]+$/.test(v)) return v;
-  throw new SettingsError('Links must start with / or https://');
-}
-function cloudImage(value) {
-  const v = cleanText(value, 500);
-  if (v && !/^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/[^\s]+$/.test(v)) throw new SettingsError('Choose the picture from the media library.');
-  return v;
-}
 const id = (value, fallback) => slugify(value) || slugify(fallback);
 const pattern = (value, re, label) => {
   const v = cleanText(value, 60);
@@ -135,36 +78,6 @@ const PARSERS = {
     if (digits && !/^\d{10,15}$/.test(digits)) throw new SettingsError('Enter the WhatsApp number with its country code, for example 919372333633.');
     return digits.length === 10 ? '91' + digits : digits;
   },
-  announcement: (v) => ({ text: cleanText(v?.text, 140), link: pageLink(v?.link) }),
-  hero: (v) => {
-    const title = cleanText(v?.title, 90);
-    if (!title) throw new SettingsError('The home page needs a heading.');
-    return { title, text: cleanText(v?.text, 260), imageUrl: cloudImage(v?.imageUrl), imageAlt: cleanText(v?.imageAlt, 140) };
-  },
-  sections: (v) => {
-    const seen = new Set();
-    const out = list(v, 40, (s) => (SECTION_KEYS.has(s?.key) && !seen.has(s.key) && seen.add(s.key)
-      ? { key: s.key, title: cleanText(s.title, 80), text: cleanText(s.text, 200), enabled: s.enabled !== false } : null));
-    // A section added in a later version appears at the end, switched off.
-    for (const [key, title, text] of HOME_SECTIONS) if (!seen.has(key)) out.push({ key, title, text, enabled: false });
-    return out;
-  },
-  budgets: (v) => list(v, 8, (b) => {
-    const label = cleanText(b?.label, 30), min = whole(b?.min, { max: 100000, label: 'Budget', empty: 0 }), max = whole(b?.max, { min: 1, max: 100000, label: 'Budget' });
-    if (max !== null && max <= min) throw new SettingsError('A budget must end above where it starts.');
-    return label ? { label, min, max } : null;
-  }),
-  steps: (v) => list(v, 6, (s) => (cleanText(s?.title, 60) ? { title: cleanText(s.title, 60), text: cleanText(s.text, 220) } : null)),
-  faqs: (v) => list(v, 20, (f) => (cleanText(f?.q, 160) && cleanText(f?.a, 800) ? { q: cleanText(f.q, 160), a: cleanText(f.a, 800) } : null)),
-  // Only real reviews: a customer's name, their words and where they were posted.
-  reviews: (v) => list(v, 24, (r) => {
-    const name = cleanText(r?.name, 60), text = cleanText(r?.text, 600);
-    if (!name && !text) return null;
-    const source = cleanText(r?.source, 40), link = pageLink(r?.link);
-    if (!name || !text || !source) throw new SettingsError('A review needs the customer’s name, their words and where it was posted (for example Google).');
-    const rating = whole(r?.rating, { min: 1, max: 5, label: 'Rating' });
-    return { name, text, source, link, rating, date: isoDate(r?.date, 'Review date') };
-  }),
   packages: (v) => list(v, 20, (p) => {
     const name = cleanText(p?.name, 80);
     if (!name) return null;
@@ -235,8 +148,6 @@ export function mergeSettings(stored) {
   const base = defaultSettings();
   if (!stored) return base;
   const out = { ...base, ...stored, policy: { ...base.policy, ...stored.policy }, analytics: { ...base.analytics, ...stored.analytics } };
-  const have = new Set(out.sections.map((s) => s.key));
-  out.sections = [...out.sections, ...base.sections.filter((s) => !have.has(s.key)).map((s) => ({ ...s, enabled: false }))];
   return out;
 }
 
@@ -283,7 +194,7 @@ export async function restoreSettings(db, { to, revision, actor }) {
 /** The parts a browser may read. */
 export function publicSettings(s) {
   return {
-    whatsapp: s.whatsapp, announcement: s.announcement,
+    whatsapp: s.whatsapp,
     analytics: { ga4: s.analytics.ga4, metaPixel: s.analytics.metaPixel, googleAds: s.analytics.googleAds, googleAdsLabel: s.analytics.googleAdsLabel, ask: s.analytics.ask === true },
   };
 }

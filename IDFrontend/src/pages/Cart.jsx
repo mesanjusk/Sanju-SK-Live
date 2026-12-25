@@ -71,7 +71,6 @@ export default function Cart() {
 
   const confirm = async (e) => {
     e.preventDefault();
-    if (!cart.customer && (contact.name.trim().length < 2 || contact.mobile.replace(/\D/g, '').length < 10)) { setSheet(true); setError('Enter your name and mobile number so we can send you the final price.'); return; }
     setBusy(true); setError('');
     const body = { attemptId: attempt.current, notes: contact.notes };
     if (!cart.customer && (contact.name.trim() || contact.mobile.trim())) Object.assign(body, { name: contact.name, mobile: contact.mobile });
@@ -83,7 +82,7 @@ export default function Cart() {
       await load();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setError(shopMessage(err, 'Your request could not be sent. Please try again.'));
+      setError(shopMessage(err, 'Your order could not be confirmed. Nothing was charged; please try again.'));
       setSheet(true);
     } finally { setBusy(false); }
   };
@@ -101,9 +100,9 @@ export default function Cart() {
         <h1>Your cart</h1>
         {done && (
           <section className="sk-cart-done" role="status">
-            <h2>Request sent</h2>
-            <p>Your number is <strong>{done.orderNumber}</strong>. We will confirm the final price; it becomes an order after you approve it.</p>
-            <p className="sk-muted">{done.needsQuote ? 'We will confirm prices for the marked items. ' : ''}You can also tell us on WhatsApp. No payment now.</p>
+            <h2>Order confirmed</h2>
+            <p>Your order number is <strong>{done.orderNumber}</strong>.</p>
+            <p className="sk-muted">{done.needsQuote ? 'We will confirm prices for the marked items. ' : ''}Send it to us on WhatsApp so our studio can start. No payment now.</p>
             <a className="sk-store-btn primary" href={whatsappLink(SITE_META.whatsappNumber, done.whatsappText)} target="_blank" rel="noopener noreferrer"><FaWhatsapp aria-hidden="true" /> Send on WhatsApp</a>
           </section>
         )}
@@ -133,7 +132,7 @@ export default function Cart() {
             )}
             {cart.orders.length > 0 && (
               <section className="sk-cart-orders" aria-label="Your orders">
-                <h2>Your requests</h2>
+                <h2>Your orders</h2>
                 <ul>
                   {cart.orders.map((o) => (
                     <li key={o.orderNumber}><strong>{o.orderNumber}</strong><span>{o.lineCount} item{o.lineCount === 1 ? '' : 's'}</span><span>{o.estimate ? rupees(o.estimate) : 'Price to confirm'}</span><span className="sk-muted">{new Date(o.createdAt).toLocaleDateString('en-IN')}</span></li>
@@ -151,16 +150,16 @@ export default function Cart() {
           <div className={'sk-cart-sheet' + (sheet ? ' is-open' : '')} id="sk-cart-sheet" role="dialog" aria-modal="true" aria-labelledby="sk-cart-sheet-title"
             onClick={(e) => e.target === e.currentTarget && setSheet(false)}>
             <form id="sk-cart-confirm" className="sk-cart-summary" onSubmit={confirm}>
-              <div className="sk-cart-sheet-head"><h2 id="sk-cart-sheet-title">Request details</h2><button type="button" className="sk-ed-close" onClick={() => setSheet(false)} aria-label="Close order details"><FaTimes aria-hidden="true" /></button></div>
+              <div className="sk-cart-sheet-head"><h2 id="sk-cart-sheet-title">Order details</h2><button type="button" className="sk-ed-close" onClick={() => setSheet(false)} aria-label="Close order details"><FaTimes aria-hidden="true" /></button></div>
               <div className="sk-cart-total"><span>Estimated total</span><strong>{rupees(cart.subtotal)}</strong></div>
               {cart.needsQuote && <p className="sk-muted">Plus items we will price for you.</p>}
               {cart.customer
-                ? <p className="sk-cart-who">For <strong>{cart.customer.name}</strong> ({cart.customer.mobile})</p>
+                ? <p className="sk-cart-who">Ordering as <strong>{cart.customer.name}</strong> ({cart.customer.mobile})</p>
                 : (
                   <>
-                    <label className="sk-store-field">Your name<input required minLength={2} value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} autoComplete="name" /></label>
-                    <label className="sk-store-field">Mobile number<input required value={contact.mobile} onChange={(e) => setContact({ ...contact, mobile: e.target.value })} inputMode="tel" autoComplete="tel" placeholder="10-digit mobile" /></label>
-                    <p className="sk-muted">We send the final price to this number.</p>
+                    <label className="sk-store-field">Your name<input value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} autoComplete="name" /></label>
+                    <label className="sk-store-field">Mobile number<input value={contact.mobile} onChange={(e) => setContact({ ...contact, mobile: e.target.value })} inputMode="tel" autoComplete="tel" placeholder="10-digit mobile" /></label>
+                    <p className="sk-muted">Optional now. Add it so we can call you, or send your order on WhatsApp after confirming.</p>
                   </>
                 )}
               <label className="sk-store-field">Notes (optional)<textarea rows={2} maxLength={1000} value={contact.notes} onChange={(e) => setContact({ ...contact, notes: e.target.value })} placeholder="Deadline, delivery or pickup…" /></label>
@@ -169,7 +168,7 @@ export default function Cart() {
             </form>
           </div>
           {/* Fixed footer like other shopping apps: quantity (opens order details), amount, Confirm. */}
-          <footer className="sk-cart-footer" aria-label="Send your request">
+          <footer className="sk-cart-footer" aria-label="Confirm your order">
             <div className="sk-cart-footer-inner">
               <button type="button" className="sk-cart-footer-sum" aria-expanded={sheet} aria-controls="sk-cart-sheet" onClick={() => setSheet((v) => !v)}>
                 <span className="sk-muted">{cart.items.length === 1 ? `Qty ${totalQty(cart.items).toLocaleString('en-IN')}` : `${cart.items.length} items`}
@@ -177,7 +176,7 @@ export default function Cart() {
                 <strong>{rupees(cart.subtotal)}{cart.needsQuote ? ' +' : ''}</strong>
                 <span className="sk-visually-hidden">{sheet ? 'Hide order details' : 'Show order details'}</span>
               </button>
-              <button type="submit" form="sk-cart-confirm" formNoValidate className="sk-store-btn primary" disabled={busy}>{busy ? 'Sending…' : 'Send request'}</button>
+              <button type="submit" form="sk-cart-confirm" className="sk-store-btn primary" disabled={busy}>{busy ? 'Confirming…' : 'Confirm order'}</button>
             </div>
           </footer>
         </>

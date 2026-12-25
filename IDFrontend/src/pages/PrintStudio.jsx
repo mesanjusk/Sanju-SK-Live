@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   FaAlignCenter, FaAlignLeft, FaAlignRight, FaArrowLeft, FaArrowsAltH, FaBold, FaCheck, FaClipboardCheck, FaChevronDown, FaClone, FaCloudUploadAlt,
   FaCopy, FaExpand, FaEye, FaFont, FaItalic, FaLanguage, FaLayerGroup, FaListOl, FaLock, FaLockOpen, FaMagic, FaMinus, FaPen, FaPlus,
@@ -15,7 +15,7 @@ import {
   AdjustPanel, DRAG_TYPE, DesignPanel, EffectsPanel, ElementsPanel, FontsPanel, LayersPanel, PhotosPanel, Slider, Swatches, TextPanel,
 } from '../studio/print/PrintPanels.jsx';
 import { shapeBox, shapeOf } from '../studio/print/shapes.mjs';
-import { fieldSetOf, initials, sizeOf } from '../studio/print/printFields.mjs';
+import { fieldSetOf, initials, sizeOf, usesExtras } from '../studio/print/printFields.mjs';
 import { CheckList, usePrintCheck } from '../studio/print/PrintCheck.jsx';
 import { sizeMm } from '../studio/print/printCheck.mjs';
 import { usePageAspect } from '../studio/print/usePageAspect.js';
@@ -126,12 +126,14 @@ export default function PrintStudio() {
   const fontOf = useCallback((b) => (fonts.includes(b?.font) ? b.font : fonts[0]), [fonts]);
   fontOfRef.current = fontOf;
 
-  const fieldSet = fieldSetOf(line?.product?.kind);
+  // Monogram, location QR and print check: opened from the newer shop pages, and for designs that use them.
+  const asked = useSearchParams()[0].get('tools') === '1', more = asked || usesExtras(doc);
+  const fieldSet = fieldSetOf(line?.product?.kind, more);
   const labelOf = useCallback((k) => fieldSet.find(([key]) => key === k)?.[1] || 'Your text', [fieldSet]);
   const images = useMemo(() => (line ? (line.product.images?.length ? line.product.images : [line.product.image]).filter(Boolean) : []), [line]);
   // The page follows the product photo; blank products follow the ordered size.
   const aspect = usePageAspect(images, options);
-  const checking = panel === 'check' || preview;
+  const checking = more && (panel === 'check' || preview);
   const [measure, check, checkAgain] = usePrintCheck({ doc, images, photos, fontOf, aspect, size: sizeMm(options), fieldSet, active: checking && Boolean(line) });
 
   // Undo and page removal can take away what was selected or open.
@@ -566,7 +568,7 @@ export default function PrintStudio() {
 
   const ed = {
     doc, page: shownPage, sel: keys, setSel, boxes, commit, patch, styleText, images, photos, aspect, fieldSet, fonts, fontOf, labelOf, full, uploading,
-    addText, addShape, addPhoto, addQr, upload, addBack, setField, resetText, align, layer,
+    addText, addShape, addPhoto, addQr: more ? addQr : null, upload, addBack, setField, resetText, align, layer,
   };
   const pickPanel = (id) => setPanel((cur) => (cur === id && phone ? '' : id));
   const langButtons = (cls) => (
@@ -711,7 +713,7 @@ export default function PrintStudio() {
           </>
         ) : (
           <>
-            {SIDE_TOOLS.map(([id, label, Icon]) => (
+            {SIDE_TOOLS.filter(([id]) => more || id !== 'check').map(([id, label, Icon]) => (
               <button type="button" key={id} aria-pressed={shownPanel === id} className={shownPanel === id ? 'is-active' : ''} onClick={() => pickPanel(id)}>
                 <Icon aria-hidden="true" /><span>{label}</span>
               </button>
@@ -836,7 +838,7 @@ export default function PrintStudio() {
       {preview && (
         <div className="sk-ed-show" role="dialog" aria-modal="true" aria-label="Preview">
           <button type="button" className="sk-ed-close" autoFocus onClick={() => setPreview(false)} aria-label="Close preview"><FaTimes aria-hidden="true" /></button>
-          {check?.items.some((i) => i.level === 'fix') && <p className="sk-ed-show-note">{check.items.filter((i) => i.level === 'fix').length} things to fix. <button type="button" onClick={() => { setPreview(false); setPanel('check'); }}>See the list</button></p>}
+          {more && check?.items.some((i) => i.level === 'fix') && <p className="sk-ed-show-note">{check.items.filter((i) => i.level === 'fix').length} things to fix. <button type="button" onClick={() => { setPreview(false); setPanel('check'); }}>See the list</button></p>}
           <div className="sk-ed-show-pages">
             {doc.pages.map((_, i) => <div key={i} style={{ width: `min(88vw, ${Math.round(78 * aspect)}vh)` }}><PrintPage {...pageProps} index={i} small={false} /></div>)}
           </div>

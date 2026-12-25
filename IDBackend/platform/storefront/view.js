@@ -68,13 +68,15 @@ export function buildView({ products, categories, merch = new Map(), stats = new
     const category = cats.of(p.categoryId);
     const attributes = { ...attributesFromMis(p), ...(m?.attributes || {}) };
     const wedding = p.kind === 'wedding_card';
-    const name = m?.name || (wedding ? `${p.title} wedding card` : p.title.trim());
+    const name = m?.name || p.title.trim(); // the same name as in the existing shop
     const slug = `${slugify(name) || 'product'}-${shortId(p.productUuid)}`;
     const s = stats.get(p.productUuid) || { views: 0, saves: 0, orders: 0 };
     const item = {
       productUuid: p.productUuid, kind: p.kind, brand: p.brand || '', code: p.code || '',
       codeLabel: wedding ? `${p.brand} ${p.code}` : (p.details?.sku || ''),
-      name, slug, url: '/catalogue/' + slug, category: { slug: category.slug, name: category.name },
+      name, slug, url: `/shop/${category.slug}/${slug}`,
+      // The product's existing page, which stays the one search engines list.
+      pageUrl: '/catalogue/' + (p.details && p.slug ? p.slug : p.productUuid), category: { slug: category.slug, name: category.name },
       images: p.imageList, price: p.startingPrice, priceHeld: Boolean(p.priceHeld), unit: p.pricing?.unit || 'Nos',
       pricing: p.pricing, minQty: Math.max(1, Number(m?.minQty) || Number(p.pricing?.minQty) || 1),
       description: m?.description || p.details?.description || '', badge: m?.badge || p.details?.badge || '',
@@ -225,6 +227,8 @@ export function catalogueQuery(view, rawQuery, { limit = PAGE_SIZE } = {}) {
   };
 }
 
+export const countMatching = (view, filter) => filterItems(view.listed, parseQuery(filter)).length;
+
 const shared = (a, b) => ['style', 'tradition', 'colour', 'material', 'tier'].reduce((n, k) => n + (a.attributes[k] || []).filter((v) => (b.attributes[k] || []).includes(v)).length, 0);
 /** Similar looks, then similar price. Photo-less items never crowd out photographed ones. */
 export function relatedItems(view, item, limit = 8) {
@@ -239,7 +243,7 @@ export function relatedItems(view, item, limit = 8) {
 
 export function productDetail(view, item) {
   return {
-    ...cardOf(item), slug: item.slug, images: item.images, description: item.description, specs: describeAttributes(item.attributes), attributes: item.attributes,
+    ...cardOf(item), slug: item.slug, pageUrl: item.pageUrl, images: item.images, description: item.description, specs: describeAttributes(item.attributes), attributes: item.attributes,
     pricing: item.pricing, priceHeld: item.priceHeld, videoUrl: item.videoUrl, inclusions: item.inclusions, exclusions: item.exclusions, faqs: item.faqs, customisation: item.customisation,
     deliveryNote: item.deliveryNote, seo: item.seo, ...relatedItems(view, item),
   };

@@ -10,7 +10,7 @@ const business = { '@id': O + '/#business' };
 export function businessData() {
   return [
     { '@type': 'Organization', '@id': O + '/#organization', name: SHOP.name, alternateName: ['SANJU SK Digital', 'Mahi Creation'], url: O + '/', logo: O + '/images/sk-digital-final.svg', sameAs: [SHOP.instagram], contactPoint: { '@type': 'ContactPoint', telephone: SHOP.tel, contactType: 'customer service', areaServed: 'IN', availableLanguage: ['en', 'hi', 'mr'] } },
-    { '@type': 'LocalBusiness', '@id': O + '/#business', name: SHOP.name, url: O + '/', telephone: SHOP.tel, image: O + '/images/share-sk-digital.jpg', address, geo: { '@type': 'GeoCoordinates', latitude: 21.4582258, longitude: 80.189857 }, hasMap: SHOP.map,
+    { '@type': 'LocalBusiness', '@id': O + '/#business', name: SHOP.name, url: O + '/', telephone: SHOP.tel, image: O + '/images/og-preview.png', address, geo: { '@type': 'GeoCoordinates', latitude: 21.4582258, longitude: 80.189857 }, hasMap: SHOP.map,
       openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], opens: '10:00', closes: '20:00' }], parentOrganization: { '@id': O + '/#organization' } },
     { '@type': 'WebSite', '@id': O + '/#website', url: O + '/', name: SHOP.name, publisher: { '@id': O + '/#organization' }, inLanguage: 'en-IN', potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: O + '/catalogue?q={search_term_string}' }, 'query-input': 'required name=search_term_string' } },
   ];
@@ -34,15 +34,15 @@ export const graph = (...parts) => ({ '@context': 'https://schema.org', '@graph'
 export const jsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
 
 const clip = (s, n) => (s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…');
-export function meta({ title, description, path, image, index = true, native }) {
-  const full = /SANJU SK/.test(title) ? title : `${title} | SANJU SK Digital`, img = image || O + '/images/share-sk-digital.jpg';
+export function meta({ title, description, path, canonical, image, index = true, native }) {
+  const full = /SANJU SK/.test(title) ? title : `${title} | SANJU SK Digital`, img = image || O + '/images/og-preview.png';
   return {
-    title: full, description: clip(description, 165), alternates: { canonical: O + path }, ...(index ? {} : { robots: { index: false, follow: true } }),
+    title: full, description: clip(description, 165), alternates: { canonical: O + (canonical || path) }, ...(index ? {} : { robots: { index: false, follow: true } }),
     openGraph: { title: native ? `${title} (${native})` : title, description: clip(description, 200), url: O + path, siteName: SHOP.name, locale: 'en_IN', type: 'website', images: [img] }, twitter: { card: 'summary_large_image' },
   };
 }
 export function productMeta(p) {
   const price = p.price != null ? `${p.unit === 'card' ? '' : 'From '}${money(p.price)} per ${p.unit}` : '', kind = p.kind === 'wedding_card' ? 'wedding card' : p.category.name.toLowerCase();
   const said = p.seo.description || p.description || [`${p.name}${price ? ` at ${price} before printing` : ''}.`, p.specs.length ? p.specs.slice(0, 3).map((s) => `${s.label}: ${s.value}`).join(', ') + '.' : '', `See the estimate for your quantity and ask for a quotation from SANJU SK Digital, Gondia.`].filter(Boolean).join(' ');
-  return meta({ title: p.seo.title || `${p.name}${price && kind === 'wedding card' ? `, ${price}` : ''}`, description: said, path: p.url, image: p.images[0] ? p.images[0].url.replace('/image/upload/', '/image/upload/c_fill,g_auto,w_1200,h_630,q_auto,f_jpg/') : undefined, index: p.seo.indexable && (p.images.length > 0 || p.price != null) });
+  return meta({ title: p.seo.title || `${p.name}${price && kind === 'wedding card' ? `, ${price}` : ''}`, description: said, path: p.url, canonical: p.pageUrl, image: p.images[0] ? p.images[0].url.replace('/image/upload/', '/image/upload/c_fill,g_auto,w_1200,h_630,q_auto,f_jpg/') : undefined, index: p.seo.indexable && (p.images.length > 0 || p.price != null) });
 }

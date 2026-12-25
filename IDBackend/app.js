@@ -166,7 +166,8 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
     onRequest: async (db, order, body) => {
       const view = (await misCatalogue.catalog()).storefront.view;
       await Promise.allSettled([
-        recordEnquiry(db, {
+        // Without a number there is nobody to follow up; the order itself is saved either way.
+        order.customer?.mobile && recordEnquiry(db, {
           kind: 'cart', name: order.customer.name, mobile: order.customer.mobile, city: order.delivery?.city, weddingDate: order.weddingDate, deliveryDate: order.neededBy,
           quantity: order.lines[0]?.options?.qty, message: order.notes, attribution: cleanAttribution(body?.attribution), attemptId: 'order-' + order.orderUuid.replaceAll('-', ''), consent: body?.followUpConsent === true,
         }, { products: order.lines.map(l => view.byUuid.get(l.productUuid)).filter(Boolean), estimatePaise: Math.round((order.estimate || 0) * 100), reference: order.orderNumber }),

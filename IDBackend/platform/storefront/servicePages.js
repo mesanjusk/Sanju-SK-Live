@@ -205,13 +205,9 @@ export const SERVICE_PAGES = Object.freeze([
 ]);
 const BY_SLUG = new Map(SERVICE_PAGES.map((p) => [p.slug, p]));
 export const servicePage = (slug) => BY_SLUG.get(slug) || null;
-export const SERVICE_SLUGS = Object.freeze(SERVICE_PAGES.map((p) => p.slug));
-
-/** Old /categories/… addresses, still in search results, to where that content lives now. */
-export const CATEGORY_REDIRECTS = Object.freeze({
-  'wedding-cards': '/shop/wedding-cards', wedding: '/shop/wedding-cards', 'visiting-cards': '/visiting-card-printing-gondia', 'visiting-card': '/visiting-card-printing-gondia', trophies: '/custom-trophies-awards-gondia', trophy: '/custom-trophies-awards-gondia',
-  mementos: '/custom-trophies-awards-gondia', memento: '/custom-trophies-awards-gondia', birthday: '/shop/other-printing', envelopes: '/shop/other-printing', 'id-cards': '/shop/other-printing', icard: '/shop/other-printing', cutouts: '/flex-banner-printing-gondia', cutout: '/flex-banner-printing-gondia', 'name-plates': '/3d-led-sign-boards-gondia',
-});
+/** These already have their own page in IDFrontend/public; it stays as it is. */
+export const STATIC_PAGES = Object.freeze(['wedding-card-printing-gondia', '3d-led-sign-boards-gondia', 'custom-trophies-awards-gondia', 'flex-banner-printing-gondia', 'digital-wedding-invitations', 'corporate-gifting-gondia']);
+export const NEW_PAGES = Object.freeze(SERVICE_PAGES.map((p) => p.slug).filter((slug) => !STATIC_PAGES.includes(slug)));
 
 /** May search engines list this page now? */
 export function isIndexable(page, countFor) { return !page.needs || countFor(page.filter) >= page.needs; }

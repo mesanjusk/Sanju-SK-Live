@@ -18,15 +18,6 @@ import './styles/pinterest-unified-2026.css';
 // Apply ?access=TOKEN from URL before anything renders
 checkAndApplyAccessToken();
 
-// In the combined Next.js app these addresses are server-rendered pages outside
-// this React app, so moving to one must load it from the server.
-const NEXT_PAGES = import.meta.env.VITE_SK_NEXT === '1';
-function ServerPage() {
-  useEffect(() => { window.location.reload(); }, []);
-  return null;
-}
-const serverPage = (element) => (NEXT_PAGES ? <ServerPage /> : element);
-
 // Load the storefront with the initial app bundle to avoid a second loading-screen flash.
 const AllListing     = lazy(() => import('./components/allLisiting'));
 const StoryGallery   = lazy(() => import('./components/StoryGallery'));
@@ -44,19 +35,29 @@ const AddSEOK        = lazy(() => import('./pages/addSEOK'));
 const List           = lazy(() => import('./components/list'));
 const SocialMedia    = lazy(() => import('./components/SocialMedia'));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
-const Contact        = lazy(() => (NEXT_PAGES ? Promise.resolve({ default: ServerPage }) : import('./components/Contact')));
+const Contact        = lazy(() => import('./components/Contact'));
 const AllCategory    = lazy(() => import('./components/allCategory'));
 const Favorites      = lazy(() => import('./components/Favorites'));
 const ProductListing = lazy(() => import('./pages/ProductListing'));
 const MisCatalogue = lazy(() => import('./pages/MisCatalogue'));
 const MisProduct = lazy(() => import('./pages/MisProduct'));
-const Cart = lazy(() => (NEXT_PAGES ? Promise.resolve({ default: ServerPage }) : import('./pages/Cart')));
+const Cart = lazy(() => import('./pages/Cart'));
 const PrintStudio = lazy(() => import('./pages/PrintStudio'));
 const ProductDetail  = lazy(() => import('./pages/ProductDetail'));
 const Checkout = lazy(() => import('./pages/Checkout'));
 const TrackOrder = lazy(() => import('./pages/TrackOrder'));
-const OrderInformation = lazy(() => (NEXT_PAGES ? Promise.resolve({ default: ServerPage }) : import('./pages/OrderInformation')));
+const OrderInformation = lazy(() => import('./pages/OrderInformation'));
 const Personalise = lazy(() => import('./pages/Personalise'));
+const SiteTags = lazy(() => import('./storefront/client/SiteTags'));
+// Newer shop pages: filters, estimates, shortlists, packages and request status.
+const shopPage = (name) => lazy(() => import('./storefront/ShopPages').then((m) => ({ default: m[name] })));
+const ShopCategory = shopPage('ShopCategory');
+const ShopProduct = shopPage('ShopProduct');
+const ShopPackages = shopPage('ShopPackages');
+const ShopCompare = shopPage('ShopCompare');
+const ShopShortlist = shopPage('ShopShortlist');
+const ShopSharedList = shopPage('ShopSharedList');
+const ShopOrderStatus = shopPage('ShopOrderStatus');
 
 const PageWithSeo = ({ children }) => {
   const { pathname } = useLocation();
@@ -69,6 +70,10 @@ const PageWithSeo = ({ children }) => {
     (pathname.startsWith('/products/') && {
       title: 'Product Details',
       description: 'View product details, pricing and order on WhatsApp.',
+    }) ||
+    (pathname.startsWith('/shop/') && {
+      title: 'Shop',
+      description: 'Compare designs, see an estimate for your quantity and ask for a quotation.',
     }) ||
     (pathname.startsWith('/listing/') && {
       title: 'Listing Details',
@@ -84,9 +89,8 @@ const PageWithSeo = ({ children }) => {
     });
 
   const meta = routeMeta[pathname] || dynamicMeta || {
-    title: 'Wedding cards and printing in Gondia',
+    title: 'Page',
     description: 'Explore products and services.',
-    noIndex: true,
   };
 
   return (
@@ -128,20 +132,26 @@ function AppRoutes() {
         <Routes>
           {/* Main pages */}
           {/* All products now come from MIS, so the home address opens the Shop. */}
-          <Route path="/"              element={serverPage(<Navigate to="/catalogue" replace />)} />
+          <Route path="/"              element={<Navigate to="/catalogue" replace />} />
           <Route path="/designs"       element={<Home />} />
           <Route path="/products"      element={<ProductListing />} />
-          <Route path="/catalogue"     element={serverPage(<MisCatalogue />)} />
-          <Route path="/catalogue/:productUuid" element={serverPage(<MisProduct />)} />
+          <Route path="/catalogue"     element={<MisCatalogue />} />
+          <Route path="/catalogue/:productUuid" element={<MisProduct />} />
           <Route path="/shop"          element={<Navigate to="/catalogue" replace />} />
-          {NEXT_PAGES && ['/shop/:category', '/shortlist', '/order-status', '/wedding-packages'].map((path) => <Route key={path} path={path} element={<ServerPage />} />)}
+          <Route path="/shop/:category" element={<ShopCategory />} />
+          <Route path="/shop/:category/:id" element={<ShopProduct />} />
+          <Route path="/wedding-packages" element={<ShopPackages />} />
+          <Route path="/compare" element={<ShopCompare />} />
+          <Route path="/shortlist" element={<ShopShortlist />} />
+          <Route path="/shared-shortlist" element={<ShopSharedList />} />
+          <Route path="/order-status" element={<ShopOrderStatus />} />
           <Route path="/products/:id"  element={<ProductDetail />} />
           {/* Uncached SPA fallback if the Render API cannot serve initial SEO HTML. */}
           <Route path="/product-view/:id" element={<ProductDetail />} />
           <Route path="/allCategories" element={<AllCategory />} />
           <Route path="/allListing"    element={<AllListing />} />
           <Route path="/subcategory/:id" element={<LegacyCategoryRedirect />} />
-          <Route path="/favorites"     element={NEXT_PAGES ? <Navigate to="/shortlist" replace /> : <Favorites />} />
+          <Route path="/favorites"     element={<Favorites />} />
           <Route path="/contact"       element={<Contact />} />
 
           {/* Legacy listing routes */}
@@ -188,6 +198,7 @@ function AppRoutes() {
         </Routes>
       </Suspense>
       {!isPrivateRoute && <CallReminder />}
+      {!isPrivateRoute && !isEditor && <Suspense fallback={null}><SiteTags /></Suspense>}
       </div>
     </PageWithSeo>
   );

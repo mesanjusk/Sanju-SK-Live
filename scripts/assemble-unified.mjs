@@ -2,7 +2,7 @@ import {cpSync,existsSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,s
 import {join,resolve,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildMode} from '../unified/runtime-mode.mjs';
-import {SERVICE_SLUGS,CATEGORY_REDIRECTS} from '../IDBackend/platform/storefront/servicePages.js';
+import {NEW_PAGES,STATIC_PAGES} from '../IDBackend/platform/storefront/servicePages.js';
 const mode=buildMode(process.env);
 const root=fileURLToPath(new URL('../',import.meta.url)),out=join(root,'.unified-build');
 const read=p=>readFileSync(p,'utf8'),write=(p,v)=>{mkdirSync(resolve(p,'..'),{recursive:true});writeFileSync(p,v)};
@@ -85,15 +85,15 @@ const styles=files(assetDir).filter(p=>p.endsWith('.css')).sort();
 const entry=read(join(dist,'index.html')),first=[...entry.matchAll(/href="\/assets\/([^"]+\.css)"/g)].map(m=>join(assetDir,m[1]));
 write(join(shopZone,'shop.css'),[...new Set([...first,...styles])].map(read).join('\n'));
 for(const p of files(assetDir))if(!/\.(?:js|css|map)$/.test(p)){const dst=join(out,'public/assets',relative(assetDir,p));mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}
-for(const p of files(join(shop,'public'))){const at=relative(join(shop,'public'),p);if(at==='robots.txt'||at.startsWith('sitemap')||SERVICE_SLUGS.includes(at.split('/')[0])||at.startsWith('categories/'))continue;const dst=join(out,'public',relative(join(shop,'public'),p));if(!existsSync(dst)){mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}}
+for(const p of files(join(shop,'public'))){if(relative(join(shop,'public'),p)==='robots.txt')continue;const dst=join(out,'public',relative(join(shop,'public'),p));if(!existsSync(dst)){mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}}
 const source=join(root,'unified');
 for(const [src,dst] of [['catalogue-cards.mjs','src/lib/sk-catalogue-cards.mjs'],['native-gallery-client.mjs','src/lib/sk-native-gallery-client.mjs'],['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
-for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[...path]/page.jsx'],['shop-not-found.jsx','(shop)/[...path]/not-found.jsx'],['spa-routes.mjs','(shop)/spa-routes.mjs'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(shop)/calendar/preview-editor.jsx'],['calendar-page.jsx','(shop)/calendar/page.js'],['public-calendar-editor.jsx','(shop)/calendar/public-editor.jsx'],['invitation-design.jsx','(shop)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
-// The public shop front: server-rendered pages with their own small layout and stylesheet.
-const storeZone=join(invApp,'(store)');
-for(const [src,dst] of [['layout.jsx','layout.jsx'],['home.jsx','page.jsx'],['not-found.jsx','not-found.jsx'],['catalogue.jsx','catalogue/page.jsx'],['product.jsx','catalogue/[id]/page.jsx'],['category.jsx','shop/[category]/page.jsx'],['area.jsx','areas/[slug]/page.jsx'],['packages.jsx','wedding-packages/page.jsx'],['shortlist.jsx','shortlist/page.jsx'],['shared-shortlist.jsx','shared-shortlist/page.jsx'],['order-status.jsx','order-status/page.jsx'],['compare.jsx','compare/page.jsx'],['cart.jsx','cart/page.jsx'],['contact.jsx','contact/page.jsx'],['order-information.jsx','order-information/page.jsx'],['data.mjs','_store/data.mjs'],['JsonLd.jsx','_store/JsonLd.jsx'],['service.jsx','_store/service.jsx']])write(join(storeZone,dst),read(join(source,'store',src)));
-cpSync(join(shop,'src/storefront/storefront.css'),join(storeZone,'storefront.css'));
-for(const slug of SERVICE_SLUGS)write(join(storeZone,slug,'page.jsx'),`import { servicePage } from '../_store/service';\nexport const dynamic = 'force-dynamic';\nconst page = servicePage(${JSON.stringify(slug)});\nexport const generateMetadata = page.generateMetadata;\nexport default page.default;\n`);
+for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(shop)/calendar/preview-editor.jsx'],['calendar-page.jsx','(shop)/calendar/page.js'],['public-calendar-editor.jsx','(shop)/calendar/public-editor.jsx'],['invitation-design.jsx','(shop)/invitations/design/[id]/page.jsx'],['robots.js','robots.js'],['shop-api.mjs','(shop)/shop-api.mjs'],['shop-meta.mjs','(shop)/shop-meta.mjs'],['shop-api.mjs','(pages)/shop-api.mjs'],['service-page.mjs','(pages)/service-page.mjs']])write(join(invApp,dst),read(join(source,src)));
+// Newer service pages use the head styles, header, contact section and footer of an existing one.
+const landing=read(join(shop,'public/wedding-card-printing-gondia/index.html')),part=(from,to)=>{const a=landing.indexOf(from),b=landing.indexOf(to,a);if(a<0||b<0)throw Error('Service page frame not found: '+from);return landing.slice(a,b+to.length);};
+write(join(invApp,'(pages)/service-frame.mjs'),'export const frame='+JSON.stringify({style:part('<style>','brand-unified.css">'),header:part('<header>','</header>'),contact:part('<section aria-labelledby="contact-heading">','</section>'),footer:part('<footer>','</nav>')})+';\n');
+for(const slug of NEW_PAGES)write(join(invApp,'(pages)',slug,'route.js'),`import { servicePage } from '../service-page.mjs';\nexport const dynamic = 'force-dynamic';\nexport const GET = servicePage(${JSON.stringify(slug)});\n`);
+write(join(invApp,'(pages)/areas/[slug]/route.js'),`import { areaPage } from '../../service-page.mjs';\nexport const dynamic = 'force-dynamic';\nexport const GET = async (_request, { params }) => areaPage((await params).slug);\n`);
 write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/productSeo.js')));
 write(join(out,'src/lib/sk-mis-product-seo.mjs'),read(join(root,'IDBackend/utils/misProductSeo.mjs')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
@@ -133,16 +133,17 @@ const preview=mode==='preview';
 const options=`poweredByHeader: false,
   serverExternalPackages: ["exceljs"],
   env: {
-    NEXT_PUBLIC_SK_NEXT: "1",
     NEXT_PUBLIC_SK_PREVIEW: "${preview ? '1' : '0'}",
     NEXT_PUBLIC_SK_STORE_EMBEDDED: "${preview ? '0' : '1'}",
     NEXT_PUBLIC_SK_FRESH_START: "${mode === 'fresh' ? '1' : '0'}",
   },
   async rewrites() {
-    return [{ source: "/c/:token", destination: "/calendar/c/:token" }];
-  },
-  async redirects() {
-    return storeRedirects;
+    return [
+      { source: "/c/:token", destination: "/calendar/c/:token" },
+      // The clean address of a static page opens that page.
+      ...staticPages.map(slug => ({ source: "/" + slug, destination: "/" + slug + "/index.html" })),
+      { source: "/categories/:slug", destination: "/categories/:slug/index.html" },
+    ];
   },
   async headers() {
     const noIndex = { key: "X-Robots-Tag", value: "noindex, nofollow" };
@@ -159,21 +160,11 @@ const options=`poweredByHeader: false,
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
         ],
       })),
-      { source: "/fonts/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
-      { source: "/images/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       ...privatePaths.map(path => ({
         source: path.replace(/\\/$/, "") + "/:path*",
         headers: [noIndex, { key: "Cache-Control", value: "private, no-store" }],
       })),
     ];
   },`;
-// Old public addresses keep working. Unknown /categories/ addresses go to the full shop.
-const permanent=(source,destination)=>({source,destination,permanent:true});
-const storeRedirects=[
- ...Object.entries(CATEGORY_REDIRECTS).map(([slug,to])=>permanent('/categories/'+slug,to)),
- permanent('/categories/:slug*','/catalogue'),permanent('/shop','/catalogue'),permanent('/home1','/'),permanent('/index.html','/'),permanent('/product','/products'),
- ...SERVICE_SLUGS.map(slug=>permanent('/'+slug+'/index.html','/'+slug)),
- {source:'/favorites',destination:'/shortlist',permanent:false},
-];
-write(config,'import { privatePaths } from "./runtime-mode.mjs";\nconst storeRedirects = '+JSON.stringify(storeRedirects)+';\n'+read(config).replace('output: "standalone",',options));
+write(config,'import { privatePaths } from "./runtime-mode.mjs";\nconst staticPages = '+JSON.stringify(STATIC_PAGES)+';\n'+read(config).replace('output: "standalone",',options));
 console.log('Assembled one Next.js application at .unified-build ('+mode+')');

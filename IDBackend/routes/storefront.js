@@ -2,7 +2,7 @@
 // enquiries, shortlists and the customer's own request status. Prices always
 // come from MIS through the shared catalogue; nothing a browser sends is a price.
 //
-//   GET  /config  /home  /catalogue?…  /products/:id  /cards?ids=
+//   GET  /config  /catalogue?…  /products/:id  /cards?ids=
 //   POST /estimate            { productUuid, qty, …, extras, delivery }
 //   POST /quotations          the same, + { contact?, weddingDate? }  → private PDF link
 //   GET  /quotations/:token.pdf
@@ -15,8 +15,7 @@ import { rateLimit, isInternalCall, clientAddress } from '../platform/rateLimit.
 import { assertSafeDatabase, prefixedDb } from '../utils/collectionPrefix.mjs';
 import { guestKey } from '../platform/designStore.js';
 import { normalizeMobile } from '../platform/shopCart.js';
-import { cardOf, catalogueQuery, findProduct, isOpen, productDetail } from '../platform/storefront/view.js';
-import { homeData, countMatching } from '../platform/storefront/home.js';
+import { cardOf, catalogueQuery, countMatching, findProduct, isOpen, productDetail } from '../platform/storefront/view.js';
 import { publicSettings } from '../platform/storefront/settings.js';
 import { QUICK_QUANTITIES, cartQuote, estimate, extrasFor } from '../platform/storefront/estimate.js';
 import { LeadInputError, parseEnquiry, recordEnquiry } from '../platform/storefront/leads.js';
@@ -25,7 +24,7 @@ import { quotationPdf } from '../platform/storefront/quotationPdf.js';
 import { ListInputError, ListNotFound, createList, myLists, readShared, removeList, renameList, saveItem, shareList, stopSharing, vote } from '../platform/storefront/shortlists.js';
 import { JourneyConflict, JourneyError, customerDecision, orderForCustomer, tokenMatches } from '../platform/storefront/journey.js';
 import { cleanText } from '../platform/storefront/attributes.js';
-import { SERVICE_PAGES, isIndexable, servicePage } from '../platform/storefront/servicePages.js';
+import { isIndexable, servicePage } from '../platform/storefront/servicePages.js';
 import shop from '../platform/storefront/shop.json' with { type: 'json' };
 
 export const shopDetails = Object.freeze({
@@ -70,15 +69,11 @@ export function createStorefrontRouter({ getDb: rawDb, catalog, quote, whatsappN
   // ---- pages ---------------------------------------------------------------------
   const configOf = async (settings) => ({ ...publicSettings(settings), whatsapp: settings.whatsapp || await whatsappNumber() || shop.phone.replace(/\D/g, '') });
   router.get('/config', pages, wrap(async (_req, res) => res.json(await configOf((await shopState(true)).settings))));
-  router.get('/home', pages, wrap(async (_req, res) => {
-    const state = await shopState(true);
-    res.json({ ...homeData(state), services: SERVICE_PAGES.map(pageLink), config: await configOf(state.settings), categories: state.view.categories });
-  }));
+  router.get('/verification', pages, wrap(async (_req, res) => res.json({ google: (await shopState(true)).settings.analytics.searchConsole || '' })));
   router.get('/catalogue', pages, wrap(async (req, res) => {
     const state = await shopState(true);
     res.json({ ...catalogueQuery(state.view, req.query), config: await configOf(state.settings) });
   }));
-  router.get('/count', pages, wrap(async (req, res) => res.json({ total: countMatching((await shopState(true)).view, req.query) })));
   const pageLink = (p) => ({ slug: p.slug, url: '/' + p.slug, label: p.label, blurb: p.blurb, group: p.group, icon: p.icon || '' });
   router.get('/pages/:slug', pages, wrap(async (req, res) => {
     const page = servicePage(req.params.slug);

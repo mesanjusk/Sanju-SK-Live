@@ -38,7 +38,7 @@ export default function PhotoUpload({ onNavigate }) {
   };
   const options = useMemo(() => found.map((p) => ({ id: p.id, code: p.code || p.name })), [found]);
   return (
-    <PageContainer title="Add photos in bulk" breadcrumb={['Workspace', 'Shop front']} actions={<Button onClick={() => onNavigate('store-products')}>Back to catalogue</Button>}>
+    <PageContainer title="Add photos in bulk" breadcrumb={['Workspace', 'Shop tools']} actions={<Button onClick={() => onNavigate('store-products')}>Back to catalogue</Button>}>
       <SurfaceCard sx={{ p: { xs: 2, md: 3 } }}><Stack sx={{ gap: 2 }}>
         <Typography>Name each photo with its card number: <b>M-508.jpg</b> for the front, <b>M-508-back.jpg</b>, <b>M-508-inside.jpg</b> or <b>M-508-envelope.jpg</b> for the others. Check the matches below, then upload.</Typography>
         {all.data && <Typography color="text.secondary">{all.data.noPhoto} of {all.data.all} products have no photo.</Typography>}

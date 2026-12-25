@@ -1,8 +1,8 @@
-'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './http.js';
 import { count, paise, photo, waLink } from '../lib.mjs';
-import { WhatsApp } from '../icons';
+import { Link } from 'react-router-dom';
+import { FaWhatsapp } from 'react-icons/fa';
 
 const STEPS = [['enquiry', 'Request sent'], ['quotation_sent', 'Final price sent'], ['quotation_approved', 'Price approved'], ['order_confirmed', 'Order confirmed'], ['in_production', 'In production']];
 const RANK = { enquiry: 0, quotation_requested: 0, quotation_sent: 1, quotation_approved: 2, order_confirmed: 3, payment_received: 3, in_production: 4 };
@@ -14,8 +14,8 @@ export default function OrderStatus({ whatsapp }) {
   const ref = () => window.location.hash.slice(1);
   const load = useCallback(() => (ref() ? api('/api/storefront/order-status', { method: 'POST', body: { ref: ref() } }).then((d) => setO({ status: 'ready', d })).catch((e) => setO({ status: 'error', message: e.message })) : setO({ status: 'error', message: 'Open this page from the link we gave you after you sent your request, or from your cart.' })), []);
   useEffect(() => { load(); window.addEventListener('hashchange', load); return () => window.removeEventListener('hashchange', load); }, [load]);
-  if (o.status === 'loading') return <p className="st-more" role="status">Opening your request…</p>;
-  if (o.status === 'error') return <div className="st-empty"><h1>We could not open this request</h1><p>{o.message}</p><p className="st-actions"><a className="st-btn" href="/cart">Open my cart</a><a className="st-btn is-line" href={waLink(whatsapp, 'Hello SANJU SK Digital, I would like to know the status of my request.')} target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a></p></div>;
+  if (o.status === 'loading') return <div className="sk-store-skeleton" style={{ height: 220 }} aria-busy="true" />;
+  if (o.status === 'error') return <div className="sk-store-empty"><h1>We could not open this request</h1><p>{o.message}</p><p className="st-actions"><Link className="sk-store-btn primary" to="/cart">Open my cart</Link><a className="sk-store-btn" href={waLink(whatsapp, 'Hello SANJU SK Digital, I would like to know the status of my request.')} target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a></p></div>;
   const d = o.d, rank = RANK[d.journey];
   const answer = async (kind, decision) => {
     setBusy(true);
@@ -23,22 +23,22 @@ export default function OrderStatus({ whatsapp }) {
     setBusy(false);
   };
   const Decide = ({ kind, yes }) => (change === kind
-    ? <form className="st-form" onSubmit={(e) => { e.preventDefault(); answer(kind, 'changes'); }}><label>What should we change?<textarea required minLength={3} maxLength={800} rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></label><p className="st-actions"><button className="st-btn" disabled={busy}>Send changes</button><button type="button" className="st-text" onClick={() => setChange('')}>Cancel</button></p></form>
-    : <p className="st-actions"><button type="button" className="st-btn" disabled={busy} onClick={() => { if (kind !== 'proof' || window.confirm('Have you checked every name, date, time and phone number? We print exactly what you approve.')) answer(kind, 'approved'); }}>{yes}</button><button type="button" className="st-btn is-line" onClick={() => setChange(kind)}>Ask for changes</button></p>);
+    ? <form className="st-form" onSubmit={(e) => { e.preventDefault(); answer(kind, 'changes'); }}><label className="sk-store-field">What should we change?<textarea required minLength={3} maxLength={800} rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></label><p className="st-actions"><button type="submit" className="sk-store-btn primary" disabled={busy}>Send changes</button><button type="button" className="st-link" onClick={() => setChange('')}>Cancel</button></p></form>
+    : <p className="st-actions"><button type="button" className="sk-store-btn primary" disabled={busy} onClick={() => { if (kind !== 'proof' || window.confirm('Have you checked every name, date, time and phone number? We print exactly what you approve.')) answer(kind, 'approved'); }}>{yes}</button><button type="button" className="sk-store-btn" onClick={() => setChange(kind)}>Ask for changes</button></p>);
   return (
     <div className="st-status">
-      <div className="st-list-head"><h1>{d.cancelled ? 'Request cancelled' : d.label}</h1><p>{d.message}</p><p className="st-code">Number <b>{d.orderNumber}</b>, sent on {date(d.createdAt)}{d.name && ` by ${d.name}`}</p></div>
-      {o.message && <p className="st-error" role="alert">{o.message} <button type="button" className="st-text" onClick={load}>Reload</button></p>}
+      <h1>{d.cancelled ? 'Request cancelled' : d.label}</h1><p className="st-lead">{d.message}</p><p className="sk-muted">Number <b>{d.orderNumber}</b>, sent on {date(d.createdAt)}{d.name && ` by ${d.name}`}</p>
+      {o.message && <p className="sk-error" role="alert">{o.message} <button type="button" className="st-link" onClick={load}>Reload</button></p>}
       {!d.cancelled && <ol className="st-track-steps">{STEPS.map(([k, l], i) => <li key={k} className={i < rank ? 'is-done' : i === rank ? 'is-now' : ''} aria-current={i === rank ? 'step' : undefined}>{l}</li>)}</ol>}
-      {d.canApproveQuote && <section className="st-callout"><h2>Final price {paise(d.finalPaise)}</h2>{d.advancePaise > 0 && <p>Advance to start: {paise(d.advancePaise)}</p>}<p>Approving tells us to go ahead at this price. You do not pay on this page.</p>{Decide({ kind: 'quotation', yes: 'Approve this price' })}</section>}
-      {d.proof && <section className="st-callout"><h2>Proof {d.proof.version}</h2><a href={d.proof.url} target="_blank" rel="noopener noreferrer"><img className="st-proof" src={photo(d.proof.url, 900)} alt="Proof of your design. Opens full size." /></a>{d.canApproveProof ? <><p>Check the spelling of every name, the dates, times, address and phone numbers.</p>{Decide({ kind: 'proof', yes: 'Approve for printing' })}</> : <p>{d.proof.decision === 'approved' ? 'You approved this proof.' : 'You asked for changes. We will send a new proof.'}</p>}</section>}
+      {d.canApproveQuote && <section className="sk-cart-register"><h2>Final price {paise(d.finalPaise)}</h2>{d.advancePaise > 0 && <p>Advance to start: {paise(d.advancePaise)}</p>}<p>Approving tells us to go ahead at this price. You do not pay on this page.</p>{Decide({ kind: 'quotation', yes: 'Approve this price' })}</section>}
+      {d.proof && <section className="sk-cart-register"><h2>Proof {d.proof.version}</h2><a href={d.proof.url} target="_blank" rel="noopener noreferrer"><img className="st-proof" src={photo(d.proof.url, 900)} alt="Proof of your design. Opens full size." /></a>{d.canApproveProof ? <><p>Check the spelling of every name, the dates, times, address and phone numbers.</p>{Decide({ kind: 'proof', yes: 'Approve for printing' })}</> : <p>{d.proof.decision === 'approved' ? 'You approved this proof.' : 'You asked for changes. We will send a new proof.'}</p>}</section>}
       <div className="st-status-grid">
         <section><h2>Your items</h2><ul className="st-items">{d.lines.map((l, i) => <li key={i}><b>{l.title}</b><span>{count(l.qty)} pieces{l.extras.length > 0 && `, ${l.extras.join(', ')}`}</span><span>{l.estimate == null ? 'Price to be confirmed' : `Estimate ${paise(l.estimate * 100)}`}</span></li>)}</ul></section>
-        <section><h2>Amount</h2><dl className="st-specs">{d.finalPaise != null ? <><div><dt>Final price</dt><dd>{paise(d.finalPaise)}</dd></div>{d.paidPaise > 0 && <div><dt>Paid</dt><dd>{paise(d.paidPaise)}</dd></div>}<div><dt>Balance</dt><dd>{paise(d.balancePaise)}</dd></div></> : <div><dt>Website estimate</dt><dd>{d.estimatePaise ? paise(d.estimatePaise) : 'To be confirmed'}{d.needsQuote && d.estimatePaise > 0 ? ' + items to quote' : ''}</dd></div>}</dl></section>
-        <section><h2>Progress</h2><dl className="st-specs">{rank >= 3 && <div><dt>Work</dt><dd>{MAKING[d.stage]}</dd></div>}{d.promisedOn && <div><dt>Promised for</dt><dd>{date(d.promisedOn)}</dd></div>}<div><dt>Delivery</dt><dd>{d.delivery?.method === 'delivery' ? `${d.delivery.address}, ${d.delivery.city} ${d.delivery.pincode}` : 'You will collect from the showroom'}</dd></div></dl></section>
+        <section><h2>Amount</h2><dl className="sk-store-specs">{d.finalPaise != null ? <><div><dt>Final price</dt><dd>{paise(d.finalPaise)}</dd></div>{d.paidPaise > 0 && <div><dt>Paid</dt><dd>{paise(d.paidPaise)}</dd></div>}<div><dt>Balance</dt><dd>{paise(d.balancePaise)}</dd></div></> : <div><dt>Website estimate</dt><dd>{d.estimatePaise ? paise(d.estimatePaise) : 'To be confirmed'}{d.needsQuote && d.estimatePaise > 0 ? ' + items to quote' : ''}</dd></div>}</dl></section>
+        <section><h2>Progress</h2><dl className="sk-store-specs">{rank >= 3 && <div><dt>Work</dt><dd>{MAKING[d.stage]}</dd></div>}{d.promisedOn && <div><dt>Promised for</dt><dd>{date(d.promisedOn)}</dd></div>}<div><dt>Delivery</dt><dd>{d.delivery?.method === 'delivery' ? `${d.delivery.address}, ${d.delivery.city} ${d.delivery.pincode}` : 'You will collect from the showroom'}</dd></div></dl></section>
       </div>
-      <p className="st-actions"><a className="st-btn is-wa" href={waLink(whatsapp, `Hello SANJU SK Digital, this is about my request ${d.orderNumber}.`)} target="_blank" rel="noopener noreferrer"><WhatsApp size={20} />Ask about this on WhatsApp</a></p>
-      <p className="st-note">Keep this link private. Anyone who has it can see and answer this request.</p>
+      <p className="st-actions"><a className="sk-store-btn" href={waLink(whatsapp, `Hello SANJU SK Digital, this is about my request ${d.orderNumber}.`)} target="_blank" rel="noopener noreferrer"><FaWhatsapp aria-hidden="true" /> Ask about this on WhatsApp</a></p>
+      <p className="sk-muted">Keep this link private. Anyone who has it can see and answer this request.</p>
     </div>
   );
 }

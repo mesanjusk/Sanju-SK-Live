@@ -7,6 +7,6 @@ export default function robots() {
 
   return {
     rules: { userAgent: '*', allow: '/', disallow: privatePaths },
-    sitemap: [storefrontOrigin + '/sitemap.xml', storefrontOrigin + '/sitemap-products.xml', storefrontOrigin + '/sitemap-images.xml'],
+    sitemap: [storefrontOrigin + '/sitemap.xml', storefrontOrigin + '/sitemap-products.xml'],
   };
 }

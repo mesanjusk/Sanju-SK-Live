@@ -137,7 +137,7 @@ function LocationQr({ ed }) {
 }
 
 export function ElementsPanel({ ed }) {
-  return <><LocationQr ed={ed} /><Shapes ed={ed} /></>;
+  return <>{ed.addQr && <LocationQr ed={ed} />}<Shapes ed={ed} /></>;
 }
 function Shapes({ ed }) {
   return shapeGroups().map(([group, names]) => (

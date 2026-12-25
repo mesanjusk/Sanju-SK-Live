@@ -52,8 +52,7 @@ after(async () => {
 });
 
 test('pages, old addresses, and staff areas that stay closed', async () => {
-  const home = await call('GET', '/api/storefront/home');
-  assert.ok(home.weddingCount > 10 && home.config.whatsapp === '919372333633');
+  assert.equal((await call('GET', '/api/storefront/config')).whatsapp, '919372333633');
   const card = await byCode('508'), id = card.url.split('/').pop();
   assert.equal((await call('GET', '/api/storefront/products/' + id)).product.code, 'M 508');
   assert.equal((await call('GET', '/api/storefront/products/' + card.id)).redirect, card.url);
@@ -63,7 +62,7 @@ test('pages, old addresses, and staff areas that stay closed', async () => {
   for (const path of ['/settings', '/products', '/prices', '/marketing']) { await call('GET', '/api/workspace/storefront' + path, undefined, { status: 401 }); await call('GET', '/api/workspace/storefront' + path, undefined, { auth: 'press', status: ['/products', '/marketing'].includes(path) ? 200 : 403 }); }
   const numbers = await call('GET', '/api/workspace/storefront/marketing', undefined, { auth: 'press' }); assert.ok(!('revenuePaise' in numbers.totals)); // production staff see visits, never money
   const map = await call('GET', '/sitemap.xml');
-  assert.match(map, /<loc>https:\/\/www\.sanjusk\.in\/shop\/wedding-cards<\/loc>/); assert.match(map, new RegExp(card.url)); assert.doesNotMatch(map, /wedding-card-printing-gondia\/<|laser-cut|\/categories\//);
+  assert.match(map, /<loc>https:\/\/www\.sanjusk\.in\/shop\/wedding-cards<\/loc>/); assert.match(map, new RegExp('/catalogue/' + card.id)); assert.doesNotMatch(map, /gondia\/<|laser-cut|\/shop\/wedding-cards\/sk-/);
   assert.match(await call('GET', '/sitemap-images.xml'), /<image:loc>https:\/\/res\.cloudinary\.com/);
 });
 
@@ -112,15 +111,16 @@ test('product details, bulk edits, photos by file name, and undo', async () => {
 
 test('settings: stale saves are refused, and an earlier version can come back', async () => {
   const at = '/api/workspace/storefront/settings', { settings } = await call('GET', at, undefined, { auth: 'owner' });
-  await call('PUT', at, { revision: settings.revision, settings: { hero: { title: 'New heading' }, whatsapp: '9999988888' } }, { auth: 'owner' });
-  const home = await call('GET', '/api/storefront/home'); assert.deepEqual([home.hero.title, home.config.whatsapp], ['New heading', '919999988888']);
+  await call('PUT', at, { revision: settings.revision, settings: { whatsapp: '9999988888', analytics: { searchConsole: 'abcdefghijklmnopqrstuvwxyz' } } }, { auth: 'owner' });
+  assert.equal((await call('GET', '/api/storefront/config')).whatsapp, '919999988888');
+  assert.equal((await call('GET', '/api/storefront/verification')).google, 'abcdefghijklmnopqrstuvwxyz');
   await call('PUT', at, { revision: settings.revision, settings: { whatsapp: '' } }, { auth: 'owner', status: 409 });
-  await call('PUT', at, { revision: 1, settings: { hero: { title: 'Second' } } }, { auth: 'owner' });
+  await call('PUT', at, { revision: 1, settings: { whatsapp: '8888877777' } }, { auth: 'owner' });
   const back = await call('POST', at + '/restore', { to: 1, revision: 2 }, { auth: 'owner' });
-  assert.deepEqual([back.settings.hero.title, back.settings.revision], ['New heading', 3]);
-  await call('PUT', at, { revision: 3, settings: { reviews: [{ text: 'Nice' }] } }, { auth: 'owner', status: 422 });
+  assert.deepEqual([back.settings.whatsapp, back.settings.revision], ['919999988888', 3]);
+  await call('PUT', at, { revision: 3, settings: { whatsapp: '12' } }, { auth: 'owner', status: 422 });
   const start = await call('POST', at + '/restore', { to: 0, revision: 3 }, { auth: 'owner' });
-  assert.match(start.settings.hero.title, /^Wedding cards/, 'the starting settings are kept as a version too');
+  assert.equal(start.settings.whatsapp, '', 'the starting settings are kept as a version too');
 });
 
 test('older leads join the pipeline once, and the change can be taken back exactly', async () => {

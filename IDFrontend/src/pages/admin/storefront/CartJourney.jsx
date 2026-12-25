@@ -2,10 +2,10 @@
 // checked again on the server (platform/storefront/journey.js).
 import { useState } from 'react';
 import { Alert, Box, Button, Divider, Link, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import api from '../../api';
-import MediaLibraryPicker from '../../components/MediaLibraryPicker';
-import { SurfaceCard } from '../../components/admin/AdminUiKit';
-import { errorText, fromPaise, rupees, toPaise, when } from './storefront/kit';
+import api from '../../../api';
+import MediaLibraryPicker from '../../../components/MediaLibraryPicker';
+import { SurfaceCard } from '../../../components/admin/AdminUiKit';
+import { errorText, fromPaise, rupees, toPaise, when } from './kit';
 
 const METHODS = [['upi', 'UPI'], ['cash', 'Cash'], ['bank', 'Bank transfer'], ['card', 'Card'], ['other', 'Other']];
 export default function CartJourney({ order, finance, onSaved, reload }) {

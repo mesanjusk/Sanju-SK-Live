@@ -1,4 +1,3 @@
-'use client';
 import { useEffect, useState } from 'react';
 import { recent } from './store.js';
 import { api } from './http.js';
@@ -14,5 +13,5 @@ export default function RecentlyViewed({ except = '', whatsapp }) {
     return () => c.abort();
   }, [ids]);
   if (cards.length < 2) return null;
-  return <section className="st-section" aria-labelledby="st-recent"><h2 id="st-recent">You looked at these</h2><CardGrid cards={cards} whatsapp={whatsapp} plateTitle="" /></section>;
+  return <section className="sk-store-related" aria-label="You looked at these"><h2>You looked at these</h2><CardGrid cards={cards} whatsapp={whatsapp} /></section>;
 }

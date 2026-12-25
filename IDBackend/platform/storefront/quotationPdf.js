@@ -12,7 +12,7 @@ const font = (file) => require.resolve('@expo-google-fonts/mukta/' + file);
 const LOGO = readFileSync(fileURLToPath(new URL('./assets/logo.svg', import.meta.url)), 'utf8');
 const LOGO_WIDTH = Number(/viewBox="0 0 (\d+)/.exec(LOGO)[1]);
 const LOGO_SHAPES = [...LOGO.matchAll(/<path[^>]*?fill="(#[0-9a-f]{6})"[^>]*?\sd="([^"]+)"/gi)].map(([, fill, d]) => ({ fill, d }));
-const C = { maroon: '#5e1224', ink: '#2b1a17', soft: '#6d5a52', line: '#dccfb4', gold: '#80591a', paper: '#fbf7ee' };
+const C = { maroon: '#111111', ink: '#111111', soft: '#5f5f5f', line: '#dddddd', gold: '#a15c00', paper: '#f6f6f6' };
 const date = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 /** Returns a Promise<Buffer>. `q` is a stored quotation; `shop` has name, address, phone, hours, site. */

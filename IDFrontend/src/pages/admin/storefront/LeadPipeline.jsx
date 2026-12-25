@@ -46,7 +46,7 @@ export default function LeadPipeline({ isAdmin }) {
   const s = useLoad(() => api.post(BASE + '/leads/list', filter), JSON.stringify(filter)), d = s.data, set = (c) => setFilter({ ...filter, page: 1, ...c });
   const all = Object.values(d?.counts || {}).reduce((a, b) => a + b, 0), lead = d?.leads.find((l) => l.id === open);
   return (
-    <PageContainer title="Leads" breadcrumb={['Workspace', 'Sales']} actions={<Button variant="contained" onClick={() => setAdding(true)}>Add a lead</Button>}>
+    <PageContainer title="Lead follow-up" breadcrumb={['Workspace', 'Shop tools']} actions={<Button variant="contained" onClick={() => setAdding(true)}>Add a lead</Button>}>
       <SurfaceCard sx={{ p: { xs: 2, md: 3 } }}><Stack sx={{ gap: 2 }}><Loading state={s}>
         {d?.dueCount > 0 && <Alert severity="warning" action={<Button onClick={() => set({ due: true, stage: '' })}>Show</Button>}>{d.dueCount} {d.dueCount === 1 ? 'reminder is' : 'reminders are'} due.</Alert>}
         <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}><Chip label={`All ${all}`} variant={filter.stage || filter.due ? 'outlined' : 'filled'} onClick={() => set({ stage: '', due: false })} /><Chip label="Due by tomorrow" variant={filter.due ? 'filled' : 'outlined'} onClick={() => set({ due: !filter.due, stage: '' })} />{Object.entries(d?.stages || {}).map(([k, l]) => <Chip key={k} label={`${l} ${d.counts[k]}`} color={COLOR[k] || 'default'} variant={filter.stage === k ? 'filled' : 'outlined'} onClick={() => set({ stage: k, due: false })} />)}</Stack>

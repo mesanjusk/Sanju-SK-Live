@@ -1,12 +1,12 @@
 export const workspaceTabs=['calendar','calendar-artwork-review','wedding-pdfs','einvite','unified','media-maintenance'];
 export const groups=[
- ['Workspace',['overview','marketing','analytics']],
- ['Sales & operations',['leads','quotations','cart-orders','orders','customers','inbox']],
- ['Shop front',['store-settings','store-products','store-photos','store-prices']],
+ ['Workspace',['overview','analytics']],
+ ['Sales & operations',['orders','cart-orders','customers','leads','inbox']],
  ['Catalogue',['media-library','listings','videos','categories','subcategories','titles','prices','religions','banners']],
  ['Finance',['payments']],
  ['Design studios',['design-studio','artwork-studio','templates','calendar','calendar-artwork-review','wedding-pdfs','einvite']],
  ['Administration',['users','whatsapp-bot','confis','unified','media-maintenance']],
+ ['Shop tools',['price-approval','lead-follow-up','quotations','marketing','store-products','store-photos','store-prices','store-settings']],
 ];
 export const roleLabels={admin:'Administrator',manager:'Manager',designer:'Designer',production:'Production',staff:'Production staff',sales:'Sales',accounts:'Accounts',viewer:'User (read-only)'};
 // The server enforces designs.edit / media.manage (IDBackend/platform/permissions.js);

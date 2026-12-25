@@ -451,8 +451,6 @@ export async function confirmCart(db, { guest, catalog, quote, input }) {
 
   if (input?.mobile || input?.name) await registerCustomer(db, { guest, input });
   const customer = await customerOf(db, guest);
-  // Without a number we could never answer, so the request would be lost.
-  if (!customer?.mobile) throw new CartInputError('Enter your name and mobile number so we can send you the final price.');
   const delivery = cleanDelivery(input?.delivery);
 
   const rows = await db.collection(CART_ITEMS).find({ ...ownerFilter(guest), status: 'in_cart' }).sort({ createdAt: 1 }).limit(MAX_CART_LINES).toArray();
@@ -502,14 +500,15 @@ const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFr
 
 /** The WhatsApp message the customer sends after confirming; the order is already saved. */
 export function cartWhatsappText(order) {
-  const out = ['Hello SANJU SK Digital, I sent request ' + order.orderNumber + ' on sanjusk.in. Please share the final quotation and delivery details.'];
+  const out = ['Hello SK Digital, I confirmed order ' + order.orderNumber + ' on sanjusk.in.'];
   order.lines.forEach((l, i) => {
     const size = l.options.width ? ` (${l.options.width} x ${l.options.height} ${l.options.sizeUnit})` : '';
     const extras = l.addons?.length ? ` [${l.addons.join('; ')}]` : '';
     out.push(`${i + 1}. ${l.title}${size}${extras} x ${l.options.qty}` + (l.priceOnRequest ? ' (price to confirm)' : ' ' + rupees(l.estimate)));
   });
-  if (order.estimate) out.push('Website estimate: ' + rupees(order.estimate) + (order.needsQuote ? ' + items to quote' : ''));
-  if (order.weddingDate) out.push('Wedding date: ' + order.weddingDate);
-  if (order.delivery?.city || order.delivery?.method) out.push('Delivery: ' + (order.delivery.method === 'delivery' ? order.delivery.city + ' ' + order.delivery.pincode : 'I will collect from the showroom'));
+  if (order.estimate) out.push('Estimate: ' + rupees(order.estimate) + (order.needsQuote ? ' + items to quote' : ''));
+  // Where the customer sees the final price, approves it and follows the work.
+  const status = orderLink(order);
+  if (status) out.push('Order status: https://www.sanjusk.in' + status);
   return out.join('\n');
 }

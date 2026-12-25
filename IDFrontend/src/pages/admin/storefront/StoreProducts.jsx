@@ -97,7 +97,7 @@ export default function StoreProducts({ canPublish, onNavigate }) {
   const loadUndo = async () => { try { setUndo((await api.get(BASE + '/batches')).data.batches); } catch (e) { setNote(errorText(e)); } };
   const done = (text) => { setEdit(''); setBulk(false); setPicked([]); setNote(text); s.reload(); };
   return (
-    <PageContainer title="Shop catalogue" breadcrumb={['Workspace', 'Shop front']} actions={<Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}><Button variant="contained" onClick={() => onNavigate('store-photos')}>Add photos in bulk</Button><Button onClick={() => onNavigate('store-prices')}>Price check</Button><Button onClick={loadUndo}>Recent changes</Button></Stack>}>
+    <PageContainer title="Shop catalogue" breadcrumb={['Workspace', 'Shop tools']} actions={<Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}><Button variant="contained" onClick={() => onNavigate('store-photos')}>Add photos in bulk</Button><Button onClick={() => onNavigate('store-prices')}>Price check</Button><Button onClick={loadUndo}>Recent changes</Button></Stack>}>
       <SurfaceCard sx={{ p: { xs: 2, md: 3 } }}><Stack sx={{ gap: 2 }}>
         <Typography color="text.secondary">Products and prices come from MIS. Here you add what the website needs: photos, names, details and what to show.</Typography>
         {note && <Alert severity="success" onClose={() => setNote('')}>{note}</Alert>}

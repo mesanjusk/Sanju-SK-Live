@@ -109,7 +109,7 @@ export async function updateCartOrder(db, { orderUuid, input, finance, actor }) 
   const order = await findOrder(db, orderUuid);
   if (stageOf(order) !== from) throw new CartOrderConflict('Someone else has just changed this order. It has been reloaded.');
   // Requests made before prices were tracked here (no `journey`) can still move freely.
-  if (PRODUCTION.has(stage) && stage !== from && order.journey && !isConfirmed(order)) throw new CartOrderInputError('Confirm the order first: set the final price and record the customer’s approval.');
+  if (PRODUCTION.has(stage) && stage !== from && order.journey && !isConfirmed(order)) throw new CartOrderInputError('Open this order in “Price approval” first: set the final price and confirm the order.');
   const at = new Date();
   const { matchedCount } = await db.collection(ORDERS).updateOne(
     { orderUuid: order.orderUuid, stage: stageFilter(from) },

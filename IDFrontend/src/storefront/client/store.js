@@ -2,21 +2,14 @@
 // compare list and recently viewed cards. The server keeps the real shortlist;
 // the copy here makes hearts instant and works through a bad connection.
 import { useSyncExternalStore } from 'react';
-import { readGuestToken, writeGuestToken } from '../../studio/customerModel.mjs';
+import { browserToken } from '../../components/store/shopApi';
 import { trackAnalyticsEvent } from '../../hooks/analytics.js';
 import { api } from './http.js';
 
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } };
 
-let pending = null;
-export async function guestToken() {
-  const have = readGuestToken();
-  if (have) return have;
-  pending ??= api('/api/platform/guest-session', { method: 'POST', body: {} }).then((r) => { writeGuestToken(r.token); return r.token; }).finally(() => { pending = null; });
-  return pending;
-}
-export const mine = async (path, options = {}) => api(path, { ...options, headers: { ...options.headers, 'X-SK-Guest': await guestToken() } });
+export const mine = async (path, options = {}) => api(path, { ...options, headers: { ...options.headers, 'X-SK-Guest': await browserToken() } });
 
 // ---- tiny shared lists -------------------------------------------------------------
 function createList(key, max) {
@@ -43,22 +36,6 @@ export async function toggleSaved(id, list = '') {
     throw error;
   }
   return on;
-}
-
-// ---- cart -----------------------------------------------------------------------------
-// The same counter key and event as the older cart screens.
-const COUNT = 'sk-cart-count', CHANGED = 'sk-cart-changed';
-const cartCount = () => { try { return Math.max(0, Number(localStorage.getItem(COUNT)) || 0); } catch { return 0; } };
-export const useCartCount = () => useSyncExternalStore((fn) => { window.addEventListener(CHANGED, fn); window.addEventListener('storage', fn); return () => { window.removeEventListener(CHANGED, fn); window.removeEventListener('storage', fn); }; }, cartCount, () => 0);
-export function setCartCount(n) {
-  try { localStorage.setItem(COUNT, String(n)); } catch { /* private mode */ }
-  window.dispatchEvent(new CustomEvent(CHANGED, { detail: n }));
-}
-export async function addToCart(body) {
-  const line = await mine('/api/shop/cart/items', { method: 'POST', body });
-  setCartCount(cartCount() + 1);
-  trackAnalyticsEvent('cart_add', { productId: body.productUuid });
-  return line;
 }
 
 /** The phone's own share sheet, or copy the link. Returns 'shared', 'copied' or ''. */

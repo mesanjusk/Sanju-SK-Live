@@ -2,13 +2,13 @@
    Desktop: top bar, tool rail, side panel, selection toolbar over the canvas,
    pages and zoom below it. Phones: top bar, canvas, panel as a sheet, bottom
    tool bar that turns into selection tools while something is selected. */
-.sk-ed{position:fixed;inset:0;z-index:1100;display:grid;background:#ece3d3;color:var(--sk-ink,#111);
-  --sk-red:#5e1224;--sk-ink:#2b1a17;--sk-soft:#f4ead8;--sk-muted:#6a574f;--sk-sel:#8b5a14;font-family:Mukta,system-ui,sans-serif;
+.sk-ed{position:fixed;inset:0;z-index:1100;display:grid;background:#ebecf0;color:var(--sk-ink,#111);
+  --sk-red:#e60023;--sk-ink:#111;--sk-soft:#f1f2f4;--sk-muted:#5f5f5f;--sk-sel:#8b3dff;
   grid-template-columns:72px auto minmax(0,1fr);grid-template-rows:56px 52px minmax(0,1fr) auto;
   grid-template-areas:"top top top" "rail panel ctx" "rail panel canvas" "rail panel foot";}
 .sk-ed.is-loading{display:block;padding:72px 24px;}
 .sk-ed-top{grid-area:top;display:flex;align-items:center;gap:10px;padding:0 14px;color:#fff;
-  background:#5e1224;}
+  background:linear-gradient(90deg,#ad081b,#b16a0e);}
 .sk-ed-back{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;color:#fff!important;font-weight:600;}
 .sk-ed-back:hover{background:rgba(255,255,255,.15);}
 .sk-ed-history{display:flex;gap:2px;}
@@ -19,11 +19,11 @@
 .sk-ed-save{flex:0 0 auto;min-height:38px;padding:0 22px;border-radius:10px;border:0;background:#fff;color:#111;font-weight:700;font-size:15px;cursor:pointer;}
 .sk-ed-save:disabled{opacity:.7;}
 
-.sk-ed-rail{grid-area:rail;display:flex;flex-direction:column;gap:4px;padding:10px 6px;background:#3e0a17;overflow-y:auto;}
-.sk-ed-rail>button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 2px;border-radius:10px;border:0;background:none;color:#ecd9c8;font-size:11px;font-weight:600;cursor:pointer;}
+.sk-ed-rail{grid-area:rail;display:flex;flex-direction:column;gap:4px;padding:10px 6px;background:#18191b;overflow-y:auto;}
+.sk-ed-rail>button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 2px;border-radius:10px;border:0;background:none;color:#c9cbd1;font-size:11px;font-weight:600;cursor:pointer;}
 .sk-ed-rail>button svg{font-size:19px;}
-.sk-ed-rail>button:hover{color:#fff;background:#5e1224;}
-.sk-ed-rail>button.is-active{color:#fff;background:#7a2237;}
+.sk-ed-rail>button:hover{color:#fff;background:#25262a;}
+.sk-ed-rail>button.is-active{color:#fff;background:#2c2d31;}
 
 .sk-ed-panel{grid-area:panel;width:340px;display:flex;flex-direction:column;min-height:0;background:#fff;box-shadow:1px 0 0 #dcdde2;}
 .sk-ed-panel-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px;}

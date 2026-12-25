@@ -6,19 +6,16 @@ import {
 } from '@mui/material';
 import api from '../../api';
 import { PageContainer, SurfaceCard } from '../../components/admin/AdminUiKit';
-import { dayText } from './storefront/kit';
 import { FONTS } from '../../studio/fonts.mjs';
 import { PrintPage } from '../../studio/print/PrintPage.jsx';
 import { usePageAspect } from '../../studio/print/usePageAspect.js';
 import { usePreviewFonts } from '../../studio/print/usePreviewFonts.js';
-import CartJourney from './CartJourney';
-import PrintFile from './PrintFile';
-import { PRODUCTION_STAGES, STAGES, designOf, isConfirmed, downloadUrl, lineDetails, stageLabel, whatsappLink, wordingText } from './cartOrderModel.mjs';
+import { STAGES, designOf, downloadUrl, lineDetails, stageLabel, whatsappLink, wordingText } from './cartOrderModel.mjs';
 import '../../studio/print/print-studio.css';
 
 // Orders customers confirmed from the website cart, with the exact design they made.
 const BASE = '/api/workspace/cart-orders';
-const STAGE_COLOR = { new: 'error', old_design: 'warning', ready_for_print: 'primary', post_print: 'primary', fitting: 'primary', hold: 'warning', designing: 'warning', proof_sent: 'info', printing: 'primary', ready: 'success', delivered: 'default', cancelled: 'default' };
+const STAGE_COLOR = { new: 'error', designing: 'warning', proof_sent: 'info', printing: 'primary', ready: 'success', delivered: 'default', cancelled: 'default' };
 const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 const when = (value) => (value ? dateTime.format(new Date(value)) : '—');
 const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -66,7 +63,7 @@ function CartOrderList({ version, onOpen }) {
   const total = data ? Object.values(data.counts).reduce((a, b) => a + b, 0) : 0;
   const priced = data?.orders.some((o) => o.estimate !== undefined);
   return (
-    <PageContainer title="Website requests and orders" breadcrumb={['Workspace', 'Sales & operations']}
+    <PageContainer title="Website cart orders" breadcrumb={['Workspace', 'Sales & operations']}
       actions={<Button onClick={() => load()} disabled={loading}>Refresh</Button>}>
       <SurfaceCard sx={{ p: { xs: 2, md: 3 } }}>
         <Stack sx={{ gap: 2 }}>
@@ -96,7 +93,7 @@ function CartOrderList({ version, onOpen }) {
                   <TableCell>{o.lines.map((l, i) => <Typography key={i} variant="body2">{l.title}{l.qty ? ' x ' + l.qty : ''}
                     {l.pages > 0 && <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}> · design{l.pages > 1 ? `, ${l.pages} pages` : ''}{l.photos ? `, ${l.photos} photo${l.photos > 1 ? 's' : ''}` : ''}</Typography>}</Typography>)}</TableCell>
                   {priced && <TableCell>{price(o)}</TableCell>}
-                  <TableCell><StageChip stage={o.stage} /><Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{o.journeyLabel}</Typography></TableCell>
+                  <TableCell><StageChip stage={o.stage} /></TableCell>
                 </TableRow>))}</TableBody>
             </Table>
           </TableContainer>}
@@ -143,14 +140,10 @@ function CartOrder({ orderUuid, onBack, onChanged }) {
                 : <Typography sx={{ color: 'text.secondary' }}>The customer did not leave a mobile number. Match the order number with your WhatsApp messages.</Typography>}
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>Ordered {when(order.createdAt)}</Typography>
               {order.estimate !== undefined && <Typography>Estimate: {price(order)}</Typography>}
-              {order.weddingDate && <Typography>Wedding date: {dayText(order.weddingDate)}</Typography>}
-              {order.neededBy && <Typography>Needed by: {dayText(order.neededBy)}</Typography>}
-              {order.delivery && <Typography sx={{ whiteSpace: 'pre-wrap' }}>{order.delivery.method === 'delivery' ? `Deliver to: ${order.delivery.address}, ${order.delivery.city} ${order.delivery.pincode}` : 'Customer will collect'}</Typography>}
               {order.notes && <Typography sx={{ whiteSpace: 'pre-wrap' }}>Order note: {order.notes}</Typography>}
               {wa && <Button variant="contained" color="success" href={wa} target="_blank" rel="noopener noreferrer">WhatsApp customer</Button>}
             </Stack>
           </SurfaceCard>
-          <CartJourney key={order.journey + order.finalPaise + order.promisedOn} order={order} finance={order.canCancel} reload={load} onSaved={(data) => { setOrder(data); onChanged(); }} />
           <Progress order={order} reload={load} onSaved={(data) => { setOrder(data); onChanged(); }} />
         </Stack>
       </Box>
@@ -164,7 +157,7 @@ function Progress({ order, onSaved, reload }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => setStage(order.stage), [order.stage]);
-  const locked = (key) => key !== order.stage && (!order.canCancel && [key, order.stage].includes('cancelled') || PRODUCTION_STAGES.includes(key) && !isConfirmed(order));
+  const locked = (key) => key !== order.stage && !order.canCancel && [key, order.stage].includes('cancelled');
   async function save() {
     if (stage === 'cancelled' && order.stage !== 'cancelled' && !window.confirm(`Cancel order ${order.orderNumber}?`)) return;
     setBusy(true); setError('');
@@ -183,7 +176,6 @@ function Progress({ order, onSaved, reload }) {
         <TextField select size="small" label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
           {STAGES.map(([key, label]) => <MenuItem key={key} value={key} disabled={locked(key)}>{label}</MenuItem>)}
         </TextField>
-        {!isConfirmed(order) && <Typography variant="body2" color="text.secondary">Printing steps open after the order is confirmed.</Typography>}
         <TextField size="small" label="Note for the team (optional)" multiline minRows={2} value={note} onChange={(e) => setNote(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} />
         {error && <Alert severity="warning">{error}</Alert>}
         <Button variant="contained" onClick={save} disabled={busy || (stage === order.stage && !note.trim())}>Save</Button>
@@ -221,8 +213,7 @@ function Design({ design, line }) {
   const fonts = useMemo(() => FONTS.filter((f) => f.script === (doc.language === 'en' ? 'latin' : 'devanagari')).map((f) => f.family), [doc.language]);
   usePreviewFonts(fonts);
   const photos = useMemo(() => Object.fromEntries(line.photos.map((p) => [p.assetUuid, p])), [line.photos]);
-  const fontOf = useCallback((b) => (fonts.includes(b?.font) ? b.font : fonts[0]), [fonts]);
-  const page = { doc, images: line.images, photos, aspect, fontOf };
+  const page = { doc, images: line.images, photos, aspect, fontOf: (b) => (fonts.includes(b?.font) ? b.font : fonts[0]) };
   const copy = async () => {
     try { await navigator.clipboard.writeText(wordingText(design)); setCopied('Copied'); } catch { setCopied('Select the text to copy it'); }
   };
@@ -242,7 +233,6 @@ function Design({ design, line }) {
         <Typography lang={doc.language} sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{w.text}</Typography></Box>)}
     </Box>}
     {design.notes && <Alert severity="info" sx={{ whiteSpace: 'pre-wrap' }}><strong>Note for the designer:</strong> {design.notes}</Alert>}
-    <PrintFile line={line} page={page} onFixAspect={(i) => setOpen(i.page)} />
     {line.photos.length > 0 && <Box>
       <Typography gutterBottom sx={{ fontWeight: 600 }}>Customer photos</Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>{line.photos.map((p, i) => (

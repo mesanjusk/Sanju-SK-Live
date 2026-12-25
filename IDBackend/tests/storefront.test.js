@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { fixtureCatalogue, find, quote } from './helpers/storefrontFixture.js';
 import { applyPriceDecisions, inspectPrices, priceFingerprint, priceReportCsv, reviewState, toCsv } from '../platform/storefront/priceCheck.js';
 import { buildView, catalogueQuery, findProduct, isOpen, productDetail } from '../platform/storefront/view.js';
-import { homeData } from '../platform/storefront/home.js';
 import { defaultSettings, mergeSettings, parseSettings } from '../platform/storefront/settings.js';
 import { bestDiscount, cartQuote, estimate } from '../platform/storefront/estimate.js';
 import { mulDiv, percentOf, toPaise } from '../platform/storefront/money.js';
@@ -97,22 +96,13 @@ test('catalogue: photographed cards lead, filters come from real values, numbers
 
 test('product addresses: descriptive, permanent, and every older form still resolves', () => {
   const { view } = shop(), i = item(view, 'SK (M) 508');
-  assert.match(i.slug, /^sk-m-508-wedding-card-[0-9a-f]{8}$/);
+  assert.match(i.slug, /^sk-m-508-[0-9a-f]{8}$/);
   for (const key of [i.slug, i.productUuid, 'an-older-name-' + i.productUuid.slice(0, 8)]) assert.equal(findProduct(view, key), i, key);
   assert.equal(findProduct(view, 'visiting-card-matt'), item(view, 'Visiting card Matt'));
   assert.equal(findProduct(view, '../etc'), null);
   const d = productDetail(view, i);
   assert.ok(d.similar.length && d.budget.every((b) => Math.abs(b.price - 7.7) <= 2));
   assert.equal(JSON.stringify(d).includes('originalPrice'), false); // supplier cost never leaves
-});
-
-test('home page leaves out sections with nothing real to show', () => {
-  const { view } = shop(), keys = homeData({ view, settings }).sections.map((s) => s.key);
-  assert.deepEqual(keys, ['budget', 'samples', 'digital', 'packages', 'services', 'how', 'showroom', 'faq']);
-  const full = shop({ stats: new Map(view.items.map((i) => [i.productUuid, { views: 1, saves: 0, orders: 2 }])) });
-  assert.ok(!homeData({ view: full.view, settings }).sections.some((s) => s.key === 'bestsellers')); // only 2 have photos
-  const off = parseSettings({ sections: [{ key: 'faq', enabled: true, title: 'Q' }, { key: 'budget', enabled: false }] });
-  assert.deepEqual(homeData({ view, settings: off }).sections.map((s) => [s.key, s.title]), [['faq', 'Q']]);
 });
 
 test('estimates add up in whole paise and ignore prices from the browser', () => {
@@ -141,15 +131,12 @@ test('estimates add up in whole paise and ignore prices from the browser', () =>
 
 test('settings refuse invented or broken content', () => {
   for (const [bad, why] of [
-    [{ reviews: [{ text: 'Best shop!', rating: 5 }] }, /review needs/], [{ whatsapp: '123' }, /WhatsApp/], [{ hero: { title: 'x', imageUrl: 'https://evil.example/x.jpg' } }, /media library/],
-    [{ announcement: { text: 'x', link: 'javascript:alert(1)' } }, /Links/], [{ analytics: { ga4: '"><script>' } }, /Google Analytics/], [{ locations: [{ name: 'Nagpur', text: 'Short', active: true }] }, /200 characters/],
-    [{ budgets: [{ label: 'x', min: 20, max: 10 }] }, /budget/i], [{ charges: [{ label: 'A', type: 'per_piece', rate: 1.5 }] }, /Rate of A/], [{ packages: [{ name: 'A' }, { name: 'a' }] }, /same name/],
+    [{ whatsapp: '123' }, /WhatsApp/], [{ analytics: { ga4: '"><script>' } }, /Google Analytics/], [{ locations: [{ name: 'Nagpur', text: 'Short', active: true }] }, /200 characters/],
+    [{ charges: [{ label: 'A', type: 'per_piece', rate: 1.5 }] }, /Rate of A/], [{ packages: [{ name: 'A' }, { name: 'a' }] }, /same name/],
   ]) assert.throws(() => parseSettings(bad), why);
   assert.equal(parseSettings({ whatsapp: '+91 93723 33633' }).whatsapp, '919372333633');
-  assert.deepEqual(defaultSettings().reviews, []); // no reviews until real ones are added
   assert.ok(defaultSettings().packages.every((p) => p.pricePaise === null) && defaultSettings().charges.every((c) => c.rate === null)); // no invented prices
-  const later = mergeSettings({ sections: [{ key: 'faq', title: 'Q', text: '', enabled: true }] });
-  assert.deepEqual([later.sections[0].key, later.sections.find((s) => s.key === 'budget').enabled], ['faq', false]);
+  assert.equal(mergeSettings({ whatsapp: '911234567890' }).policy.holdSuspiciousPrices, true); // options added later get their default
 });
 
 test('photo file names find their card, and unclear names are left alone', () => {

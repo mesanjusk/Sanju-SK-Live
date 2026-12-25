@@ -3,17 +3,17 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Alert, Box, Button, Chip, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material';
-import { PrintPage } from '../../studio/print/PrintPage.jsx';
-import { CheckList, usePrintCheck } from '../../studio/print/PrintCheck.jsx';
-import { BLEED_MM, sizeMm } from '../../studio/print/printCheck.mjs';
-import { fieldSetOf } from '../../studio/print/printFields.mjs';
+import { PrintPage } from '../../../studio/print/PrintPage.jsx';
+import { CheckList, usePrintCheck } from '../../../studio/print/PrintCheck.jsx';
+import { BLEED_MM, sizeMm } from '../../../studio/print/printCheck.mjs';
+import { fieldSetOf } from '../../../studio/print/printFields.mjs';
 
 const MARK = 6; // room outside the bleed for cut marks
 export default function PrintFile({ line, page, onFixAspect }) {
   const ordered = useMemo(() => sizeMm(line.options), [line.options]);
   const [typed, setTyped] = useState({ w: '', h: '' }), [background, setBackground] = useState(false), [printing, setPrinting] = useState(false);
   const size = ordered || sizeMm(null, { w: Number(typed.w), h: Number(typed.h) });
-  const fieldSet = fieldSetOf(line.kind);
+  const fieldSet = fieldSetOf(line.kind, true);
   const [measure, check, again] = usePrintCheck({ ...page, size, fieldSet });
   const clear = Boolean(size && check?.clear), draft = !clear;
   const print = async () => {

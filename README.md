@@ -28,7 +28,7 @@ Use a separate test database, never the live one.
 
 Render builds from `main` using `render.yaml`. More detail is in `docs/` and `IDBackend/docs/`.
 
-The shop front, its staff screens and the release checklist are described in `docs/shop-front.md`.
+The newer shop pages, their staff screens and the release steps are described in `docs/shop-front.md`.
 
 ## WhatsApp security
 

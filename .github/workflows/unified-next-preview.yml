@@ -51,10 +51,11 @@ jobs:
           for i in $(seq 1 40); do if curl --fail --silent http://127.0.0.1:3100/robots.txt > /dev/null; then break; fi; sleep 1; done
           grep -q 'sanjusk-unified' <<< "$(curl --fail --silent http://127.0.0.1:3100/api/health)"
           grep -q 'SK Digital' <<< "$(curl --fail --silent http://127.0.0.1:3100/)"
-          # Old addresses move for good, and unknown ones are real 404s.
-          for pair in '/nope 404' '/shop 308' '/categories/trophy 308' '/home1 308' '/favorites 307' '/contact 200' '/wedding-cards-in-gondia 200' '/cart 200' '/login 200'; do
-            set -- $pair; test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3100$1")" = "$2" || { echo "$1 did not answer $2"; exit 1; }
+          # Existing addresses answer as before, and each newer page has its own.
+          for path in / /catalogue /cart /contact /login /shop/wedding-cards /wedding-packages /shortlist /wedding-card-printing-gondia /digital-wedding-invitations; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3100$path")" = 200 || { echo "$path did not open"; exit 1; }
           done
+          grep -q 'Wedding Card Printing in Gondia' <<< "$(curl --fail --silent http://127.0.0.1:3100/wedding-card-printing-gondia)"
           grep -q 'Personalised calendars' <<< "$(curl --fail --silent http://127.0.0.1:3100/calendar)"
           grep -qi 'invitation' <<< "$(curl --fail --silent http://127.0.0.1:3100/invitations)"
           grep -q 'Disallow: /' <<< "$(curl --fail --silent http://127.0.0.1:3100/robots.txt)"

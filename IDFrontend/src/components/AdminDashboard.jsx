@@ -37,6 +37,7 @@ import UserManager from '../pages/admin/UserManager';
 import ReligionManager from '../pages/admin/ReligionManager';
 import ConfiManager from '../pages/admin/ConfiManager';
 import WhatsAppBotManager from '../pages/admin/WhatsAppBotManager';
+import LeadsManager from '../pages/admin/LeadsManager';
 import InboxManager from '../pages/admin/InboxManager';
 import VideoManager from '../pages/admin/VideoManager';
 import OrdersManager from '../pages/admin/OrdersManager';
@@ -53,13 +54,14 @@ import WorkspaceOverview from './admin/WorkspaceOverview';
 const MediaLibrary = lazy(() => import('../pages/admin/MediaLibrary'));
 const DesignStudio = lazy(() => import('../studio/DesignStudio'));
 const CartOrders = lazy(() => import('../pages/admin/CartOrders'));
+const PriceApproval = lazy(() => import('../pages/admin/storefront/PriceApproval'));
+const LeadPipeline = lazy(() => import('../pages/admin/storefront/LeadPipeline'));
+const Quotations = lazy(() => import('../pages/admin/storefront/Quotations'));
+const Marketing = lazy(() => import('../pages/admin/storefront/Marketing'));
 const StoreProducts = lazy(() => import('../pages/admin/storefront/StoreProducts'));
 const PhotoUpload = lazy(() => import('../pages/admin/storefront/PhotoUpload'));
 const PriceCheck = lazy(() => import('../pages/admin/storefront/PriceCheck'));
 const StoreSettings = lazy(() => import('../pages/admin/storefront/StoreSettings'));
-const LeadPipeline = lazy(() => import('../pages/admin/storefront/LeadPipeline'));
-const Quotations = lazy(() => import('../pages/admin/storefront/Quotations'));
-const Marketing = lazy(() => import('../pages/admin/storefront/Marketing'));
 const CustomerOrders = lazy(() => import('../pages/admin/CustomerOrders'));
 
 const WorkspacePayments = lazy(() => import('../pages/admin/WorkspacePayments'));
@@ -71,11 +73,10 @@ const ROLE_COLORS = { admin: 'error', manager: 'warning', staff: 'primary', sale
 
 const theme = createTheme({
   palette: {
-    primary: { main: '#6d1a2e', light: '#f6e6e2', dark: '#3e0a17' },
-    background: { default: '#faf7f1' },
+    primary: { main: '#6650a4', light: '#eee8fa', dark: '#433174' },
+    background: { default: '#f7f7fa' },
   },
-  shape: { borderRadius: 8 },
-  typography: { button: { textTransform: 'none', fontWeight: 600 } },
+  shape: { borderRadius: 12 },
   components: {
     MuiButton: { defaultProps: { disableElevation: true } },
     MuiDrawer: {
@@ -89,17 +90,11 @@ const theme = createTheme({
 // All nav items with required permission key
 const ALL_NAV = [
   { key: 'overview',      label: 'Dashboard',     Icon: DashboardIcon,       permission: 'canViewDashboard' },
-  { key: 'marketing',     label: 'Marketing',     Icon: BarChartIcon,        permission: 'canViewAnalytics' },
-  { key: 'analytics',     label: 'Website activity',     Icon: BarChartIcon,        permission: 'canViewAnalytics' },
+  { key: 'analytics',     label: 'Analytics',     Icon: BarChartIcon,        permission: 'canViewAnalytics' },
   { key: 'customers',     label: 'Customers',            Icon: PeopleIcon,      permission: 'canManageOrders' },
   { key: 'orders',        label: 'Orders & production', Icon: AttachMoneyIcon, permission: 'canManageOrders' },
-  { key: 'cart-orders',   label: 'Website requests', Icon: ShoppingCartIcon, permission: 'canManageOrders' },
+  { key: 'cart-orders',   label: 'Website cart orders', Icon: ShoppingCartIcon, permission: 'canManageOrders' },
   { key: 'leads',         label: 'Leads',         Icon: LeaderboardIcon,     permission: 'canManageLeads' },
-  { key: 'quotations',    label: 'Quotations',    Icon: AttachMoneyIcon,     permission: 'canManageOrders' },
-  { key: 'store-settings', label: 'Shop settings', Icon: SettingsIcon,       permission: 'canManageSettings' },
-  { key: 'store-products', label: 'Shop catalogue', Icon: Inventory2Icon,    permission: 'canManageProducts' },
-  { key: 'store-photos',  label: 'Add photos in bulk', Icon: ImageIcon,      permission: 'canManageProducts' },
-  { key: 'store-prices',  label: 'Price check',   Icon: LabelIcon,           permission: 'canManageProducts' },
   { key: 'inbox',         label: 'WA Inbox',      Icon: InboxIcon,           permission: 'canManageWhatsApp' },
   { key: 'calendar', label: 'SK Calendar', Icon: Inventory2Icon, permission: 'canManageUsers' },
   ...(EMBEDDED_ADMIN ? [{ key: 'calendar-artwork-review', label: 'Calendar artwork review', Icon: ImageIcon, permission: 'canReviewCalendarArtwork' }] : []),
@@ -124,6 +119,14 @@ const ALL_NAV = [
   { key: 'whatsapp-bot',  label: 'WhatsApp Bot',  Icon: WhatsAppIcon,        permission: 'canManageWhatsApp' },
   { key: 'users',         label: 'Users',         Icon: PeopleIcon,          permission: 'canManageUsers' },
   { key: 'confis',        label: 'Settings',      Icon: SettingsIcon,        permission: 'canManageSettings' },
+  { key: 'price-approval', label: 'Price approval', Icon: ShoppingCartIcon,  permission: 'canManageOrders' },
+  { key: 'lead-follow-up', label: 'Lead follow-up', Icon: LeaderboardIcon,   permission: 'canManageLeads' },
+  { key: 'quotations',    label: 'Quotations',    Icon: AttachMoneyIcon,     permission: 'canManageOrders' },
+  { key: 'marketing',     label: 'Marketing',     Icon: BarChartIcon,        permission: 'canViewAnalytics' },
+  { key: 'store-products', label: 'Shop catalogue', Icon: Inventory2Icon,    permission: 'canManageProducts' },
+  { key: 'store-photos',  label: 'Add photos in bulk', Icon: ImageIcon,      permission: 'canManageProducts' },
+  { key: 'store-prices',  label: 'Price check',   Icon: LabelIcon,           permission: 'canManageProducts' },
+  { key: 'store-settings', label: 'Shop settings', Icon: SettingsIcon,       permission: 'canManageSettings' },
 ];
 
 export default function AdminDashboard() {
@@ -174,6 +177,20 @@ export default function AdminDashboard() {
 
   const drawerWidth = isMobile ? DRAWER_WIDTH : (collapsed ? MINI_WIDTH : DRAWER_WIDTH);
 
+  // Newer tools, in their own menu group.
+  const shopTool = (key) => {
+    switch (key) {
+      case 'price-approval': return <PriceApproval />;
+      case 'lead-follow-up': return <LeadPipeline isAdmin={userRole === 'admin'} />;
+      case 'quotations':    return <Quotations />;
+      case 'marketing':     return <Marketing onNavigate={handleTab} />;
+      case 'store-products': return <StoreProducts onNavigate={handleTab} canPublish={userRole === 'admin' || permissions?.canManageProducts === true} />;
+      case 'store-photos':  return <PhotoUpload onNavigate={handleTab} />;
+      case 'store-prices':  return <PriceCheck />;
+      case 'store-settings': return <StoreSettings />;
+      default: return null;
+    }
+  };
   const renderContent = () => {
     if(!session||!NAV.some(n=>n.key===activeTab))return null;
     switch (activeTab) {
@@ -182,13 +199,7 @@ export default function AdminDashboard() {
       case 'customers':     return <Suspense fallback={<CircularProgress size={24} aria-label="Loading customer history" />}><CustomerOrders /></Suspense>;
       case 'cart-orders':   return <Suspense fallback={<CircularProgress size={24} aria-label="Loading cart orders" />}><CartOrders /></Suspense>;
       case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager canFinance={canManageFinance(session)} /></PageContainer>;
-      case 'leads':         return <LeadPipeline isAdmin={userRole === 'admin'} />;
-      case 'quotations':    return <Quotations />;
-      case 'marketing':     return <Marketing onNavigate={handleTab} />;
-      case 'store-settings': return <StoreSettings />;
-      case 'store-products': return <StoreProducts onNavigate={handleTab} canPublish={userRole === 'admin' || permissions?.canManageProducts === true} />;
-      case 'store-photos':  return <PhotoUpload onNavigate={handleTab} />;
-      case 'store-prices':  return <PriceCheck />;
+      case 'leads':         return <PageContainer title="Leads" breadcrumb={['Admin', 'Leads']}><LeadsManager /></PageContainer>;
       case 'calendar-artwork-review': return <AdminWorkspaceFrame key="calendarReview" workspace="calendarReview" />;
       case 'calendar':      return EMBEDDED_ADMIN ? <AdminWorkspaceFrame key="calendar" workspace="calendar" /> : <CalendarWorkspace />;
       case 'wedding-pdfs':  return EMBEDDED_ADMIN && <AdminWorkspaceFrame key="weddingPdf" workspace="weddingPdf" />;
@@ -211,7 +222,7 @@ export default function AdminDashboard() {
       case 'religions':     return <ReligionManager />;
       case 'whatsapp-bot':  return <WhatsAppBotManager />;
       case 'inbox':         return <PageContainer title="WhatsApp Inbox" breadcrumb={['Admin', 'Inbox']}><InboxManager /></PageContainer>;
-      default:              return null;
+      default:              return <Suspense fallback={<CircularProgress size={24} aria-label="Loading" />}>{shopTool(activeTab)}</Suspense>;
     }
   };
 
@@ -393,7 +404,7 @@ export default function AdminDashboard() {
           <Box sx={{ display: { md: 'none' }, height: 56 }} />
 
           <Box sx={{ p: { xs: 2, md: 4 }, flex: 1 }}>
-            {NAV.length?<Suspense fallback={<CircularProgress size={24} aria-label="Loading" />}>{renderContent()}</Suspense>:<Alert severity="info">No workspace tools are enabled for this account. Ask your administrator to assign access.</Alert>}
+            {NAV.length?renderContent():<Alert severity="info">No workspace tools are enabled for this account. Ask your administrator to assign access.</Alert>}
           </Box>
         </Box>
       </Box>

@@ -28,7 +28,7 @@ export default function PriceCheck() {
   const [all, setAll] = useState(false), [open, setOpen] = useState(null), [note, setNote] = useState('');
   const s = useLoad(() => api.get(BASE + '/prices', { params: all ? { all: 1 } : {} }), String(all)), d = s.data;
   return (
-    <PageContainer title="Price check" breadcrumb={['Workspace', 'Shop front']} actions={<Button onClick={() => download(BASE + '/prices.csv', 'price-check.csv').catch((e) => setNote(errorText(e, 'The file could not be made.')))}>Download report (CSV)</Button>}>
+    <PageContainer title="Price check" breadcrumb={['Workspace', 'Shop tools']} actions={<Button onClick={() => download(BASE + '/prices.csv', 'price-check.csv').catch((e) => setNote(errorText(e, 'The file could not be made.')))}>Download report (CSV)</Button>}>
       <SurfaceCard sx={{ p: { xs: 2, md: 3 } }}><Stack sx={{ gap: 2 }}>
         <Typography>Prices come from MIS and are never changed automatically. This list shows prices that look wrong, for example a price for 100 cards typed as the price of one. A person decides each one.</Typography>
         {note && <Alert onClose={() => setNote('')}>{note}</Alert>}

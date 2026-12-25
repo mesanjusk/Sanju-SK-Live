@@ -5,17 +5,17 @@ export const money = (rupees) => '₹' + Number(rupees || 0).toLocaleString('en-
 export const paise = (p) => money((p || 0) / 100);
 export const count = (n) => Number(n || 0).toLocaleString('en-IN');
 
-/** "₹7.70 per card", "From ₹600 for 1000 pcs", "Ask for price". */
+const short = (n) => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+/** The same words as the existing shop: "₹7.7 / card", "From ₹600", "Ask for price". */
 export function priceText(card) {
   if (card.price == null) return 'Ask for price';
-  if (card.unit === 'card' || card.unit === 'sq ft') return `${money(card.price)} per ${card.unit}`;
-  return card.unit === 'piece' ? `From ${money(card.price)}` : `From ${money(card.price)} for ${card.unit}`;
+  if (card.unit === 'card' || card.unit === 'sq ft') return `${short(card.price)} / ${card.unit}`;
+  return card.unit === 'piece' ? `From ${short(card.price)}` : `From ${short(card.price)} for ${card.unit}`;
 }
 
 const CLOUD = /^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\//;
 /** A Cloudinary photo at one width, in the smallest format the browser accepts. */
 export const photo = (url, width, extra = '') => (CLOUD.test(url || '') ? url.replace('/image/upload/', `/image/upload/c_limit,w_${width},q_auto,f_auto${extra}/`) : url);
-export const srcSet = (url, widths) => (CLOUD.test(url || '') ? widths.map((w) => `${photo(url, w)} ${w}w`).join(', ') : undefined);
 
 export const waLink = (number, text) => `https://wa.me/${String(number || PHONE).replace(/\D/g, '')}${text ? '?text=' + encodeURIComponent(text) : ''}`;
 /** Lets the customer choose who to send it to. */

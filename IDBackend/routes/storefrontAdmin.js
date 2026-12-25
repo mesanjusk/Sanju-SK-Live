@@ -8,7 +8,7 @@ import { ATTRIBUTES, cleanText } from '../platform/storefront/attributes.js';
 import { STATES } from '../platform/storefront/quality.js';
 import { IMAGE_ROLES, MerchError, isProductUuid, matchFileName, parseMerch, recentBatches, resolveImages, saveMerch, undoMerch } from '../platform/storefront/merchandising.js';
 import { REVIEW_LABELS, priceReportCsv, sourcePrice, weddingDisplayPrice } from '../platform/storefront/priceCheck.js';
-import { HOME_SECTIONS, PACKAGE_ADDONS, SettingsConflict, SettingsError, readSettings, restoreSettings, saveSettings, settingsHistory } from '../platform/storefront/settings.js';
+import { PACKAGE_ADDONS, SettingsConflict, SettingsError, readSettings, restoreSettings, saveSettings, settingsHistory } from '../platform/storefront/settings.js';
 import { LEAD_STAGES, LeadConflict, LeadInputError, LeadNotFound, createManualLead, listLeads, updateLead } from '../platform/storefront/leads.js';
 import { QuotationError, QuotationNotFound, approveQuotation, listQuotations, renewLink } from '../platform/storefront/quotations.js';
 import { marketingCsv, marketingReport } from '../platform/storefront/marketing.js';
@@ -41,7 +41,7 @@ export function createStorefrontAdminRouter({ verify, getDb: rawDb, catalog, ref
   router.get('/settings', has('settings.manage'), wrap(async (_req, res) => {
     const db = getDb(), [settings, history] = await Promise.all([readSettings(db), settingsHistory(db)]);
     const cat = await catalog();
-    res.json({ settings, history, sections: HOME_SECTIONS.map(([key, title]) => ({ key, title })), addons: PACKAGE_ADDONS,
+    res.json({ settings, history, addons: PACKAGE_ADDONS,
       misCategories: cat.categories.map((c) => ({ id: c.categoryId, name: c.name, count: c.productCount, shownAs: cat.storefront.view.misCategoryOf(c.categoryId).name })) });
   }));
   router.put('/settings', has('settings.manage'), wrap(async (req, res) => { const settings = await saveSettings(getDb(), { input: req.body?.settings, revision: req.body?.revision, actor: actor(req) }); refresh(); res.json({ settings }); }));
