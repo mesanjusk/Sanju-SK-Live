@@ -2,6 +2,7 @@ import {cpSync,existsSync,mkdirSync,readFileSync,readdirSync,renameSync,rmSync,s
 import {join,resolve,relative} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildMode} from '../unified/runtime-mode.mjs';
+import {NEW_PAGES,STATIC_PAGES} from '../IDBackend/platform/storefront/servicePages.js';
 const mode=buildMode(process.env);
 const root=fileURLToPath(new URL('../',import.meta.url)),out=join(root,'.unified-build');
 const read=p=>readFileSync(p,'utf8'),write=(p,v)=>{mkdirSync(resolve(p,'..'),{recursive:true});writeFileSync(p,v)};
@@ -87,7 +88,12 @@ for(const p of files(assetDir))if(!/\.(?:js|css|map)$/.test(p)){const dst=join(o
 for(const p of files(join(shop,'public'))){if(relative(join(shop,'public'),p)==='robots.txt')continue;const dst=join(out,'public',relative(join(shop,'public'),p));if(!existsSync(dst)){mkdirSync(resolve(dst,'..'),{recursive:true});cpSync(p,dst);}}
 const source=join(root,'unified');
 for(const [src,dst] of [['catalogue-cards.mjs','src/lib/sk-catalogue-cards.mjs'],['native-gallery-client.mjs','src/lib/sk-native-gallery-client.mjs'],['snapshot.mjs','src/lib/sk-snapshot.mjs'],['catalogue-route.js','src/app/api/sk-unified/catalogue/route.js'],['admin-route.js','src/app/api/sk-unified/admin-status/route.js'],['admin-panel.jsx','src/shop/components/UnifiedStatus.jsx']])write(join(out,dst),read(join(source,src)));
-for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(shop)/calendar/preview-editor.jsx'],['calendar-page.jsx','(shop)/calendar/page.js'],['public-calendar-editor.jsx','(shop)/calendar/public-editor.jsx'],['invitation-design.jsx','(shop)/invitations/design/[id]/page.jsx'],['robots.js','robots.js']])write(join(invApp,dst),read(join(source,src)));
+for(const [src,dst] of [['shop-layout.jsx','(shop)/layout.jsx'],['shop-page.jsx','(shop)/[[...path]]/page.jsx'],['storefront-client.jsx','(shop)/storefront-client.jsx'],['shop-root.jsx','../shop/Root.jsx'],['calendar-entry.jsx','(shop)/calendar/preview-editor.jsx'],['calendar-page.jsx','(shop)/calendar/page.js'],['public-calendar-editor.jsx','(shop)/calendar/public-editor.jsx'],['invitation-design.jsx','(shop)/invitations/design/[id]/page.jsx'],['robots.js','robots.js'],['shop-api.mjs','(shop)/shop-api.mjs'],['shop-meta.mjs','(shop)/shop-meta.mjs'],['shop-api.mjs','(pages)/shop-api.mjs'],['service-page.mjs','(pages)/service-page.mjs']])write(join(invApp,dst),read(join(source,src)));
+// Newer service pages use the head styles, header, contact section and footer of an existing one.
+const landing=read(join(shop,'public/wedding-card-printing-gondia/index.html')),part=(from,to)=>{const a=landing.indexOf(from),b=landing.indexOf(to,a);if(a<0||b<0)throw Error('Service page frame not found: '+from);return landing.slice(a,b+to.length);};
+write(join(invApp,'(pages)/service-frame.mjs'),'export const frame='+JSON.stringify({style:part('<style>','brand-unified.css">'),header:part('<header>','</header>'),contact:part('<section aria-labelledby="contact-heading">','</section>'),footer:part('<footer>','</nav>')})+';\n');
+for(const slug of NEW_PAGES)write(join(invApp,'(pages)',slug,'route.js'),`import { servicePage } from '../service-page.mjs';\nexport const dynamic = 'force-dynamic';\nexport const GET = servicePage(${JSON.stringify(slug)});\n`);
+write(join(invApp,'(pages)/areas/[slug]/route.js'),`import { areaPage } from '../../service-page.mjs';\nexport const dynamic = 'force-dynamic';\nexport const GET = async (_request, { params }) => areaPage((await params).slug);\n`);
 write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/productSeo.js')));
 write(join(out,'src/lib/sk-mis-product-seo.mjs'),read(join(root,'IDBackend/utils/misProductSeo.mjs')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
@@ -132,7 +138,12 @@ const options=`poweredByHeader: false,
     NEXT_PUBLIC_SK_FRESH_START: "${mode === 'fresh' ? '1' : '0'}",
   },
   async rewrites() {
-    return [{ source: "/c/:token", destination: "/calendar/c/:token" }];
+    return [
+      { source: "/c/:token", destination: "/calendar/c/:token" },
+      // The clean address of a static page opens that page.
+      ...staticPages.map(slug => ({ source: "/" + slug, destination: "/" + slug + "/index.html" })),
+      { source: "/categories/:slug", destination: "/categories/:slug/index.html" },
+    ];
   },
   async headers() {
     const noIndex = { key: "X-Robots-Tag", value: "noindex, nofollow" };
@@ -155,5 +166,5 @@ const options=`poweredByHeader: false,
       })),
     ];
   },`;
-write(config,'import { privatePaths } from "./runtime-mode.mjs";\n'+read(config).replace('output: "standalone",',options));
+write(config,'import { privatePaths } from "./runtime-mode.mjs";\nconst staticPages = '+JSON.stringify(STATIC_PAGES)+';\n'+read(config).replace('output: "standalone",',options));
 console.log('Assembled one Next.js application at .unified-build ('+mode+')');

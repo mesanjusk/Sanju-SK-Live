@@ -9,7 +9,7 @@ export function pinHeight(product) {
   return product.kind === 'wedding_card' ? 1.33 : 1.0 + (product.title.length % 3) * 0.12;
 }
 
-function Placeholder({ product }) {
+export function Placeholder({ product }) {
   const tone = tones[(product.title.length + (product.code || '').length) % tones.length];
   const ratio = product.kind === 'wedding_card' ? '3 / 4' : `1 / ${(1 + (product.title.length % 3) * 0.12).toFixed(2)}`;
   return (

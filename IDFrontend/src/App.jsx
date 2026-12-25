@@ -48,6 +48,16 @@ const Checkout = lazy(() => import('./pages/Checkout'));
 const TrackOrder = lazy(() => import('./pages/TrackOrder'));
 const OrderInformation = lazy(() => import('./pages/OrderInformation'));
 const Personalise = lazy(() => import('./pages/Personalise'));
+const SiteTags = lazy(() => import('./storefront/client/SiteTags'));
+// Newer shop pages: filters, estimates, shortlists, packages and request status.
+const shopPage = (name) => lazy(() => import('./storefront/ShopPages').then((m) => ({ default: m[name] })));
+const ShopCategory = shopPage('ShopCategory');
+const ShopProduct = shopPage('ShopProduct');
+const ShopPackages = shopPage('ShopPackages');
+const ShopCompare = shopPage('ShopCompare');
+const ShopShortlist = shopPage('ShopShortlist');
+const ShopSharedList = shopPage('ShopSharedList');
+const ShopOrderStatus = shopPage('ShopOrderStatus');
 
 const PageWithSeo = ({ children }) => {
   const { pathname } = useLocation();
@@ -60,6 +70,10 @@ const PageWithSeo = ({ children }) => {
     (pathname.startsWith('/products/') && {
       title: 'Product Details',
       description: 'View product details, pricing and order on WhatsApp.',
+    }) ||
+    (pathname.startsWith('/shop/') && {
+      title: 'Shop',
+      description: 'Compare designs, see an estimate for your quantity and ask for a quotation.',
     }) ||
     (pathname.startsWith('/listing/') && {
       title: 'Listing Details',
@@ -124,6 +138,13 @@ function AppRoutes() {
           <Route path="/catalogue"     element={<MisCatalogue />} />
           <Route path="/catalogue/:productUuid" element={<MisProduct />} />
           <Route path="/shop"          element={<Navigate to="/catalogue" replace />} />
+          <Route path="/shop/:category" element={<ShopCategory />} />
+          <Route path="/shop/:category/:id" element={<ShopProduct />} />
+          <Route path="/wedding-packages" element={<ShopPackages />} />
+          <Route path="/compare" element={<ShopCompare />} />
+          <Route path="/shortlist" element={<ShopShortlist />} />
+          <Route path="/shared-shortlist" element={<ShopSharedList />} />
+          <Route path="/order-status" element={<ShopOrderStatus />} />
           <Route path="/products/:id"  element={<ProductDetail />} />
           {/* Uncached SPA fallback if the Render API cannot serve initial SEO HTML. */}
           <Route path="/product-view/:id" element={<ProductDetail />} />
@@ -177,6 +198,7 @@ function AppRoutes() {
         </Routes>
       </Suspense>
       {!isPrivateRoute && <CallReminder />}
+      {!isPrivateRoute && !isEditor && <Suspense fallback={null}><SiteTags /></Suspense>}
       </div>
     </PageWithSeo>
   );

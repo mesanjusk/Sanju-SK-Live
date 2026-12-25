@@ -1,6 +1,6 @@
+'use client';
 import {useEffect,useState} from 'react';
-import {Link} from 'react-router-dom';
-import {analyticsConsent,setAnalyticsConsent} from '../hooks/useAnalytics';
+import {analyticsConsent,setAnalyticsConsent} from '../hooks/analytics.js';
 import {markConsentPrompted,wasConsentPrompted} from '../hooks/consentPreference.mjs';
 import '../styles/analytics-consent.css';
 
@@ -48,7 +48,7 @@ export default function AnalyticsConsent(){
     <p><strong>Help improve SK Digital</strong>
       <span> Allow anonymous visits, designs viewed and shopping trends.
         No hardware ID, raw IP address or device fingerprint is stored.</span>
-      <Link to="/order-information"> Privacy details</Link>
+      <a href="/order-information"> Privacy details</a>
     </p>
     <div className="sk-analytics-consent-actions">
       <button type="button" onClick={()=>setAnalyticsConsent('declined')}>No thanks</button>

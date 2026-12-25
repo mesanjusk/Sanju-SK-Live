@@ -41,6 +41,14 @@ import { createProductCatalogueRouter } from './routes/productCatalogue.js';
 import { createMisCatalogueRouter } from './routes/misCatalogue.js';
 import { createShopCartRouter } from './routes/shopCart.js';
 import { createCartOrdersRouter } from './routes/cartOrders.js';
+import { createStorefrontRouter, safeDb } from './routes/storefront.js';
+import { createStorefrontAdminRouter } from './routes/storefrontAdmin.js';
+import { createStorefrontService } from './platform/storefront/service.js';
+import { cleanAttribution, recordEnquiry } from './platform/storefront/leads.js';
+import { forMisInbox } from './platform/storefront/journey.js';
+import { effectiveWhatsappNumber } from './routes/confiRoutes.js';
+import { syncCommerceOrder } from './utils/orderSync.js';
+import User from './models/User.js';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
 import cloudinary from './utils/cloudinary.js';
@@ -60,6 +68,8 @@ const customerPhotos = {
     }, (error, result) => (error ? reject(error) : resolve(result))).end(buffer);
   }),
 };
+
+const safeWebsiteDb = safeDb(() => mongoose.connection.db);
 
 export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = {}) {
   const app = express();
@@ -109,7 +119,16 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
     next();
   });
 
-  const misCatalogue = createMisCatalogueRouter({ mongoose });
+  // Website details, approved prices and clean categories on top of the MIS catalogue.
+  const storefront = createStorefrontService({ getDb: () => safeWebsiteDb() });
+  const misCatalogue = createMisCatalogueRouter({ mongoose, decorate: storefront.decorate });
+  const catalog = Object.assign((options) => misCatalogue.catalog(options), { settings: () => storefront.current()?.settings });
+  const storefrontRouter = createStorefrontRouter({
+    getDb: () => mongoose.connection.db, catalog, quote: misCatalogue.quote,
+    // A slow Meta lookup must not hold up a page; the shop's own number is used meanwhile.
+    whatsappNumber: () => Promise.race([effectiveWhatsappNumber(), new Promise(resolve => { setTimeout(resolve, 800, '').unref(); })]).catch(() => ''),
+    onDecision: order => syncCommerceOrder(forMisInbox(order), 'order.updated'),
+  });
   app.use(createSeoRouter({ misCatalog: misCatalogueEnabled() ? misCatalogue.seoCatalog : undefined }));
   app.use('/feeds',googleMerchantFeedRoutes);
   app.use('/api/images', imageRoutes);
@@ -141,10 +160,31 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   // Read-only products and prices from the live MIS database (off by default).
   app.use('/api/mis-catalogue', misCatalogue);
   // Website cart for MIS products, kept per browser until the customer registers.
-  app.use('/api/shop', createShopCartRouter({ getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, quote: misCatalogue.quote, ...customerPhotos }));
+  app.use('/api/shop', createShopCartRouter({
+    getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, quote: storefrontRouter.cartQuote, ...customerPhotos,
+    // Each cart request also becomes a lead, and reaches the MIS website inbox when that link is set up.
+    onRequest: async (db, order, body) => {
+      const view = (await misCatalogue.catalog()).storefront.view;
+      await Promise.allSettled([
+        // Without a number there is nobody to follow up; the order itself is saved either way.
+        order.customer?.mobile && recordEnquiry(db, {
+          kind: 'cart', name: order.customer.name, mobile: order.customer.mobile, city: order.delivery?.city, weddingDate: order.weddingDate, deliveryDate: order.neededBy,
+          quantity: order.lines[0]?.options?.qty, message: order.notes, attribution: cleanAttribution(body?.attribution), attemptId: 'order-' + order.orderUuid.replaceAll('-', ''), consent: body?.followUpConsent === true,
+        }, { products: order.lines.map(l => view.byUuid.get(l.productUuid)).filter(Boolean), estimatePaise: Math.round((order.estimate || 0) * 100), reference: order.orderNumber }),
+        syncCommerceOrder(forMisInbox(order), 'order.enquiry.created'),
+      ]);
+    },
+  }));
+  // Home page, catalogue, estimates, enquiries, shortlists and request status.
+  app.use('/api/storefront', storefrontRouter);
+  app.use('/api/workspace/storefront', createStorefrontAdminRouter({
+    verify: verifyToken, getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, refresh: misCatalogue.refresh, newId: id => new mongoose.Types.ObjectId(id),
+    staff: () => User.find({ isActive: { $ne: false } }).select('User_name').sort({ User_name: 1 }).lean(),
+  }));
   // The orders confirmed from that cart, for staff.
   app.use('/api/workspace/cart-orders', createCartOrdersRouter({
     verify: verifyToken, getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, newId: id => new mongoose.Types.ObjectId(id),
+    onChange: order => syncCommerceOrder(forMisInbox(order), 'order.updated'),
   }));
   // Platform core: SK Design Studio, unified orders, print planning, RBAC.
   app.use('/api/platform/catalogue', createProductCatalogueRouter({

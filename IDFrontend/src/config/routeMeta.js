@@ -3,6 +3,14 @@ export const routeMeta = {
     title: 'Wedding Cards, Custom Printing & Corporate Gifts in Gondia',
     description: 'Discover custom wedding card printing, branded corporate gifts, banners, stationery, trophies and digital invitations from SANJU SK Digital – Mahi Creation, Gondia.',
   },
+  '/wedding-packages': {
+    title: 'Wedding Card Packages',
+    description: 'Order wedding cards with a PDF invitation, welcome board, envelopes, tags and thank-you cards as one set, and ask for one price.',
+  },
+  '/shortlist': { title: 'Your Shortlist', description: 'Cards you saved.', noIndex: true },
+  '/shared-shortlist': { title: 'Shared Shortlist', description: 'Help choose a wedding card.', noIndex: true },
+  '/compare': { title: 'Compare Cards', description: 'Compare wedding cards side by side.', noIndex: true },
+  '/order-status': { title: 'Your Request', description: 'See the price, approve it and follow progress.', noIndex: true },
   '/allListing': {
     title: 'All Listings',
     description: 'Legacy product listings; see the current product gallery instead.',

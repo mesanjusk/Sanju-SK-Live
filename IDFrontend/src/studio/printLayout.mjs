@@ -1,6 +1,6 @@
 // Layout model for the customer print editor (cart line "Edit" screen).
 // The design is a flat list of boxes, back to front. A box is text (default),
-// a shape (t: 'shape') or a photo (t: 'image'). Positions are the box centre
+// a shape (t: 'shape'), a photo (t: 'image') or a link as a QR code (t: 'qr'). Positions are the box centre
 // in percent of the page; width, height, font size and border are in percent
 // of the page width (so the design scales with zoom and screen size);
 // rotation is in degrees; `p` is the page it is on. The server keeps the same
@@ -19,7 +19,7 @@ const clampNum = (v, [min, max], fallback) => {
   return v !== null && v !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 const r2 = (n) => Math.round(n * 100) / 100;
-export const isMedia = (box) => box?.t === 'shape' || box?.t === 'image';
+export const isMedia = (box) => box?.t === 'shape' || box?.t === 'image' || box?.t === 'qr';
 export const pageOf = (box) => box.p || 0;
 
 export function clampBox(box) {
@@ -31,6 +31,8 @@ export function clampBox(box) {
     op: clampNum(box.op, LIMITS.op, 100), p: clampNum(box.p, [0, MAX_PAGES - 1], 0),
   };
   if (media) {
+    // A QR code is always square.
+    if (box.t === 'qr') return { ...out, w: Math.max(4, out.w), h: Math.max(4, out.w) };
     return { ...out, h: clampNum(box.h, LIMITS.h, 30), bw: clampNum(box.bw, LIMITS.bw, 0), rad: clampNum(box.rad, LIMITS.rad, 0) };
   }
   return {
@@ -48,8 +50,9 @@ export const sizeScale = (aspect = 0.75) => Math.min(1, 1.1 / aspect);
 
 /** Starting layout: short wording stacked down the middle, long wording at the bottom. */
 export function defaultLayout(fieldSet, style = {}) {
-  const short = fieldSet.filter(([, , long]) => !long);
-  const long = fieldSet.filter(([, , l]) => l);
+  const start = fieldSet.filter(([, , , extra]) => !extra);
+  const short = start.filter(([, , long]) => !long);
+  const long = start.filter(([, , l]) => l);
   const top = 16, bottom = long.length ? 66 : 80;
   const step = short.length > 1 ? (bottom - top) / (short.length - 1) : 0;
   const scale = sizeScale(style.aspect);
@@ -222,4 +225,10 @@ export function removePage(doc, index) {
     fields: Object.fromEntries(Object.entries(doc.fields).filter(([k]) => !gone.includes(k))),
     layout: doc.layout.filter((b) => pageOf(b) !== index).map((b) => (pageOf(b) > index ? { ...b, p: b.p - 1 } : b)),
   };
+}
+
+/** Where an extra piece of wording starts when the customer adds it. */
+export function extraBox(k, { font = '', color = '', aspect } = {}) {
+  const at = { opening: [8, 3.4], monogram: [30, 9], muhurt: [62, 3.6], address: [74, 3], functions: [70, 3], invitees: [88, 3], rsvp: [90, 3], hashtag: [93, 3.4] }[k] || [50, 3.4];
+  return clampBox({ k, x: 50, y: at[0], w: 80, rot: 0, align: 'center', size: r2(at[1] * sizeScale(aspect)), font, color });
 }

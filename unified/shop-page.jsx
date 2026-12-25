@@ -5,6 +5,8 @@ import { publicListing, snapshotDb } from '@/lib/sk-snapshot.mjs';
 import { privatePaths, storefrontOrigin } from '../../sk-runtime-mode.mjs';
 import StorefrontClient from '../storefront-client';
 import Splash from '@/shop/splash/Splash';
+import { jsonLd } from '@/shop/storefront/seo.mjs';
+import { shopPageMeta, siteVerification } from '../shop-meta.mjs';
 
 export const dynamic = 'force-dynamic';
 const storeName = 'SANJU SK Digital – Mahi Creation';
@@ -15,12 +17,15 @@ const listingFor = cache(async id => {
 });
 
 const misProductFor = cache(readMisProduct);
+const newerPage = cache((path) => (preview ? null : shopPageMeta(path.split('/'))));
 
 export async function generateMetadata({ params }) {
   const segments = (await params).path ?? [];
   const pathname = '/' + segments.map(encodeURIComponent).join('/');
   const privateRoute = privatePaths.some(path => pathname.toLowerCase().startsWith(path.toLowerCase()));
   if (preview || privateRoute) return { robots: { index: false, follow: false } };
+  const newer = await newerPage(segments.join('/'));
+  if (newer) return newer.metadata;
   if (segments[0] === 'catalogue' && segments.length === 2) {
     return misProductMetadata(await misProductFor(segments[1]), storefrontOrigin, storeName);
   }
@@ -38,11 +43,12 @@ export async function generateMetadata({ params }) {
       openGraph: { title, description, url: canonical, images: product.image ? [product.image] : [] },
     };
   }
-  return { alternates: { canonical: storefrontOrigin + pathname } };
+  return { alternates: { canonical: storefrontOrigin + pathname }, ...(segments.length ? {} : await siteVerification()) };
 }
 
 export default async function Page({ params }) {
-  const [section, id, ...rest] = (await params).path ?? [];
+  const path = (await params).path ?? [], [section, id, ...rest] = path;
+  const newer = await newerPage(path.join('/'));
   const misProduct = !preview && section === 'catalogue' && id && !rest.length ? await misProductFor(id) : undefined;
   const product = !preview && section === 'products' && id && !rest.length ? await listingFor(id) : undefined;
   if (product === null || misProduct === null) notFound();
@@ -51,6 +57,7 @@ export default async function Page({ params }) {
       <Splash />
       {product && <noscript><main><h1>{product.title}</h1><p>{product.description}</p></main></noscript>}
       {misProduct && <noscript><main><h1>{misProduct.title}</h1><p>{misProduct.details?.description}</p></main></noscript>}
+      {newer?.data && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(newer.data) }} />}
       <StorefrontClient />
     </>
   );

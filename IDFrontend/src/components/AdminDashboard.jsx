@@ -54,6 +54,14 @@ import WorkspaceOverview from './admin/WorkspaceOverview';
 const MediaLibrary = lazy(() => import('../pages/admin/MediaLibrary'));
 const DesignStudio = lazy(() => import('../studio/DesignStudio'));
 const CartOrders = lazy(() => import('../pages/admin/CartOrders'));
+const PriceApproval = lazy(() => import('../pages/admin/storefront/PriceApproval'));
+const LeadPipeline = lazy(() => import('../pages/admin/storefront/LeadPipeline'));
+const Quotations = lazy(() => import('../pages/admin/storefront/Quotations'));
+const Marketing = lazy(() => import('../pages/admin/storefront/Marketing'));
+const StoreProducts = lazy(() => import('../pages/admin/storefront/StoreProducts'));
+const PhotoUpload = lazy(() => import('../pages/admin/storefront/PhotoUpload'));
+const PriceCheck = lazy(() => import('../pages/admin/storefront/PriceCheck'));
+const StoreSettings = lazy(() => import('../pages/admin/storefront/StoreSettings'));
 const CustomerOrders = lazy(() => import('../pages/admin/CustomerOrders'));
 
 const WorkspacePayments = lazy(() => import('../pages/admin/WorkspacePayments'));
@@ -111,6 +119,14 @@ const ALL_NAV = [
   { key: 'whatsapp-bot',  label: 'WhatsApp Bot',  Icon: WhatsAppIcon,        permission: 'canManageWhatsApp' },
   { key: 'users',         label: 'Users',         Icon: PeopleIcon,          permission: 'canManageUsers' },
   { key: 'confis',        label: 'Settings',      Icon: SettingsIcon,        permission: 'canManageSettings' },
+  { key: 'price-approval', label: 'Price approval', Icon: ShoppingCartIcon,  permission: 'canManageOrders' },
+  { key: 'lead-follow-up', label: 'Lead follow-up', Icon: LeaderboardIcon,   permission: 'canManageLeads' },
+  { key: 'quotations',    label: 'Quotations',    Icon: AttachMoneyIcon,     permission: 'canManageOrders' },
+  { key: 'marketing',     label: 'Marketing',     Icon: BarChartIcon,        permission: 'canViewAnalytics' },
+  { key: 'store-products', label: 'Shop catalogue', Icon: Inventory2Icon,    permission: 'canManageProducts' },
+  { key: 'store-photos',  label: 'Add photos in bulk', Icon: ImageIcon,      permission: 'canManageProducts' },
+  { key: 'store-prices',  label: 'Price check',   Icon: LabelIcon,           permission: 'canManageProducts' },
+  { key: 'store-settings', label: 'Shop settings', Icon: SettingsIcon,       permission: 'canManageSettings' },
 ];
 
 export default function AdminDashboard() {
@@ -161,6 +177,20 @@ export default function AdminDashboard() {
 
   const drawerWidth = isMobile ? DRAWER_WIDTH : (collapsed ? MINI_WIDTH : DRAWER_WIDTH);
 
+  // Newer tools, in their own menu group.
+  const shopTool = (key) => {
+    switch (key) {
+      case 'price-approval': return <PriceApproval />;
+      case 'lead-follow-up': return <LeadPipeline isAdmin={userRole === 'admin'} />;
+      case 'quotations':    return <Quotations />;
+      case 'marketing':     return <Marketing onNavigate={handleTab} />;
+      case 'store-products': return <StoreProducts onNavigate={handleTab} canPublish={userRole === 'admin' || permissions?.canManageProducts === true} />;
+      case 'store-photos':  return <PhotoUpload onNavigate={handleTab} />;
+      case 'store-prices':  return <PriceCheck />;
+      case 'store-settings': return <StoreSettings />;
+      default: return null;
+    }
+  };
   const renderContent = () => {
     if(!session||!NAV.some(n=>n.key===activeTab))return null;
     switch (activeTab) {
@@ -192,7 +222,7 @@ export default function AdminDashboard() {
       case 'religions':     return <ReligionManager />;
       case 'whatsapp-bot':  return <WhatsAppBotManager />;
       case 'inbox':         return <PageContainer title="WhatsApp Inbox" breadcrumb={['Admin', 'Inbox']}><InboxManager /></PageContainer>;
-      default:              return null;
+      default:              return <Suspense fallback={<CircularProgress size={24} aria-label="Loading" />}>{shopTool(activeTab)}</Suspense>;
     }
   };
 

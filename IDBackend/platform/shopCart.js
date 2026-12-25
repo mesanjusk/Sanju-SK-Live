@@ -20,6 +20,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { newOrderNumber } from './orders.js';
+import { JOURNEY, journeyOf, orderToken } from './storefront/journey.js';
 import { CUSTOMER_PHOTO_MAX_BYTES, CUSTOMER_PHOTO_TYPES, customerUploadRecord } from './customerAssets.js';
 
 export const CART_ITEMS = 'cart_items';
@@ -96,6 +97,12 @@ export function cleanOptions(product, input = {}) {
     }
     if (Object.keys(addons).length) out.addons = addons;
   }
+  // Extras and delivery from Admin → Prices and extras. Only their names are
+  // kept; the estimate looks up the current rates.
+  const id = (v) => (/^[a-z0-9-]{1,80}$/.test(String(v ?? '')) ? String(v) : '');
+  const extras = Array.isArray(input.extras) ? [...new Set(input.extras.map(id).filter(Boolean))].slice(0, 40) : [];
+  if (extras.length) out.extras = extras;
+  if (id(input.delivery)) out.delivery = id(input.delivery);
   return out;
 }
 
@@ -142,6 +149,11 @@ function mediaBox(box) {
   const border = num(box.bw, 0, 10, 0), radius = num(box.rad, 0, 50, 0);
   if (border) { out.bw = border; out.bc = hex(box.bc) || '#202020'; }
   if (radius) out.rad = radius;
+  if (box.t === 'qr') {
+    // A location link guests will scan: https only, always square.
+    const url = String(box.url ?? '').trim();
+    return /^https:\/\/[^\s"'<>]{4,290}$/.test(url) ? { ...commonBox(box), t: 'qr', h: out.w, url } : null;
+  }
   if (box.flip === true) out.flip = true;
   if (box.t === 'shape') {
     if (!SHAPE_NAME.test(box.s ?? '')) return null;
@@ -152,7 +164,7 @@ function mediaBox(box) {
 
 /**
  * Everything the customer placed on the design, back to front. A box is text
- * (its wording is in `fields` under the same key), a shape or a photo.
+ * (its wording is in `fields` under the same key), a shape, a photo or a location QR.
  * Position is the centre in percent of the page; width, height, text size
  * and border are in percent of the page width; rotation is in degrees.
  * Photos are named by asset ID, never by URL. At most 40 boxes.
@@ -164,7 +176,7 @@ export function cleanLayout(input) {
   for (const box of input) {
     if (out.length >= MAX_BOXES) break;
     if (!box || typeof box !== 'object' || !PRINT_FIELD.test(box.k ?? '') || seen.has(box.k)) continue;
-    const kept = ['shape', 'image'].includes(box.t) ? mediaBox(box) : textBox({ ...box, t: undefined });
+    const kept = ['shape', 'image', 'qr'].includes(box.t) ? mediaBox(box) : textBox({ ...box, t: undefined });
     if (!kept) continue;
     seen.add(box.k);
     out.push(kept);
@@ -229,6 +241,8 @@ export function priceLine(product, options, quote) {
 }
 
 const ownerFilter = (guest) => ({ guestKey: guest });
+/** The private status page. The key sits after #, so it is never sent to servers or logs. */
+export const orderLink = (order) => (process.env.JWT_SECRET ? `/order-status#${order.orderNumber}.${orderToken(order.orderUuid)}` : '');
 
 export async function ensureCartIndexes(db) {
   await Promise.all([
@@ -281,7 +295,10 @@ export async function readCart(db, { guest, catalog, quote }) {
     subtotal: Math.round(subtotal * 100) / 100,
     needsQuote: items.some((i) => i.price.priceOnRequest || i.price.error),
     customer: publicCustomer(customer),
-    orders: orders.map((o) => ({ orderNumber: o.orderNumber, createdAt: o.createdAt, status: o.status, lineCount: o.lines.length, estimate: o.estimate })),
+    orders: orders.map((o) => ({
+      orderNumber: o.orderNumber, createdAt: o.createdAt, status: o.status, lineCount: o.lines.length, estimate: o.estimate,
+      journey: journeyOf(o), label: o.stage === 'cancelled' ? 'Cancelled' : JOURNEY[journeyOf(o)].label, finalPaise: o.finalPaise ?? null, link: orderLink(o),
+    })),
   };
 }
 
@@ -412,7 +429,19 @@ export async function registerCustomer(db, { guest, input }) {
   };
 }
 
-/** Confirm every line in the cart as one order request. Prices are recomputed here. */
+const calendarDay = (value) => (/^\d{4}-\d\d-\d\d$/.test(value ?? '') && !Number.isNaN(Date.parse(value)) ? value : '');
+/** Pickup or an address. An address is only kept when there is enough of it to use. */
+export function cleanDelivery(input) {
+  if (input?.method !== 'delivery') return { method: 'pickup', address: '', city: clean(input?.city, 60), pincode: '' };
+  const address = clean(input.address, 400), city = clean(input.city, 60), pincode = /^[1-9]\d{5}$/.test(input.pincode ?? '') ? input.pincode : '';
+  if (address.length < 8 || city.length < 2 || !pincode) throw new CartInputError('Enter the full address, city and 6-digit PIN code, or choose to collect it.');
+  return { method: 'delivery', address, city, pincode };
+}
+
+/**
+ * Send every line in the cart to the studio as one request for a final price.
+ * It is not an order yet: see storefront/journey.js. Prices are recomputed here.
+ */
 export async function confirmCart(db, { guest, catalog, quote, input }) {
   const attemptId = String(input?.attemptId ?? '');
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(attemptId)) throw new CartInputError('Refresh the page and try again.');
@@ -422,6 +451,7 @@ export async function confirmCart(db, { guest, catalog, quote, input }) {
 
   if (input?.mobile || input?.name) await registerCustomer(db, { guest, input });
   const customer = await customerOf(db, guest);
+  const delivery = cleanDelivery(input?.delivery);
 
   const rows = await db.collection(CART_ITEMS).find({ ...ownerFilter(guest), status: 'in_cart' }).sort({ createdAt: 1 }).limit(MAX_CART_LINES).toArray();
   if (!rows.length) throw new CartInputError('Your cart is empty.');
@@ -446,8 +476,9 @@ export async function confirmCart(db, { guest, catalog, quote, input }) {
     orderUuid: randomUUID(), orderNumber: newOrderNumber(now), idempotencyKey,
     guestKey: guest, ...(customer ? { customerUuid: customer.customerUuid, customer: { name: customer.name, mobile: customer.mobile } } : {}),
     lines, estimate, needsQuote: lines.some((l) => l.priceOnRequest),
-    notes: clean(input?.notes, 1000),
-    status: 'confirmed', source: 'website_cart', createdAt: now, updatedAt: now,
+    notes: clean(input?.notes, 1000), delivery, weddingDate: calendarDay(input?.weddingDate), neededBy: calendarDay(input?.neededBy),
+    // `status` keeps its old value for anything that reads it; `journey` says what this is.
+    status: 'confirmed', journey: 'enquiry', stage: 'new', source: 'website_cart', createdAt: now, updatedAt: now,
   };
   try {
     await db.collection(CART_ORDERS).insertOne(order);
@@ -476,5 +507,8 @@ export function cartWhatsappText(order) {
     out.push(`${i + 1}. ${l.title}${size}${extras} x ${l.options.qty}` + (l.priceOnRequest ? ' (price to confirm)' : ' ' + rupees(l.estimate)));
   });
   if (order.estimate) out.push('Estimate: ' + rupees(order.estimate) + (order.needsQuote ? ' + items to quote' : ''));
+  // Where the customer sees the final price, approves it and follows the work.
+  const status = orderLink(order);
+  if (status) out.push('Order status: https://www.sanjusk.in' + status);
   return out.join('\n');
 }

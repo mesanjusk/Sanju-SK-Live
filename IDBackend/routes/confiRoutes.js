@@ -42,24 +42,21 @@ const syncMetaPhone = async (confi) => {
   }
 };
 
+/** The number every wa.me link uses: the connected WhatsApp number, else the one typed in Settings. */
+let numberCache = { at: 0, value: '' };
+export async function effectiveWhatsappNumber() {
+  if (Date.now() - numberCache.at < 60_000) return numberCache.value;
+  const confi = await Confi.findOne().sort({ createdAt: -1 }).lean();
+  const digits = confi?.metaDisplayPhone || (confi && await syncMetaPhone(confi)) || String(confi?.whatsappNumber || confi?.phone || '').replace(/\D/g, '');
+  numberCache = { at: Date.now(), value: digits.length === 10 ? '91' + digits : digits };
+  return numberCache.value;
+}
+
 // GET /api/confi/effective-wa-number — returns the phone number to use for wa.me links
-router.get('/effective-wa-number', async (req, res) => {
+router.get('/effective-wa-number', async (_req, res) => {
   try {
-    const confi = await Confi.findOne().sort({ createdAt: -1 }).lean();
-    if (!confi) return res.json({ success: false, phone: '' });
-
-    // If we already have a cached Meta display phone, return it
-    if (confi.metaDisplayPhone) {
-      return res.json({ success: true, phone: confi.metaDisplayPhone });
-    }
-
-    // Try to fetch from Meta API and cache
-    const fetched = await syncMetaPhone(confi);
-    if (fetched) return res.json({ success: true, phone: fetched });
-
-    // Fall back to manually-entered whatsappNumber or phone
-    const fallback = String(confi.whatsappNumber || confi.phone || '').replace(/\D/g, '');
-    res.json({ success: true, phone: fallback });
+    const phone = await effectiveWhatsappNumber();
+    res.json({ success: Boolean(phone), phone });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -104,6 +101,7 @@ router.get('/settings', async (req, res) => {
 });
 
 router.put('/:id', upload.single('logo'), async (req, res) => {
+  numberCache.at = 0;
   try {
     const { name, email, phone, whatsappNumber, address, fb, insta, twitter, linkedIn, youtube,
             metaPhoneNumberId } = req.body;

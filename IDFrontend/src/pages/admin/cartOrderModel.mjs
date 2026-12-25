@@ -1,11 +1,17 @@
 import { initialLayout, initialPages, isMedia, pageOf } from '../../studio/printLayout.mjs';
 import { fieldSetOf, sizeOf } from '../../studio/print/printFields.mjs';
 
+/** The steps of the MIS production board, for the Price approval screen. */
+export const ALL_STAGES = Object.freeze([
+  ['new', 'New'], ['old_design', 'Old design'], ['designing', 'Designing'], ['proof_sent', 'Proof sent'], ['ready_for_print', 'Ready for print'], ['printing', 'Printing'],
+  ['post_print', 'Post-print work'], ['fitting', 'Fitting and packing'], ['ready', 'Ready'], ['delivered', 'Delivered'], ['hold', 'On hold'], ['cancelled', 'Cancelled'],
+]);
+/** The steps of the Website cart orders screen. */
 export const STAGES = Object.freeze([
   ['new', 'New'], ['designing', 'Designing'], ['proof_sent', 'Proof sent'], ['printing', 'Printing'],
   ['ready', 'Ready'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'],
 ]);
-export const stageLabel = (key) => STAGES.find(([k]) => k === key)?.[1] || 'New';
+export const stageLabel = (key) => ALL_STAGES.find(([k]) => k === key)?.[1] || 'New';
 const LANGUAGES = { en: 'English', hi: 'Hindi', mr: 'Marathi' };
 
 /** The saved print details as the studio opens them; null when the customer designed nothing. */
@@ -13,7 +19,7 @@ export function designOf(line) {
   const print = line.print;
   if (!print) return null;
   const count = line.images.length;
-  const fieldSet = fieldSetOf(line.kind);
+  const fieldSet = fieldSetOf(line.kind, true);
   const fields = print.fields || {};
   const layout = initialLayout(print.layout, fieldSet, { font: print.font || '', color: print.color || '#202020', aspect: count ? undefined : sizeOf(line.options) });
   const labelOf = (k) => fieldSet.find(([key]) => key === k)?.[1] || 'Text';
@@ -28,6 +34,10 @@ export function designOf(line) {
     wording, notes: print.notes || '', language: LANGUAGES[print.language] || 'English',
   };
 }
+
+/** Steps after the customer has agreed to a price (platform/cartOrders.js). */
+export const PRODUCTION_STAGES = Object.freeze(['ready_for_print', 'printing', 'post_print', 'fitting', 'ready', 'delivered']);
+export const isConfirmed = (order) => ['order_confirmed', 'payment_received', 'in_production'].includes(order.journey);
 
 export const wordingText = (design) => design.wording.map((w) => w.text).join('\n\n');
 

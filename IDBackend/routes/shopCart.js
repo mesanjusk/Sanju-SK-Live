@@ -6,7 +6,7 @@
 //   PATCH  /api/shop/cart/items/:cartItemUuid  { qty, width, height, sizeUnit, selected } and/or { print }
 //   DELETE /api/shop/cart/items/:cartItemUuid
 //   POST   /api/shop/cart/items/:cartItemUuid/photos  multipart 'photo' (for the print studio)
-//   POST   /api/shop/cart/confirm              { attemptId, name?, mobile?, notes? }
+//   POST   /api/shop/cart/confirm              { attemptId, name, mobile, notes?, delivery?, weddingDate?, neededBy?, attribution? }
 //   POST   /api/shop/customer                  { name, mobile }  attach this browser to a customer
 //
 // Every call needs the browser's guest token (header X-SK-Guest, from
@@ -18,11 +18,11 @@ import { assertSafeDatabase, prefixedDb } from '../utils/collectionPrefix.mjs';
 import { guestKey } from '../platform/designStore.js';
 import { clientAddress } from '../platform/router.js';
 import {
-  CartInputError, CartNotFound, addItem, addPhoto, cartWhatsappText, confirmCart, ensureCartIndexes, getItem, readCart,
+  CartInputError, CartNotFound, addItem, addPhoto, cartWhatsappText, confirmCart, orderLink, ensureCartIndexes, getItem, readCart,
   registerCustomer, removeItem, updateItem,
 } from '../platform/shopCart.js';
 
-export function createShopCartRouter({ getDb: rawDb, catalog, quote, parsePhoto, uploadCustomerPhoto, limits = {}, env = process.env }) {
+export function createShopCartRouter({ getDb: rawDb, catalog, quote, parsePhoto, uploadCustomerPhoto, onRequest = () => {}, limits = {}, env = process.env }) {
   const router = express.Router();
   // Belt and braces: never touch MIS collections such as customers. In shared
   // mode every name becomes web_<name>; a non-website database is refused.
@@ -88,7 +88,10 @@ export function createShopCartRouter({ getDb: rawDb, catalog, quote, parsePhoto,
   router.post('/customer', writeLimiter, wrap(async (req, res) => res.json(await registerCustomer(getDb(), { guest: req.guest, input: req.body }))));
   router.post('/cart/confirm', confirmLimiter, wrap(async (req, res) => {
     const { order, replayed } = await confirmCart(getDb(), { ...ctx(req), input: req.body });
+    // The lead and the MIS inbox copy must not delay or fail the customer's request.
+    if (!replayed) void Promise.resolve().then(() => onRequest(getDb(), order, req.body)).catch((e) => console.error('Cart request follow-up failed:', e?.codeName || e?.name || 'Error'));
     res.status(replayed ? 200 : 201).json({
+      journey: 'enquiry', link: orderLink(order),
       orderNumber: order.orderNumber, estimate: order.estimate, needsQuote: order.needsQuote,
       lineCount: order.lines.length, whatsappText: cartWhatsappText(order), replayed,
     });
