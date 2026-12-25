@@ -88,7 +88,7 @@ export function defaultSettings() {
     tax: { enabled: false, label: 'GST', basisPoints: 0 },
     categories: {},
     locations: [],
-    analytics: { ga4: '', metaPixel: '', googleAds: '', googleAdsLabel: '', searchConsole: '' },
+    analytics: { ga4: '', metaPixel: '', googleAds: '', googleAdsLabel: '', searchConsole: '', ask: false },
   };
 }
 
@@ -210,6 +210,7 @@ const PARSERS = {
     return { slug: id(l.slug, 'wedding-cards-' + name), name, text, delivery: cleanText(l.delivery, 300), active: l.active === true };
   }),
   analytics: (v) => ({
+    ask: v?.ask === true,
     ga4: pattern(v?.ga4, /^G-[A-Z0-9]{4,20}$/, 'Google Analytics ID'), metaPixel: pattern(v?.metaPixel, /^\d{8,20}$/, 'Meta Pixel ID'),
     googleAds: pattern(v?.googleAds, /^AW-\d{6,15}$/, 'Google Ads ID'), googleAdsLabel: pattern(v?.googleAdsLabel, /^[\w-]{6,40}$/, 'Google Ads label'),
     searchConsole: pattern(v?.searchConsole, /^[\w-]{20,60}$/, 'Search Console code'),
@@ -252,7 +253,7 @@ export async function saveSettings(db, { input, revision, actor }) {
   const value = parseSettings(input, current);
   delete value.revision;
   const now = new Date(), by = cleanText(actor, 150) || 'Staff';
-  const previous = [...(row?.previous || []), ...(row ? [{ revision: at, value: row.value, updatedAt: row.updatedAt, updatedBy: row.updatedBy }] : [])].slice(-KEEP);
+  const previous = [...(row?.previous || []), { revision: at, value: row ? row.value : current, updatedAt: row?.updatedAt || null, updatedBy: row?.updatedBy || '' }].slice(-KEEP);
   const set = { value, revision: at + 1, updatedAt: now, updatedBy: by, previous };
   if (row) {
     const { matchedCount } = await db.collection('settings').updateOne({ key: KEY, revision: at }, { $set: set });
@@ -283,6 +284,6 @@ export async function restoreSettings(db, { to, revision, actor }) {
 export function publicSettings(s) {
   return {
     whatsapp: s.whatsapp, announcement: s.announcement,
-    analytics: { ga4: s.analytics.ga4, metaPixel: s.analytics.metaPixel, googleAds: s.analytics.googleAds, googleAdsLabel: s.analytics.googleAdsLabel },
+    analytics: { ga4: s.analytics.ga4, metaPixel: s.analytics.metaPixel, googleAds: s.analytics.googleAds, googleAdsLabel: s.analytics.googleAdsLabel, ask: s.analytics.ask === true },
   };
 }

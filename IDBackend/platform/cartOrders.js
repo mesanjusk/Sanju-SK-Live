@@ -84,7 +84,7 @@ export async function readCartOrder(db, { orderUuid, finance, catalog }) {
   return {
     ...summary(order, { finance }),
     canCancel: finance, notes: order.notes || '', delivery: order.delivery || null, weddingDate: order.weddingDate || '', neededBy: order.neededBy || '', promisedOn: order.promisedOn || '',
-    misStage: MIS_STAGE[stageOf(order)], approvals: (order.approvals || []).filter((a) => finance || a.kind !== 'quotation'), proof: order.proof || null, printCheck: order.lines.map((line) => line.printCheck || null),
+    misStage: MIS_STAGE[stageOf(order)], approvals: (order.approvals || []).filter((a) => finance || a.kind !== 'quotation'), proof: order.proof || null,
     ...(finance ? { finalPaise: order.finalPaise ?? null, advancePaise: order.advancePaise ?? null, payments: order.payments || [], link: orderLink(order) } : {}),
     history: (order.stageHistory || []).filter((h) => finance || !h.money).map(({ stage, note, by, at }) => ({ stage, note, by, at })),
     lines: order.lines.map((line) => {

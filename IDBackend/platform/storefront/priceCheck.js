@@ -131,6 +131,8 @@ export function applyPriceDecisions(products, rows, reviews, { hold }) {
       const startingPrice = weddingDisplayPrice(variant, variant.originalPrice);
       return { ...p, startingPrice, priceState: state, _source: { ...p._source, variant } };
     }
+    // Zero in MIS means "not entered yet", never "free".
+    if (!p.priceOnRequest && !(p.startingPrice > 0)) return { ...p, priceState: state, priceOnRequest: true, startingPrice: null };
     if (hold && ['waiting', 'proposed'].includes(state)) return { ...p, priceState: state, priceHeld: true, priceOnRequest: true, startingPrice: null };
     return { ...p, priceState: state };
   });

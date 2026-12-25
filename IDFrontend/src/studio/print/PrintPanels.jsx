@@ -1,9 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FaArrowDown, FaArrowUp, FaCloudUploadAlt, FaImage, FaLock, FaPlus, FaShapes, FaFont } from 'react-icons/fa';
 import { MAX_BOXES, isMedia, pageOf } from '../printLayout.mjs';
 import { PrintPage, ShapeArt, textStyle } from './PrintPage.jsx';
 import { shapeGroups, shapeOf } from './shapes.mjs';
 import { STYLES, applyStyle } from './styles.mjs';
+import { qrLink } from './QrArt.jsx';
 
 export const COLORS = [
   '#202020', '#545454', '#a6a6a6', '#ffffff', '#8b0000', '#e60023', '#ff6f61', '#ff9f1c', '#ffd60a',
@@ -112,7 +113,33 @@ export function TextPanel({ ed, languages }) {
   );
 }
 
+function LocationQr({ ed }) {
+  const selected = ed.boxes.length === 1 && ed.boxes[0].t === 'qr' ? ed.boxes[0] : null;
+  const [url, setUrl] = useState(''), [error, setError] = useState('');
+  const save = (e) => {
+    e.preventDefault();
+    const link = qrLink(url);
+    if (!link) { setError('Paste the full link from Google Maps. It starts with https://'); return; }
+    setError(''); setUrl('');
+    if (selected) ed.patch([selected.k], { url: link }); else ed.addQr(link);
+  };
+  return (
+    <form onSubmit={save}>
+      <h3 className="sk-ed-sub">Location QR code</h3>
+      <label className="sk-store-field">Google Maps link to the venue
+        <input type="url" inputMode="url" maxLength={300} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={selected?.url || 'https://maps.app.goo.gl/…'} />
+      </label>
+      {error && <p className="sk-error" role="alert">{error}</p>}
+      <button type="submit" className="sk-ed-wide" disabled={!url.trim() || (!selected && ed.full)}>{selected ? 'Change this QR code' : 'Add QR code'}</button>
+      <p className="sk-muted sk-ed-note">Scan it with your own phone before you approve the proof.</p>
+    </form>
+  );
+}
+
 export function ElementsPanel({ ed }) {
+  return <><LocationQr ed={ed} /><Shapes ed={ed} /></>;
+}
+function Shapes({ ed }) {
   return shapeGroups().map(([group, names]) => (
     <section key={group}>
       <h3 className="sk-ed-sub">{group}</h3>
@@ -192,7 +219,7 @@ export function AdjustPanel({ ed }) {
   const box = ed.boxes[0];
   if (!box) return null;
   const set = (patch) => ed.patch(ed.sel, patch, 'adjust:' + Object.keys(patch));
-  const texts = ed.boxes.some((b) => !isMedia(b)), media = ed.boxes.filter(isMedia);
+  const texts = ed.boxes.some((b) => !isMedia(b)), media = ed.boxes.filter((b) => isMedia(b) && b.t !== 'qr');
   const rounded = media.filter((b) => b.t === 'image' || b.s === 'square');
   return (
     <>
@@ -225,7 +252,7 @@ export function LayersPanel({ ed }) {
           <li key={b.k} className={sel.includes(b.k) ? 'is-active' : ''}>
             <button type="button" className="is-name" onClick={(e) => ed.setSel(e.shiftKey || e.ctrlKey || e.metaKey ? [...new Set([...sel, b.k])] : [b.k])}>
               {b.t === 'image' ? <FaImage aria-hidden="true" /> : b.t ? <FaShapes aria-hidden="true" style={{ color: b.color }} /> : <FaFont aria-hidden="true" />}
-              <span>{b.t === 'image' ? ed.photos[b.asset]?.name || 'Photo' : b.t ? shapeOf(b.s).label : doc.fields[b.k] || ed.labelOf(b.k)}</span>
+              <span>{b.t === 'image' ? ed.photos[b.asset]?.name || 'Photo' : b.t === 'qr' ? 'Location QR code' : b.t ? shapeOf(b.s).label : doc.fields[b.k] || ed.labelOf(b.k)}</span>
               {b.lock && <FaLock aria-label="Locked" />}
             </button>
             <button type="button" disabled={i === 0} aria-label="Bring forward" onClick={() => ed.layer([b.k], 'up')}><FaArrowUp aria-hidden="true" /></button>

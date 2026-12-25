@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  FaAlignCenter, FaAlignLeft, FaAlignRight, FaArrowLeft, FaArrowsAltH, FaBold, FaCheck, FaChevronDown, FaClone, FaCloudUploadAlt,
+  FaAlignCenter, FaAlignLeft, FaAlignRight, FaArrowLeft, FaArrowsAltH, FaBold, FaCheck, FaClipboardCheck, FaChevronDown, FaClone, FaCloudUploadAlt,
   FaCopy, FaExpand, FaEye, FaFont, FaItalic, FaLanguage, FaLayerGroup, FaListOl, FaLock, FaLockOpen, FaMagic, FaMinus, FaPen, FaPlus,
   FaRedo, FaShapes, FaSlidersH, FaStickyNote, FaTextHeight, FaThLarge, FaTimes, FaTrashAlt, FaUnderline, FaUndo,
 } from 'react-icons/fa';
 import { FONTS } from '../studio/fonts.mjs';
 import {
-  MAX_BOXES, MAX_PAGES, addPage, boundsOf, clampBox, defaultLayout, initialLayout, initialPages, isMedia, moveLayer, nextKey,
+  MAX_BOXES, MAX_PAGES, addPage, boundsOf, clampBox, defaultLayout, extraBox, initialLayout, initialPages, isMedia, moveLayer, nextKey,
   nextTextKey, pageOf, pasteBoxes, pickBoxes, removePage, resizeBox, sizeScale, snapAngle, snapMove, unionOf,
 } from '../studio/printLayout.mjs';
 import { BoxContent, PageBackground, PrintPage, boxStyle, textStyle } from '../studio/print/PrintPage.jsx';
@@ -15,12 +15,15 @@ import {
   AdjustPanel, DRAG_TYPE, DesignPanel, EffectsPanel, ElementsPanel, FontsPanel, LayersPanel, PhotosPanel, Slider, Swatches, TextPanel,
 } from '../studio/print/PrintPanels.jsx';
 import { shapeBox, shapeOf } from '../studio/print/shapes.mjs';
-import { fieldSetOf, sizeOf } from '../studio/print/printFields.mjs';
+import { fieldSetOf, initials, sizeOf } from '../studio/print/printFields.mjs';
+import { CheckList, usePrintCheck } from '../studio/print/PrintCheck.jsx';
+import { sizeMm } from '../studio/print/printCheck.mjs';
 import { usePageAspect } from '../studio/print/usePageAspect.js';
 import { usePreviewFonts } from '../studio/print/usePreviewFonts.js';
 import { usePrintDoc } from '../studio/print/usePrintDoc.js';
 import ProductOptions, { defaultOptions, optionsBody } from '../components/store/ProductOptions';
 import { shopApi, shopMessage } from '../components/store/shopApi';
+import { trackAnalyticsEvent } from '../hooks/analytics.js';
 import '../components/store/store.css';
 import '../studio/print/print-studio.css';
 
@@ -34,11 +37,11 @@ const LANGS = [['en', 'English', 'Aa'], ['hi', 'हिन्दी', 'अ'], ['m
 const SAMPLE = { en: 'Your wording', hi: 'शुभ विवाह', mr: 'शुभ विवाह' };
 const SIDE_TOOLS = [
   ['design', 'Design', FaThLarge], ['elements', 'Elements', FaShapes], ['text', 'Text', FaFont], ['photos', 'Uploads', FaCloudUploadAlt],
-  ['layers', 'Layers', FaLayerGroup], ['details', 'Details', FaListOl], ['notes', 'Notes', FaStickyNote],
+  ['layers', 'Layers', FaLayerGroup], ['details', 'Details', FaListOl], ['notes', 'Notes', FaStickyNote], ['check', 'Check', FaClipboardCheck],
 ];
 const PANEL_TITLES = {
   design: 'Design', elements: 'Elements', text: 'Text', photos: 'Uploads', layers: 'Position and layers', details: 'Quantity and options',
-  notes: 'Notes for our designer', fonts: 'Font', color: 'Colour', size: 'Font size', language: 'Language', effects: 'Effects', adjust: 'Adjust',
+  notes: 'Notes for our designer', fonts: 'Font', color: 'Colour', size: 'Font size', language: 'Language', effects: 'Effects', adjust: 'Adjust', check: 'Check before printing',
 };
 // Panels that only make sense while something is selected.
 const NEEDS_TEXT = ['size', 'effects'], NEEDS_BOX = ['adjust'];
@@ -128,6 +131,8 @@ export default function PrintStudio() {
   const images = useMemo(() => (line ? (line.product.images?.length ? line.product.images : [line.product.image]).filter(Boolean) : []), [line]);
   // The page follows the product photo; blank products follow the ordered size.
   const aspect = usePageAspect(images, options);
+  const checking = panel === 'check' || preview;
+  const [measure, check, checkAgain] = usePrintCheck({ doc, images, photos, fontOf, aspect, size: sizeMm(options), fieldSet, active: checking && Boolean(line) });
 
   // Undo and page removal can take away what was selected or open.
   const pageCount = doc?.pages.length || 1;
@@ -212,9 +217,13 @@ export default function PrintStudio() {
   };
   const setField = (k, v) => commit({ ...docRef.current, fields: { ...docRef.current.fields, [k]: v } }, 'field:' + k);
   const addBack = (k) => {
-    const place = defaultLayout(fieldSet, { aspect }).find((b) => b.k === k), ref = doc.layout.find((b) => !isMedia(b)) || {};
-    addBox({ ...place, font: ref.font || '', color: ref.color || '' });
+    const ref = doc.layout.find((b) => !isMedia(b)) || {}, style = { aspect, font: ref.font || '', color: ref.color || '' };
+    const place = defaultLayout(fieldSet, style).find((b) => b.k === k) || extraBox(k, style);
+    addBox(place);
+    // The monogram starts from the names already typed.
+    if (k === 'monogram' && !doc.fields.monogram) { const text = initials(doc.fields); if (text) setField(k, text); }
   };
+  const addQr = (url) => addBox({ k: nextKey(docRef.current.layout, 'item'), t: 'qr', url, x: 50, y: 85, w: 22, h: 22, rot: 0 });
   const resetText = () => {
     const ref = doc.layout.find((b) => !isMedia(b));
     const start = defaultLayout(fieldSet, { font: ref?.font, color: ref?.color, aspect }).map(clampBox);
@@ -541,6 +550,7 @@ export default function PrintStudio() {
     setState({ busy: true, error: '' });
     try {
       await save(withOptions ? optionsBody(product, options) : undefined);
+      if (withOptions) trackAnalyticsEvent('personalise_done', { productId: product.productUuid });
       navigate('/cart');
     } catch (err) {
       setState({ busy: false, error: shopMessage(err, 'Could not save. Please try again.') });
@@ -556,7 +566,7 @@ export default function PrintStudio() {
 
   const ed = {
     doc, page: shownPage, sel: keys, setSel, boxes, commit, patch, styleText, images, photos, aspect, fieldSet, fonts, fontOf, labelOf, full, uploading,
-    addText, addShape, addPhoto, upload, addBack, setField, resetText, align, layer,
+    addText, addShape, addPhoto, addQr, upload, addBack, setField, resetText, align, layer,
   };
   const pickPanel = (id) => setPanel((cur) => (cur === id && phone ? '' : id));
   const langButtons = (cls) => (
@@ -569,9 +579,9 @@ export default function PrintStudio() {
   );
 
   // Photos have no colour of their own; everything else is recoloured together.
-  const colored = boxes.length ? boxes.filter((b) => b.t !== 'image') : doc.layout.filter((b) => !isMedia(b));
+  const colored = boxes.length ? boxes.filter((b) => !['image', 'qr'].includes(b.t)) : doc.layout.filter((b) => !isMedia(b));
   const boxColor = colored[0]?.color || '#202020';
-  const used = [...new Set(doc.layout.filter((b) => b.t !== 'image').map((b) => b.color || '#202020'))].slice(0, 12);
+  const used = [...new Set(doc.layout.filter((b) => !['image', 'qr'].includes(b.t)).map((b) => b.color || '#202020'))].slice(0, 12);
   const renderPanel = (id) => {
     switch (id) {
       case 'design': return <DesignPanel ed={ed} />;
@@ -591,6 +601,13 @@ export default function PrintStudio() {
       case 'size': return <Slider label="Size" min={1} max={40} step={0.1} value={textBoxes[0].size} onChange={(size) => styleText({ size }, 'size')} />;
       case 'language': return langButtons('');
       case 'details': return <ProductOptions product={product} value={options} onChange={setOptions} />;
+      case 'check': return (
+        <>
+          <CheckList result={check} onShow={(i) => { goPage(i.page); setSel(i.keys); if (phone) setPanel(''); }} />
+          <button type="button" className="sk-ed-wide" onClick={checkAgain}>Check again</button>
+          <p className="sk-muted sk-ed-note">This check finds common problems. It does not make the design ready for print: our designer prepares the print file and you approve a proof first.</p>
+        </>
+      );
       case 'notes': return (
         <label className="sk-store-field">Anything our designer should know
           <textarea rows={5} maxLength={1000} value={doc.notes} onChange={(e) => commit({ ...doc, notes: e.target.value }, 'notes')} placeholder="Colours, photo to use, deadline…" />
@@ -638,7 +655,7 @@ export default function PrintStudio() {
           {panelTool('effects', 'Effects', <FaMagic aria-hidden="true" />)}
         </>
       )}
-      {box && isMedia(box) && !shapeOf(box.s).line && Tool({ icon: <FaArrowsAltH aria-hidden="true" />, label: 'Flip', on: Boolean(box.flip), onClick: () => patch(keys, { flip: !box.flip }) })}
+      {box && isMedia(box) && box.t !== 'qr' && !shapeOf(box.s).line && Tool({ icon: <FaArrowsAltH aria-hidden="true" />, label: 'Flip', on: Boolean(box.flip), onClick: () => patch(keys, { flip: !box.flip }) })}
       {panelTool('adjust', 'Adjust', <FaSlidersH aria-hidden="true" />, 'Adjust: transparency, spacing, border')}
       <span className="sk-ed-sep" aria-hidden="true" />
       {panelTool('layers', 'Position', <FaLayerGroup aria-hidden="true" />)}
@@ -734,7 +751,7 @@ export default function PrintStudio() {
             {doc.layout.filter((b) => pageOf(b) === shownPage).map((b) => {
               const isSel = keys.includes(b.k), isEdit = editing === b.k;
               return (
-                <div key={b.k} data-box={b.k} aria-label={isMedia(b) ? (b.t === 'image' ? 'Photo' : shapeOf(b.s).label) : labelOf(b.k)}
+                <div key={b.k} data-box={b.k} aria-label={isMedia(b) ? (b.t === 'image' ? 'Photo' : b.t === 'qr' ? 'Location QR code' : shapeOf(b.s).label) : labelOf(b.k)}
                   className={'sk-ed-box' + (b.t ? ' is-media' : '') + (isSel ? ' is-selected' : '') + (isEdit ? ' is-editing' : '') + (b.lock ? ' is-locked' : '')}
                   style={boxStyle(b)} onPointerDown={(e) => startGesture(e, 'move', b)} onDoubleClick={() => startEdit(b.k)}>
                   {isEdit ? (
@@ -805,6 +822,7 @@ export default function PrintStudio() {
         </div>
       </footer>
 
+      {measure}
       {state.error && (
         <p role="alert" className="sk-ed-msg">{state.error}<button type="button" onClick={() => setState({ busy: false, error: '' })} aria-label="Dismiss"><FaTimes aria-hidden="true" /></button></p>
       )}
@@ -818,6 +836,7 @@ export default function PrintStudio() {
       {preview && (
         <div className="sk-ed-show" role="dialog" aria-modal="true" aria-label="Preview">
           <button type="button" className="sk-ed-close" autoFocus onClick={() => setPreview(false)} aria-label="Close preview"><FaTimes aria-hidden="true" /></button>
+          {check?.items.some((i) => i.level === 'fix') && <p className="sk-ed-show-note">{check.items.filter((i) => i.level === 'fix').length} things to fix. <button type="button" onClick={() => { setPreview(false); setPanel('check'); }}>See the list</button></p>}
           <div className="sk-ed-show-pages">
             {doc.pages.map((_, i) => <div key={i} style={{ width: `min(88vw, ${Math.round(78 * aspect)}vh)` }}><PrintPage {...pageProps} index={i} small={false} /></div>)}
           </div>

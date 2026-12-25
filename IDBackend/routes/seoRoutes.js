@@ -9,18 +9,21 @@ import {catalogueQuery} from '../platform/storefront/view.js';
 const SITE='https://www.sanjusk.in';
 // Only addresses that open a real page. Service pages about a kind of card
 // join once enough cards match (platform/storefront/servicePages.js).
-const staticPages=['/','/catalogue','/wedding-packages','/invitations','/wedding-pdfs','/calendar','/contact'];
+const staticPages=['/','/catalogue','/wedding-packages','/calendar','/contact','/order-information'];
+// Design galleries are listed only while they have designs to show.
+const galleries=[['/invitations','WEBSITE'],['/wedding-pdfs','PDF']];
 let snapshot,loadedAt=0,observedRevision=null;
 async function data(){
  const revision=await readCatalogCacheRevision();
  if(observedRevision!==revision){observedRevision=revision;snapshot=null;loadedAt=0;}
  if(snapshot && Date.now()-loadedAt<120000)return snapshot;
  try{
-  const [products,categories]=await Promise.all([
+  const [products,categories,types]=await Promise.all([
    Listing.find({active:{$ne:false},published:{$ne:false},...searchIndexFilter()}).select('_id title slug category images description seoDescription price quantityPricing createdAt updatedAt').lean().maxTimeMS(15000),
-   Category.find().select('_id name').lean().maxTimeMS(15000)
+   Category.find().select('_id name').lean().maxTimeMS(15000),
+   Listing.db.collection('einvite_themes').distinct('type',{isPublished:true}).catch(()=>[])
   ]);
-  snapshot={products:products.map(withSeoSlug),categories};loadedAt=Date.now();return snapshot;
+  snapshot={products:products.map(withSeoSlug),categories,designTypes:types};loadedAt=Date.now();return snapshot;
  }catch(e){if(snapshot && Date.now()-loadedAt<86400000)return snapshot;throw e;}
 }
 const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -48,7 +51,7 @@ router.get('/api/seo/index',async(_req,res)=>{
 });
 router.get(['/sitemap.xml','/sitemap-products.xml','/sitemap-images.xml'],async(req,res)=>{
  try{
-  const [{products,categories}, catalogue] = await Promise.all([loadSeo(), misCatalog?.()]);
+  const [{products,designTypes=[]}, catalogue] = await Promise.all([loadSeo(), misCatalog?.()]);
   const store=catalogue?.storefront?storefrontEntries(catalogue.storefront):null;
   let body;
   if(req.path==='/sitemap-images.xml'){
@@ -58,7 +61,7 @@ router.get(['/sitemap.xml','/sitemap-products.xml','/sitemap-images.xml'],async(
    if(store)body.push(...store.products.map(i=>entry(i.url,i.addedAt,'weekly',i.quality.hasPhoto?'0.7':'0.4')));
    else if(catalogue)body.push(...misSitemapPaths(catalogue.products).map(path => entry(path,null,'weekly','0.6')));
    if(req.path==='/sitemap.xml')body.unshift(
-    ...staticPages.map(p=>entry(p,null,p==='/'?'weekly':'monthly',p==='/'?'1.0':'0.7')),
+    ...[...staticPages,...galleries.filter(([,type])=>designTypes.includes(type)).map(([p])=>p)].map(p=>entry(p,null,p==='/'?'weekly':'monthly',p==='/'?'1.0':'0.7')),
     ...(store?[...store.categories.map(p=>entry(p,null,'weekly','0.9')),...store.pages.map(p=>entry(p,null,'monthly','0.8'))]:[]),
     ...(products.length?[entry('/products',null,'weekly','0.6')]:[]),
    );

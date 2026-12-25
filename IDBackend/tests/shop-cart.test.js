@@ -5,7 +5,7 @@ import { buildCatalog, priceQuote } from '../utils/misCatalog.js';
 import { relatedProducts } from '../utils/relatedProducts.js';
 import { createShopCartRouter } from '../routes/shopCart.js';
 import { issueGuestToken } from '../platform/designStore.js';
-import { normalizeMobile, cleanPrint, cleanOptions, cartWhatsappText } from '../platform/shopCart.js';
+import { normalizeMobile, cleanPrint, cleanOptions, cartWhatsappText , cleanLayout } from '../platform/shopCart.js';
 
 // ---- tiny in-memory Mongo stand-in ----------------------------------------
 const get = (doc, path) => path.split('.').reduce((v, k) => (v == null ? v : v[k]), doc);
@@ -338,4 +338,9 @@ test('a failed index build does not take the cart down', async () => {
     assert.equal((await a('GET', '/cart')).status, 200);
     assert.ok(logged.some((l) => /indexes not ready.*IndexOptionsConflict/.test(l)));
   } finally { s.close(); console.error = error; }
+});
+
+test('a location QR keeps only a safe https link and stays square', () => {
+  const [ok, ...rest] = cleanLayout([{ k: 'q', t: 'qr', x: 50, y: 80, w: 20, h: 90, rot: 0, url: 'https://maps.app.goo.gl/abc123' }, { k: 'bad', t: 'qr', w: 20, url: 'javascript:alert(1)' }, { k: 'bad2', t: 'qr', w: 20, url: 'http://example.com/x' }]);
+  assert.equal(ok.url, 'https://maps.app.goo.gl/abc123'); assert.equal(ok.h, ok.w); assert.equal(rest.length, 0);
 });

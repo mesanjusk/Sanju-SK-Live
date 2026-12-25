@@ -149,6 +149,11 @@ function mediaBox(box) {
   const border = num(box.bw, 0, 10, 0), radius = num(box.rad, 0, 50, 0);
   if (border) { out.bw = border; out.bc = hex(box.bc) || '#202020'; }
   if (radius) out.rad = radius;
+  if (box.t === 'qr') {
+    // A location link guests will scan: https only, always square.
+    const url = String(box.url ?? '').trim();
+    return /^https:\/\/[^\s"'<>]{4,290}$/.test(url) ? { ...commonBox(box), t: 'qr', h: out.w, url } : null;
+  }
   if (box.flip === true) out.flip = true;
   if (box.t === 'shape') {
     if (!SHAPE_NAME.test(box.s ?? '')) return null;
@@ -159,7 +164,7 @@ function mediaBox(box) {
 
 /**
  * Everything the customer placed on the design, back to front. A box is text
- * (its wording is in `fields` under the same key), a shape or a photo.
+ * (its wording is in `fields` under the same key), a shape, a photo or a location QR.
  * Position is the centre in percent of the page; width, height, text size
  * and border are in percent of the page width; rotation is in degrees.
  * Photos are named by asset ID, never by URL. At most 40 boxes.
@@ -171,7 +176,7 @@ export function cleanLayout(input) {
   for (const box of input) {
     if (out.length >= MAX_BOXES) break;
     if (!box || typeof box !== 'object' || !PRINT_FIELD.test(box.k ?? '') || seen.has(box.k)) continue;
-    const kept = ['shape', 'image'].includes(box.t) ? mediaBox(box) : textBox({ ...box, t: undefined });
+    const kept = ['shape', 'image', 'qr'].includes(box.t) ? mediaBox(box) : textBox({ ...box, t: undefined });
     if (!kept) continue;
     seen.add(box.k);
     out.push(kept);

@@ -85,7 +85,7 @@ export async function recordEnquiry(db, e, { products = [], estimatePaise = null
     productName: lines[0]?.title || e.packageName, message: e.message || note,
   }).filter(([, v]) => v !== '' && v !== null && v !== undefined));
   const update = {
-    $set: { ...fresh, updatedAt: now, lastEnquiryAt: now, ...(e.consent ? { consent: { followUp: true, at: now, wording: 'Contact me on WhatsApp or by phone about this enquiry.' } } : {}) },
+    $set: { ...fresh, updatedAt: now, lastEnquiryAt: now, ...(e.consent ? { consent: { followUp: true, at: now, wording: 'You may also send me reminders about this enquiry on WhatsApp.' } } : {}) },
     $setOnInsert: {
       leadUuid: randomUUID(), phone: e.phone || '91' + e.mobile, ...(e.name ? { name: e.name } : {}), source, stage: e.kind === 'sample' ? 'sample_requested' : 'new', status: e.kind === 'sample' ? 'qualified' : 'new',
       notes: '', assignedTo: null, attribution: e.attribution || {}, createdAt: now, ...(e.consent ? {} : { consent: { followUp: false, at: now } }),
@@ -117,7 +117,7 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stageFilter = (stage) => ({ $or: [{ stage }, { stage: { $exists: false }, status: { $in: Object.keys(FROM_STATUS).filter((s) => FROM_STATUS[s] === stage) } }] });
 
 export const leadView = (l) => ({
-  id: l.leadUuid || String(l._id), name: l.name || '', phone: l.phone || '', city: l.city || '', stage: stageOf(l), source: l.source || 'whatsapp', attribution: l.attribution || {},
+  id: l.leadUuid || String(l._id), dbId: String(l._id), name: l.name || '', phone: l.phone || '', city: l.city || '', stage: stageOf(l), source: l.source || 'whatsapp', attribution: l.attribution || {},
   weddingDate: l.weddingDate || '', deliveryDate: l.deliveryDate || '', quantity: l.quantity ?? null, budget: l.budget || '', estimatePaise: l.estimatePaise ?? null,
   products: l.products || [], productName: l.productName || '', message: l.message || '', notes: l.notes || '', assignedTo: l.assignedTo ? String(l.assignedTo) : '',
   followUpAt: l.followUpAt || null, consent: Boolean(l.consent?.followUp), enquiryCount: l.enquiryCount || 1, createdAt: l.createdAt, updatedAt: l.updatedAt,

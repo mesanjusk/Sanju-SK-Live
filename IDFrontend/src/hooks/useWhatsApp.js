@@ -51,6 +51,8 @@ export async function resolveCategoryName(categoryId) {
 
 // Call this when customer clicks WhatsApp button on a product — saves a lead
 export async function saveEnquiryLead({ phone = '', productId = '', productName = '', message = '' }) {
+  // Without a number nobody could reply, so there is no lead to save.
+  if (String(phone).replace(/\D/g, '').length < 10) return;
   try {
     await api.post('/api/leads', {
       source: 'web',

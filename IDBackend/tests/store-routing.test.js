@@ -11,6 +11,9 @@ test('forwards storefront requests without consuming Einvite or Calendar paths',
   assert.equal(storeRequestTarget('/sitemap.xml'), '/sitemap.xml');
   assert.equal(storeRequestTarget('/feeds/google-merchant.xml?test=1'), '/feeds/google-merchant.xml?test=1');
   assert.equal(storeRequestTarget('/robots.txt'), null);
+  assert.equal(storeRequestTarget('/sitemap-images.xml'), '/sitemap-images.xml');
+  assert.equal(storeRequestTarget('/quotation/abcdefghijklmnopqrstuvwx'), '/api/storefront/quotations/abcdefghijklmnopqrstuvwx.pdf');
+  assert.equal(storeRequestTarget('/quotation/../api/leads'), null);
 });
 
 test('closes new checkout while preserving historical provider routes', () => {

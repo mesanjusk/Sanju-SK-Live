@@ -1,8 +1,8 @@
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
-import { readMisProduct, misProductMetadata } from '@/lib/sk-mis-product-seo.mjs';
 import { publicListing, snapshotDb } from '@/lib/sk-snapshot.mjs';
 import { privatePaths, storefrontOrigin } from '../../sk-runtime-mode.mjs';
+import { isSpaRoute, spaMeta } from '../spa-routes.mjs';
 import StorefrontClient from '../storefront-client';
 import Splash from '@/shop/splash/Splash';
 
@@ -14,16 +14,12 @@ const listingFor = cache(async id => {
   return snapshotDb().then(db => publicListing(db, id)).catch(() => undefined);
 });
 
-const misProductFor = cache(readMisProduct);
-
 export async function generateMetadata({ params }) {
   const segments = (await params).path ?? [];
   const pathname = '/' + segments.map(encodeURIComponent).join('/');
   const privateRoute = privatePaths.some(path => pathname.toLowerCase().startsWith(path.toLowerCase()));
   if (preview || privateRoute) return { robots: { index: false, follow: false } };
-  if (segments[0] === 'catalogue' && segments.length === 2) {
-    return misProductMetadata(await misProductFor(segments[1]), storefrontOrigin, storeName);
-  }
+  if (!isSpaRoute(pathname)) return { title: 'Page not found | SANJU SK Digital', robots: { index: false, follow: true } };
   if (segments[0] === 'products' && segments.length === 2) {
     const product = await listingFor(segments[1]);
     if (!product) return { robots: { index: false, follow: false } };
@@ -38,19 +34,24 @@ export async function generateMetadata({ params }) {
       openGraph: { title, description, url: canonical, images: product.image ? [product.image] : [] },
     };
   }
-  return { alternates: { canonical: storefrontOrigin + pathname } };
+  const meta = spaMeta(pathname);
+  return {
+    ...(meta ? { title: meta.title + ' | SANJU SK Digital', description: meta.description } : { title: storeName }),
+    // Addresses without a description of their own are working screens, not pages to find in search.
+    ...(!meta || meta.noIndex ? { robots: { index: false, follow: true } } : {}),
+    alternates: { canonical: storefrontOrigin + pathname },
+  };
 }
 
 export default async function Page({ params }) {
-  const [section, id, ...rest] = (await params).path ?? [];
-  const misProduct = !preview && section === 'catalogue' && id && !rest.length ? await misProductFor(id) : undefined;
+  const segments = (await params).path ?? [], [section, id, ...rest] = segments;
+  if (!isSpaRoute('/' + segments.map(encodeURIComponent).join('/'))) notFound();
   const product = !preview && section === 'products' && id && !rest.length ? await listingFor(id) : undefined;
-  if (product === null || misProduct === null) notFound();
+  if (product === null) notFound();
   return (
     <>
       <Splash />
       {product && <noscript><main><h1>{product.title}</h1><p>{product.description}</p></main></noscript>}
-      {misProduct && <noscript><main><h1>{misProduct.title}</h1><p>{misProduct.details?.description}</p></main></noscript>}
       <StorefrontClient />
     </>
   );

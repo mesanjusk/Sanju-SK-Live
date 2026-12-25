@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { pageOf } from '../printLayout.mjs';
 import { LINE_WIDTH, shapeOf } from './shapes.mjs';
+import { QrArt } from './QrArt.jsx';
 
 // Draws one page of a customer design. Sizes are in cqw (percent of the page
 // width), so the same markup works as the editor, a preview or a thumbnail.
@@ -64,6 +65,7 @@ export function BoxContent({ box: b, text, font, placeholder, photos, small }) {
       </div>
     );
   }
+  if (b.t === 'qr') return <div className="sk-ed-art"><QrArt url={b.url} /></div>;
   const shown = text || placeholder;
   return (
     <div className={'sk-ed-box-text' + (text ? '' : ' is-placeholder')} style={textStyle(b, font)}>
@@ -84,7 +86,7 @@ export const PrintPage = memo(function PrintPage({ doc, index, images, photos, f
     <div className="sk-ed-page is-static" lang={doc.language} style={{ aspectRatio: String(aspect) }}>
       <PageBackground page={doc.pages[index]} images={images} small={small} />
       {doc.layout.filter((b) => pageOf(b) === index && (b.t || doc.fields[b.k] || labelOf)).map((b) => (
-        <div key={b.k} className="sk-ed-box" style={boxStyle(b)}>
+        <div key={b.k} className="sk-ed-box" data-check={b.k} style={boxStyle(b)}>
           <BoxContent box={b} text={doc.fields[b.k]} font={fontOf(b)} placeholder={labelOf?.(b.k)} photos={photos} small={small} />
         </div>
       ))}

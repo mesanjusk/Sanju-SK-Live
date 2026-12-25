@@ -1,7 +1,8 @@
 export const workspaceTabs=['calendar','calendar-artwork-review','wedding-pdfs','einvite','unified','media-maintenance'];
 export const groups=[
- ['Workspace',['overview','analytics']],
- ['Sales & operations',['orders','cart-orders','customers','leads','inbox']],
+ ['Workspace',['overview','marketing','analytics']],
+ ['Sales & operations',['leads','quotations','cart-orders','orders','customers','inbox']],
+ ['Shop front',['store-settings','store-products','store-photos','store-prices']],
  ['Catalogue',['media-library','listings','videos','categories','subcategories','titles','prices','religions','banners']],
  ['Finance',['payments']],
  ['Design studios',['design-studio','artwork-studio','templates','calendar','calendar-artwork-review','wedding-pdfs','einvite']],
@@ -17,6 +18,7 @@ export function visibleNavigation(items,session){
   if(session.role==='admin')return true;
   if(studioTabs.has(item.key))return session.role==='designer'||session.permissions?.canManageProducts===true;
   if(item.key==='customers')return session.role==='manager'&&session.permissions?.canManageOrders===true;
+  if(item.key==='quotations')return canManageFinance(session);
   if(item.key==='payments')return session.role==='manager'&&session.permissions?.canManageOrders===true;
   if(item.key==='wedding-pdfs'||item.key==='einvite'||item.key==='calendar-artwork-review'){
    return ['manager','staff'].includes(session.role)&&session.permissions?.[item.permission]===true;

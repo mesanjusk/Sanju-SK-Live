@@ -214,3 +214,9 @@ test('analytics keep MIS product IDs and Hindi searches, never contact details; 
   const r = dateRange({ from: '2026-12-31', to: '2026-12-01' }, new Date('2026-12-25T20:00:00Z'));
   assert.deepEqual([r.from, r.to], ['2026-12-01', '2026-12-26']); // it is already the 26th in India
 });
+
+test('a zero MIS price is shown as "ask for price", never as free', () => {
+  const p = { productUuid: 'x', startingPrice: 0, priceOnRequest: false };
+  const [out] = applyPriceDecisions([p], [{ issue: 'missing' }], new Map(), { hold: false });
+  assert.equal(out.startingPrice, null); assert.equal(out.priceOnRequest, true);
+});

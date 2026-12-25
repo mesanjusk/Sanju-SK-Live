@@ -28,6 +28,8 @@ Use a separate test database, never the live one.
 
 Render builds from `main` using `render.yaml`. More detail is in `docs/` and `IDBackend/docs/`.
 
+The shop front, its staff screens and the release checklist are described in `docs/shop-front.md`.
+
 ## WhatsApp security
 
 Set **App Secret** in Admin → Settings (or `WHATSAPP_APP_SECRET` on the server). Until it is set, the

@@ -119,6 +119,23 @@ test('settings: stale saves are refused, and an earlier version can come back', 
   const back = await call('POST', at + '/restore', { to: 1, revision: 2 }, { auth: 'owner' });
   assert.deepEqual([back.settings.hero.title, back.settings.revision], ['New heading', 3]);
   await call('PUT', at, { revision: 3, settings: { reviews: [{ text: 'Nice' }] } }, { auth: 'owner', status: 422 });
+  const start = await call('POST', at + '/restore', { to: 0, revision: 3 }, { auth: 'owner' });
+  assert.match(start.settings.hero.title, /^Wedding cards/, 'the starting settings are kept as a version too');
+});
+
+test('older leads join the pipeline once, and the change can be taken back exactly', async () => {
+  const { planLeadMigration, applyLeadMigration, rollbackLeadMigration } = await import('../../platform/storefront/migrateLeads.js');
+  const { prefixedDb } = await import('../../utils/collectionPrefix.mjs');
+  const store = prefixedDb(db(), process.env), leads = store.collection('leads'), day = (n) => new Date(Date.UTC(2026, 0, n));
+  const before = [{ phone: '919811100001', status: 'new', updatedAt: day(1) }, { phone: '9811100001', status: 'qualified', updatedAt: day(5) }, { phone: '919811100002', status: 'closed', updatedAt: day(2) }, { phone: 'abc', status: 'new', updatedAt: day(3) }].map((l) => ({ ...l, tag: 'old' }));
+  await leads.insertMany(before);
+  const plan = await planLeadMigration(store); assert.ok(plan.changes.length >= 4); assert.equal(await leads.countDocuments({ tag: 'old', stage: { $exists: true } }), 0, 'a dry run writes nothing');
+  const { batch } = await applyLeadMigration(store), old = await leads.find({ tag: 'old' }).sort({ updatedAt: 1 }).toArray();
+  assert.deepEqual(old.map((l) => [l.stage, l.openKey ?? null]), [['new', null], ['converted', null], ['new', null], ['interested', '9811100001']]);
+  assert.equal((await applyLeadMigration(store)).changed, 0, 'running it twice changes nothing');
+  await rollbackLeadMigration(store, batch);
+  const again = await leads.find({ tag: 'old' }).sort({ updatedAt: 1 }).toArray(); assert.ok(again.every((l) => !('stage' in l) && !('openKey' in l) && !('leadUuid' in l)));
+  await leads.deleteMany({ tag: 'old' }); await store.collection('lead_migrations').deleteMany({});
 });
 
 test('enquiries: contact needed, one open lead per number, even when sent twice at once', async () => {

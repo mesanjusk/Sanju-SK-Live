@@ -41,6 +41,12 @@ export const safeDb = (rawDb, env = process.env) => () => {
   return prefixedDb(db, env);
 };
 
+/** The address of a filtered list; a category has its own page. */
+const browseLink = (filter) => {
+  const { category, ...rest } = filter || {}, q = new URLSearchParams(rest).toString();
+  return (category ? '/shop/' + category : '/catalogue') + (q ? '?' + q : '');
+};
+
 export function createStorefrontRouter({ getDb: rawDb, catalog, quote, whatsappNumber = async () => '', onLead = () => {}, onDecision = () => {}, limits = {}, env = process.env }) {
   const router = express.Router();
   const getDb = safeDb(rawDb, env);
@@ -83,7 +89,7 @@ export function createStorefrontRouter({ getDb: rawDb, catalog, quote, whatsappN
     const browse = page.filter && (matching.total ? page.filter : page.fallback || page.filter);
     return res.json({
       page: { ...page, related: page.related.map(servicePage).filter(Boolean).map(pageLink) }, indexable: isIndexable(page, count),
-      products: shown?.items || [], total: shown?.total || 0, exact: Boolean(matching?.total), browseUrl: browse ? '/catalogue?' + new URLSearchParams(browse) : '/catalogue',
+      products: shown?.items || [], total: shown?.total || 0, exact: Boolean(matching?.total), browseUrl: browseLink(browse),
       priceRange: page.showPrices ? matching?.priceRange || null : null, config: await configOf(settings), categories: view.categories,
     });
   }));

@@ -408,7 +408,8 @@ assert(index.includes('sk-boot-desktop-rail') &&
   !index.includes('class="sk-boot-desktop-search"'),
   'SSR first paint must not flash the old search bar');
 
-const analyticsClient=readFileSync(new URL('../src/hooks/useAnalytics.js',import.meta.url),'utf8');
+// The hook re-exports the shared client that the server-rendered shop pages also use.
+const analyticsClient=['useAnalytics.js','analytics.js'].map(name=>readFileSync(new URL('../src/hooks/'+name,import.meta.url),'utf8')).join('\n');
 const privacyPage=readFileSync(new URL('../src/pages/OrderInformation.jsx',import.meta.url),'utf8');
 const cacheSource=readFileSync(new URL('../src/components/mobile/catalogSessionCache.mjs',import.meta.url),'utf8');
 assert(analyticsClient.includes("analyticsConsent()!=='accepted'") &&

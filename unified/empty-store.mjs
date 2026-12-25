@@ -4,7 +4,7 @@ const emptyLists = new Set([
   '/api/banners', '/api/categories', '/api/subcategories', '/api/videos',
 ]);
 const emptyResults = new Set(['/api/confi/GetConfiList', '/api/religions/GetReligionList']);
-const sitemapPages = ['/', '/products', '/calendar', '/invitations'];
+const sitemapPages = ['/', '/calendar', '/invitations'];
 
 export function emptyStore(req, res) {
   const url = new URL(req.url, storefrontOrigin);
@@ -23,7 +23,11 @@ export function emptyStore(req, res) {
     body = [];
   } else if (emptyResults.has(path)) {
     body = { success: true, result: [] };
-  } else if (path === '/sitemap.xml' || path === '/sitemap-products.xml') {
+  } else if (path.startsWith('/api/storefront')) {
+    // Not "missing": the shop pages show how to reach us until the database is back.
+    status = 503;
+    body = { message: 'The shop is not available right now. Please try again shortly.' };
+  } else if (['/sitemap.xml', '/sitemap-products.xml', '/sitemap-images.xml'].includes(path)) {
     type = 'application/xml; charset=utf-8';
     const pages = path === '/sitemap.xml' ? sitemapPages : [];
     const entries = pages.map(page => '<url><loc>' + storefrontOrigin + page + '</loc></url>').join('');
