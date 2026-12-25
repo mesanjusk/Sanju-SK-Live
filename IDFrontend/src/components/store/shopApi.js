@@ -49,6 +49,11 @@ export const shopApi = {
   },
   item: async (id) => data(http.get('/api/shop/cart/items/' + encodeURIComponent(id), await asBrowser())),
   update: async (id, body) => data(http.patch('/api/shop/cart/items/' + encodeURIComponent(id), body, await asBrowser())),
+  photo: async (id, file) => {
+    const form = new FormData();
+    form.append('photo', file);
+    return data(http.post('/api/shop/cart/items/' + encodeURIComponent(id) + '/photos', form, { ...(await asBrowser()), timeout: 120000 }));
+  },
   remove: async (id) => {
     const result = await data(http.delete('/api/shop/cart/items/' + encodeURIComponent(id), await asBrowser()));
     setCount(Math.max(0, cartCount() - 1));

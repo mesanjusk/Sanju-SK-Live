@@ -85,10 +85,10 @@ const catalogValue = buildCatalog({
 catalogValue.byUuid = new Map(catalogValue.products.map((p) => [p.productUuid, p]));
 const byTitle = (t) => catalogValue.products.find((p) => p.title === t);
 
-async function server(db, env = {}) {
+async function server(db, env = {}, deps = {}) {
   const app = express();
   app.use('/api/shop', createShopCartRouter({
-    getDb: () => db, catalog: async () => catalogValue, env,
+    getDb: () => db, catalog: async () => catalogValue, env, ...deps,
     quote: (product, body) => priceQuote(product, body, { secret: 'test' }), limits: { read: 1000, write: 1000, confirm: 1000 },
   }));
   const s = app.listen(0);
@@ -129,7 +129,63 @@ test('editor layout keeps only known boxes with numbers in range', () => {
   assert.equal(p.layout.length, 1);
   assert.deepEqual(p.layout[0], { k: 'brideName', x: 40, y: 150, w: 5, size: 7.12, rot: 180, font: 'Cinzel', color: '#aa0000', bold: true, italic: false, align: 'left' });
   assert.equal(p.imageIndex, 2);
-  assert.equal(cleanPrint({ layout: Array.from({ length: 20 }, (_, i) => ({ k: 't' + i })) }).layout.length, 12);
+  assert.equal(cleanPrint({ layout: Array.from({ length: 50 }, (_, i) => ({ k: 't' + i })) }).layout.length, 40);
+});
+
+test('shapes, photos, effects and pages are cleaned; links and unknown values are dropped', () => {
+  const asset = '11111111-1111-4111-8111-111111111111';
+  const p = cleanPrint({
+    imageIndex: 3,
+    pages: [{ img: 1, bg: 'url(x)' }, { img: 0, bg: '#FFEEDD', extra: 1 }],
+    layout: [
+      { k: 'item1', t: 'shape', s: 'star', x: 10, y: 20, w: 30, h: 999, color: '#FF0000', bw: 2, bc: 'red', op: 50, lock: true, url: 'http://x' },
+      { k: 'item2', t: 'shape', s: '<svg>' },
+      { k: 'item3', t: 'image', asset: 'https://evil.example/x.png' },
+      { k: 'item4', t: 'image', asset, w: 40, h: 20, flip: true, p: 1 },
+      { k: 'text1', fx: 'shadow', fxc: '#000000', ls: 5, lh: 9, u: true, p: 1 },
+      { k: 'text2', fx: 'javascript', p: 4 },
+    ],
+  });
+  assert.deepEqual(p.pages, [{ img: 1, bg: '' }, { img: 0, bg: '#ffeedd' }]);
+  assert.equal(p.imageIndex, 1);
+  assert.deepEqual(p.layout.map((b) => b.k), ['item1', 'item4', 'text1']);
+  assert.deepEqual(p.layout[0], { k: 'item1', t: 'shape', s: 'star', x: 10, y: 20, w: 30, h: 300, rot: 0, op: 50, lock: true, bw: 2, bc: '#202020', color: '#ff0000' });
+  assert.deepEqual(p.layout[1], { k: 'item4', t: 'image', asset, x: 50, y: 50, w: 40, h: 20, rot: 0, flip: true, p: 1 });
+  assert.deepEqual([p.layout[2].fx, p.layout[2].ls, p.layout[2].lh, p.layout[2].u], ['shadow', 5, 3, true]);
+  // Designs saved before pages existed.
+  assert.deepEqual(cleanPrint({ imageIndex: 2 }).pages, [{ img: 2, bg: '' }]);
+});
+
+test('customer photos belong to one browser and one cart line, and reach the order', async () => {
+  const db = fakeDb();
+  let n = 0;
+  const uploadCustomerPhoto = async () => { n += 1; return { public_id: 'c/' + n, asset_id: 'a' + n, version: 1, resource_type: 'image', type: 'upload', secure_url: `https://res.cloudinary.com/demo/image/upload/v1/c/${n}.jpg`, width: 800, height: 600, bytes: 9, format: 'jpg' }; };
+  let file = { buffer: Buffer.from('x'), mimetype: 'image/jpeg', originalname: 'me.jpg' };
+  const { s, call } = await server(db, {}, { uploadCustomerPhoto, parsePhoto: async () => file });
+  try {
+    const a = call(issueGuestToken()), b = call(issueGuestToken());
+    const add = async (who) => '/cart/items/' + (await who('POST', '/cart/items', { productUuid: byTitle('Visiting Card').productUuid, qty: 100 })).body.cartItemUuid;
+    const mine = await add(a), second = await add(a), theirs = await add(b);
+    const photo = await a('POST', mine + '/photos');
+    assert.equal(photo.status, 201);
+    assert.deepEqual(Object.keys(photo.body), ['assetUuid', 'url', 'width', 'height', 'name']);
+    assert.equal((await b('POST', mine + '/photos')).status, 404);
+    file = { ...file, mimetype: 'image/svg+xml' };
+    assert.equal((await a('POST', mine + '/photos')).status, 422);
+    assert.equal(n, 1);
+
+    const print = { layout: [{ k: 'item1', t: 'image', asset: photo.body.assetUuid }] };
+    for (const [who, line, kept] of [[a, mine, 1], [a, second, 0], [b, theirs, 0]]) {
+      assert.equal((await who('PATCH', line, { print })).status, 200);
+      assert.equal((await who('GET', line)).body.print.layout.length, kept);
+    }
+    assert.deepEqual((await a('GET', mine)).body.photos.map((x) => x.url), [photo.body.url]);
+    assert.deepEqual((await b('GET', theirs)).body.photos, []);
+
+    await a('POST', '/cart/confirm', { attemptId: 'photo-attempt-0001' });
+    const [order] = db.data.get('cart_orders');
+    assert.deepEqual(order.lines.map((l) => l.photos.map((x) => x.url)), [[photo.body.url], []]);
+  } finally { s.close(); }
 });
 
 test('related products put the same category first and never the product itself', () => {

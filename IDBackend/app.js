@@ -48,6 +48,18 @@ import { CUSTOMER_PHOTO_MAX_BYTES } from './platform/customerAssets.js';
 const customerPhotoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: CUSTOMER_PHOTO_MAX_BYTES, files: 1, fields: 0, parts: 1 } }).single('photo');
 import { isUuid } from './platform/designStore.js';
 
+// Shared by the design studio and the shop's print studio.
+const customerPhotos = {
+  parsePhoto: (req, res) => new Promise(resolve => customerPhotoUpload(req, res, error => resolve(error || !req.file ? null : req.file))),
+  // Customer photos get a random, unlisted name in their own folder (never deduplicated across customers).
+  uploadCustomerPhoto: buffer => new Promise((resolve, reject) => {
+    cloudinary.uploader.upload_stream({
+      folder: 'sk-customer-uploads', public_id: randomUUID(), overwrite: false,
+      resource_type: 'image', allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
+    }, (error, result) => (error ? reject(error) : resolve(result))).end(buffer);
+  }),
+};
+
 export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -128,7 +140,7 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   // Read-only products and prices from the live MIS database (off by default).
   app.use('/api/mis-catalogue', misCatalogue);
   // Website cart for MIS products, kept per browser until the customer registers.
-  app.use('/api/shop', createShopCartRouter({ getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, quote: misCatalogue.quote }));
+  app.use('/api/shop', createShopCartRouter({ getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, quote: misCatalogue.quote, ...customerPhotos }));
   // Platform core: SK Design Studio, unified orders, print planning, RBAC.
   app.use('/api/platform/catalogue', createProductCatalogueRouter({
     verify: verifyToken,
@@ -145,14 +157,7 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
       : null,
     findByIdempotency: key => CommerceOrder.findOne({ idempotencyKey: key }).lean(),
     insertOrder: doc => CommerceOrder.create(doc),
-    parsePhoto: (req, res) => new Promise(resolve => customerPhotoUpload(req, res, error => resolve(error || !req.file ? null : req.file))),
-    // Customer photos get a random, unlisted name in their own folder (never deduplicated across customers).
-    uploadCustomerPhoto: buffer => new Promise((resolve, reject) => {
-      cloudinary.uploader.upload_stream({
-        folder: 'sk-customer-uploads', public_id: randomUUID(), overwrite: false,
-        resource_type: 'image', allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
-      }, (error, result) => (error ? reject(error) : resolve(result))).end(buffer);
-    }),
+    ...customerPhotos,
   }));
 
   app.get('/api/ping', (req, res) => res.status(200).send('✅ Backend is alive!'));

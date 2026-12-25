@@ -16,7 +16,8 @@ const optionText = (o, addons = []) => [
 const printText = (p) => {
   if (!p) return '';
   const words = Object.values(p.fields || {}).filter((v) => v?.trim());
-  return words.length ? words.slice(0, 2).join(' · ') + (words.length > 2 ? ' …' : '') : '';
+  if (words.length) return 'Wording: ' + words.slice(0, 2).join(' · ') + (words.length > 2 ? ' …' : '');
+  return p.layout?.some((b) => b.t) ? 'Your design is saved' : '';
 };
 
 function Line({ item, onRemove, busy }) {
@@ -30,7 +31,7 @@ function Line({ item, onRemove, busy }) {
       <div className="sk-cart-body">
         <h3>{product.title}</h3>
         <p className="sk-muted">{optionText(options, price?.addons)}</p>
-        <p className={details ? 'sk-cart-print' : 'sk-cart-print is-empty'}>{details ? `Wording: ${details}` : 'Add your wording in the print studio'}</p>
+        <p className={details ? 'sk-cart-print' : 'sk-cart-print is-empty'}>{details || 'Add your wording in the print studio'}</p>
         <div className="sk-cart-line-actions">
           <Link to={`/cart/${item.cartItemUuid}/studio`} className="sk-store-btn small"><FaPen aria-hidden="true" /> Edit</Link>
           <button type="button" className="sk-store-btn small ghost" disabled={busy} onClick={() => onRemove(item)} aria-label={`Remove ${product.title}`}><FaTrashAlt aria-hidden="true" /></button>
