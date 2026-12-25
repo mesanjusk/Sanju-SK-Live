@@ -20,13 +20,19 @@
 
 import { randomUUID } from 'node:crypto';
 import { newOrderNumber } from './orders.js';
+import { CUSTOMER_PHOTO_MAX_BYTES, CUSTOMER_PHOTO_TYPES, customerUploadRecord } from './customerAssets.js';
 
 export const CART_ITEMS = 'cart_items';
 export const CART_ORDERS = 'cart_orders';
 export const CUSTOMERS = 'customers';
 export const CUSTOMER_BROWSERS = 'customer_browsers';
 
+const ASSETS = 'assets';
+
 export const MAX_CART_LINES = 40;
+export const MAX_BOXES = 40;
+export const MAX_PAGES = 6;
+export const MAX_PHOTOS_PER_LINE = 20;
 const SIZE_UNITS = ['ft', 'in', 'cm', 'mm'];
 const WEDDING_SERVICES = ['card', 'design', 'printing', 'packing', 'nameLabel'];
 const PRINT_FIELD = /^[a-zA-Z][a-zA-Z0-9]{0,29}$/;
@@ -99,48 +105,98 @@ const num = (value, min, max, fallback) => {
 };
 const HEX = /^#[0-9a-f]{6}$/i;
 
+const TEXT_EFFECTS = ['shadow', 'lift', 'hollow', 'glow', 'highlight'];
+const SHAPE_NAME = /^[a-z][a-z0-9]{0,19}$/;
+const hex = (value) => (HEX.test(value ?? '') ? value.toLowerCase() : '');
+
+// Settings every kind of box may carry. Only non-default values are stored.
+function commonBox(box) {
+  const out = { k: box.k, x: num(box.x, -50, 150, 50), y: num(box.y, -50, 150, 50), w: num(box.w, box.t ? 1 : 5, 200, box.t ? 30 : 80), rot: num(box.rot, -180, 180, 0) };
+  const opacity = num(box.op, 5, 100, 100), page = num(box.p, 0, MAX_PAGES - 1, 0) | 0;
+  if (opacity !== 100) out.op = opacity;
+  if (page) out.p = page;
+  if (box.lock === true) out.lock = true;
+  return out;
+}
+
+function textBox(box) {
+  const out = {
+    ...commonBox(box), size: num(box.size, 1, 40, 5), font: clean(box.font, 40), color: hex(box.color),
+    bold: box.bold === true, italic: box.italic === true,
+    align: ['left', 'center', 'right'].includes(box.align) ? box.align : 'center',
+  };
+  if (box.u === true) out.u = true;
+  if (box.caps === true) out.caps = true;
+  const spacing = num(box.ls, -10, 100, 0), leading = num(box.lh, 0.7, 3, 1.25);
+  if (spacing) out.ls = spacing;
+  if (leading !== 1.25) out.lh = leading;
+  if (TEXT_EFFECTS.includes(box.fx)) {
+    out.fx = box.fx;
+    if (hex(box.fxc)) out.fxc = hex(box.fxc);
+  }
+  return out;
+}
+
+function mediaBox(box) {
+  const out = { ...commonBox(box), t: box.t, h: num(box.h, 0.2, 300, 30) };
+  const border = num(box.bw, 0, 10, 0), radius = num(box.rad, 0, 50, 0);
+  if (border) { out.bw = border; out.bc = hex(box.bc) || '#202020'; }
+  if (radius) out.rad = radius;
+  if (box.flip === true) out.flip = true;
+  if (box.t === 'shape') {
+    if (!SHAPE_NAME.test(box.s ?? '')) return null;
+    return { ...out, s: box.s, color: hex(box.color) || '#202020' };
+  }
+  return isCartUuid(box.asset) ? { ...out, asset: box.asset } : null;
+}
+
 /**
- * Where each piece of wording sits on the design, from the editor: centre
- * point and width in percent of the page, size in percent of page width,
- * rotation in degrees and its own style. Numbers only; at most 12 boxes.
+ * Everything the customer placed on the design, back to front. A box is text
+ * (its wording is in `fields` under the same key), a shape or a photo.
+ * Position is the centre in percent of the page; width, height, text size
+ * and border are in percent of the page width; rotation is in degrees.
+ * Photos are named by asset ID, never by URL. At most 40 boxes.
  */
 export function cleanLayout(input) {
   if (!Array.isArray(input)) return [];
   const seen = new Set();
   const out = [];
   for (const box of input) {
-    if (out.length >= 12) break;
+    if (out.length >= MAX_BOXES) break;
     if (!box || typeof box !== 'object' || !PRINT_FIELD.test(box.k ?? '') || seen.has(box.k)) continue;
+    const kept = ['shape', 'image'].includes(box.t) ? mediaBox(box) : textBox({ ...box, t: undefined });
+    if (!kept) continue;
     seen.add(box.k);
-    out.push({
-      k: box.k,
-      x: num(box.x, -50, 150, 50), y: num(box.y, -50, 150, 50),
-      w: num(box.w, 5, 200, 80), size: num(box.size, 1, 40, 5), rot: num(box.rot, -180, 180, 0),
-      font: clean(box.font, 40),
-      color: HEX.test(box.color ?? '') ? box.color.toLowerCase() : '',
-      bold: box.bold === true, italic: box.italic === true,
-      align: ['left', 'center', 'right'].includes(box.align) ? box.align : 'center',
-    });
+    out.push(kept);
   }
   return out;
 }
 
-/** What the customer typed in the print studio. Text only; at most 12 fields. */
+/** Pages: which product photo is behind each one, or a plain colour instead. */
+export function cleanPages(input, imageIndex = 0) {
+  const pages = (Array.isArray(input) ? input : []).slice(0, MAX_PAGES)
+    .map((page) => ({ img: num(page?.img, 0, 20, 0) | 0, bg: hex(page?.bg) }));
+  return pages.length ? pages : [{ img: imageIndex, bg: '' }];
+}
+
+/** What the customer made in the print studio. */
 export function cleanPrint(input) {
   if (input == null) return null;
   if (typeof input !== 'object') throw new CartInputError('Print details are not valid.');
   const fields = {};
-  for (const [k, v] of Object.entries(input.fields ?? {}).slice(0, 12)) {
+  for (const [k, v] of Object.entries(input.fields ?? {}).slice(0, MAX_BOXES)) {
     if (PRINT_FIELD.test(k)) fields[k] = clean(v, 600);
   }
+  const pages = cleanPages(input.pages, num(input.imageIndex, 0, 20, 0) | 0);
   return {
     fields,
     language: ['en', 'hi', 'mr'].includes(input.language) ? input.language : 'en',
     font: clean(input.font, 40),
     color: HEX.test(input.color ?? '') ? input.color.toLowerCase() : '',
     notes: clean(input.notes, 1000),
-    layout: cleanLayout(input.layout),
-    imageIndex: num(input.imageIndex, 0, 20, 0) | 0,
+    layout: cleanLayout(input.layout).filter((box) => (box.p || 0) < pages.length),
+    pages,
+    imageIndex: pages[0].img,
     updatedAt: new Date(),
   };
 }
@@ -148,6 +204,7 @@ export function cleanPrint(input) {
 const publicPrint = (print) => (print ? {
   fields: print.fields, language: print.language, font: print.font, color: print.color, notes: print.notes,
   layout: print.layout || [], imageIndex: print.imageIndex || 0,
+  pages: print.pages || [{ img: print.imageIndex || 0, bg: '' }],
 } : null);
 
 const publicCard = (p) => ({
@@ -178,6 +235,7 @@ export async function ensureCartIndexes(db) {
     db.collection(CART_ITEMS).createIndex({ cartItemUuid: 1 }, { unique: true }),
     db.collection(CART_ITEMS).createIndex({ guestKey: 1, status: 1, createdAt: 1 }),
     db.collection(CART_ITEMS).createIndex({ customerUuid: 1, status: 1 }),
+    db.collection(ASSETS).createIndex({ cartItemUuid: 1, ownerId: 1 }, { sparse: true }),
     db.collection(CART_ORDERS).createIndex({ orderUuid: 1 }, { unique: true }),
     db.collection(CART_ORDERS).createIndex({ orderNumber: 1 }, { unique: true }),
     db.collection(CART_ORDERS).createIndex({ idempotencyKey: 1 }, { unique: true }),
@@ -227,6 +285,9 @@ export async function readCart(db, { guest, catalog, quote }) {
   };
 }
 
+// A new line has no uploaded photos yet.
+const withoutPhotos = (print) => print && { ...print, layout: print.layout.filter((box) => box.t !== 'image') };
+
 export async function addItem(db, { guest, catalog, quote, input }) {
   const product = (await catalog()).byUuid.get(String(input?.productUuid || ''));
   if (!product) throw new CartNotFound('This product is not available.');
@@ -240,7 +301,7 @@ export async function addItem(db, { guest, catalog, quote, input }) {
   const doc = {
     cartItemUuid: randomUUID(), guestKey: guest, ...(customer ? { customerUuid: customer.customerUuid } : {}),
     productUuid: product.productUuid, itemUuid: product.itemUuid || '', title: product.title, image: product.images?.[0] || '',
-    options, print: cleanPrint(input.print), status: 'in_cart', createdAt: now, updatedAt: now,
+    options, print: withoutPhotos(cleanPrint(input.print)), status: 'in_cart', createdAt: now, updatedAt: now,
   };
   await db.collection(CART_ITEMS).insertOne(doc);
   return { cartItemUuid: doc.cartItemUuid };
@@ -253,6 +314,38 @@ async function ownLine(db, guest, cartItemUuid) {
   return row;
 }
 
+// ---- customer photos ---------------------------------------------------
+// A photo is a private asset owned by this browser and tied to one cart line.
+const photoView = (a) => ({ assetUuid: a.assetUuid, url: a.originalUrl, width: a.width, height: a.height, name: a.name || '' });
+
+async function linePhotos(db, guest, cartItemUuid) {
+  const rows = await db.collection(ASSETS)
+    .find({ cartItemUuid, ownerKind: 'guest', ownerId: guest, status: 'active' }).sort({ createdAt: 1 }).limit(MAX_PHOTOS_PER_LINE).toArray();
+  return rows.map(photoView);
+}
+
+const usesPhotos = (print) => Boolean(print?.layout?.some((box) => box.t === 'image'));
+
+/** Print details with only the photos this browser uploaded to this line. */
+async function ownPrint(db, guest, cartItemUuid, input) {
+  const print = cleanPrint(input);
+  if (!usesPhotos(print)) return print;
+  const own = new Set((await linePhotos(db, guest, cartItemUuid)).map((photo) => photo.assetUuid));
+  return { ...print, layout: print.layout.filter((box) => box.t !== 'image' || own.has(box.asset)) };
+}
+
+/** Store one photo for a cart line. `upload(buffer)` sends it to the media provider. */
+export async function addPhoto(db, { guest, cartItemUuid, file, upload }) {
+  const row = await ownLine(db, guest, cartItemUuid);
+  if (!CUSTOMER_PHOTO_TYPES.includes(file?.mimetype)) throw new CartInputError('Upload a JPG, PNG or WebP photo.');
+  if (!file.buffer?.length || file.buffer.length > CUSTOMER_PHOTO_MAX_BYTES) throw new CartInputError('Photos must be 10 MB or smaller.');
+  const count = await db.collection(ASSETS).countDocuments({ cartItemUuid: row.cartItemUuid, ownerKind: 'guest', ownerId: guest, status: 'active' });
+  if (count >= MAX_PHOTOS_PER_LINE) throw new CartInputError('This design already has ' + MAX_PHOTOS_PER_LINE + ' photos.');
+  const { designUuid: _none, ...record } = customerUploadRecord(await upload(file.buffer), { guest, name: file.originalname });
+  await db.collection(ASSETS).insertOne({ ...record, cartItemUuid: row.cartItemUuid });
+  return photoView(record);
+}
+
 export async function getItem(db, { guest, catalog, quote, cartItemUuid }) {
   const row = await ownLine(db, guest, cartItemUuid);
   const product = (await catalog()).byUuid.get(row.productUuid);
@@ -261,6 +354,7 @@ export async function getItem(db, { guest, catalog, quote, cartItemUuid }) {
     product: product ? { ...publicCard(product), images: product.images || [] } : { productUuid: row.productUuid, title: row.title, image: row.image, images: row.image ? [row.image] : [] },
     options: row.options,
     print: publicPrint(row.print),
+    photos: await linePhotos(db, guest, row.cartItemUuid),
     price: priceLine(product, row.options, quote),
   };
 }
@@ -275,7 +369,7 @@ export async function updateItem(db, { guest, catalog, quote, cartItemUuid, inpu
     const price = priceLine(product, set.options, quote);
     if (price.error) throw new CartInputError(price.error);
   }
-  if (input?.print !== undefined) set.print = cleanPrint(input.print);
+  if (input?.print !== undefined) set.print = await ownPrint(db, guest, row.cartItemUuid, input.print);
   await db.collection(CART_ITEMS).updateOne({ cartItemUuid: row.cartItemUuid, guestKey: guest }, { $set: set });
   return { cartItemUuid: row.cartItemUuid };
 }
@@ -332,12 +426,15 @@ export async function confirmCart(db, { guest, catalog, quote, input }) {
   const rows = await db.collection(CART_ITEMS).find({ ...ownerFilter(guest), status: 'in_cart' }).sort({ createdAt: 1 }).limit(MAX_CART_LINES).toArray();
   if (!rows.length) throw new CartInputError('Your cart is empty.');
   const cat = await catalog();
-  const lines = rows.map((row) => {
+  // The studio needs the photos themselves, so their links go on the order line.
+  const photos = await Promise.all(rows.map((row) => (usesPhotos(row.print) ? linePhotos(db, guest, row.cartItemUuid) : [])));
+  const lines = rows.map((row, i) => {
     const product = cat.byUuid.get(row.productUuid);
     const price = priceLine(product, row.options, quote);
     return {
       cartItemUuid: row.cartItemUuid, productUuid: row.productUuid, itemUuid: row.itemUuid || '', title: product?.title || row.title,
-      options: row.options, print: row.print || null, addons: price.addons || [],
+      options: row.options, print: row.print || null, photos: photos[i].filter((photo) => row.print.layout.some((box) => box.asset === photo.assetUuid)),
+      addons: price.addons || [],
       estimate: price.total ?? null, priceOnRequest: Boolean(price.priceOnRequest || price.error || !price.available),
     };
   });

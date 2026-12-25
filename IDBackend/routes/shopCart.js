@@ -5,6 +5,7 @@
 //   GET    /api/shop/cart/items/:cartItemUuid  one line (for the print studio)
 //   PATCH  /api/shop/cart/items/:cartItemUuid  { qty, width, height, sizeUnit, selected } and/or { print }
 //   DELETE /api/shop/cart/items/:cartItemUuid
+//   POST   /api/shop/cart/items/:cartItemUuid/photos  multipart 'photo' (for the print studio)
 //   POST   /api/shop/cart/confirm              { attemptId, name?, mobile?, notes? }
 //   POST   /api/shop/customer                  { name, mobile }  attach this browser to a customer
 //
@@ -17,11 +18,11 @@ import { assertSafeDatabase, prefixedDb } from '../utils/collectionPrefix.mjs';
 import { guestKey } from '../platform/designStore.js';
 import { clientAddress } from '../platform/router.js';
 import {
-  CartInputError, CartNotFound, addItem, cartWhatsappText, confirmCart, ensureCartIndexes, getItem, readCart,
+  CartInputError, CartNotFound, addItem, addPhoto, cartWhatsappText, confirmCart, ensureCartIndexes, getItem, readCart,
   registerCustomer, removeItem, updateItem,
 } from '../platform/shopCart.js';
 
-export function createShopCartRouter({ getDb: rawDb, catalog, quote, limits = {}, env = process.env }) {
+export function createShopCartRouter({ getDb: rawDb, catalog, quote, parsePhoto, uploadCustomerPhoto, limits = {}, env = process.env }) {
   const router = express.Router();
   // Belt and braces: never touch MIS collections such as customers. In shared
   // mode every name becomes web_<name>; a non-website database is refused.
@@ -47,7 +48,7 @@ export function createShopCartRouter({ getDb: rawDb, catalog, quote, limits = {}
   };
   router.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
   router.use(rateLimit({ windowMs: 60_000, max: limits.read ?? 120, key: clientAddress }));
-  router.use(express.json({ limit: '16kb' }));
+  router.use(express.json({ limit: '128kb' }));
   router.use((req, res, next) => {
     req.guest = guestKey(req.get('x-sk-guest'));
     if (!req.guest) return res.status(401).json({ message: 'Start a browser session first.' });
@@ -62,6 +63,7 @@ export function createShopCartRouter({ getDb: rawDb, catalog, quote, limits = {}
     return Promise.resolve(indexes).then(() => next(), () => next());
   });
   const writeLimiter = rateLimit({ windowMs: 60_000, max: limits.write ?? 40, key: clientAddress });
+  const photoLimiter = rateLimit({ windowMs: 60_000, max: limits.photo ?? 15, key: clientAddress });
   const confirmLimiter = rateLimit({ windowMs: 10 * 60_000, max: limits.confirm ?? 10, key: clientAddress });
 
   const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((error) => {
@@ -77,6 +79,12 @@ export function createShopCartRouter({ getDb: rawDb, catalog, quote, limits = {}
   router.get('/cart/items/:cartItemUuid', wrap(async (req, res) => res.json(await getItem(getDb(), { ...ctx(req), cartItemUuid: req.params.cartItemUuid }))));
   router.patch('/cart/items/:cartItemUuid', writeLimiter, wrap(async (req, res) => res.json(await updateItem(getDb(), { ...ctx(req), cartItemUuid: req.params.cartItemUuid, input: req.body }))));
   router.delete('/cart/items/:cartItemUuid', writeLimiter, wrap(async (req, res) => res.json(await removeItem(getDb(), { guest: req.guest, cartItemUuid: req.params.cartItemUuid }))));
+  router.post('/cart/items/:cartItemUuid/photos', photoLimiter, wrap(async (req, res) => {
+    if (!parsePhoto || !uploadCustomerPhoto) return res.status(503).json({ message: 'Photo upload is not available right now.' });
+    const file = await parsePhoto(req, res);
+    if (!file) return res.status(400).json({ message: 'Choose one photo of 10 MB or less.' });
+    return res.status(201).json(await addPhoto(getDb(), { guest: req.guest, cartItemUuid: req.params.cartItemUuid, file, upload: uploadCustomerPhoto }));
+  }));
   router.post('/customer', writeLimiter, wrap(async (req, res) => res.json(await registerCustomer(getDb(), { guest: req.guest, input: req.body }))));
   router.post('/cart/confirm', confirmLimiter, wrap(async (req, res) => {
     const { order, replayed } = await confirmCart(getDb(), { ...ctx(req), input: req.body });
