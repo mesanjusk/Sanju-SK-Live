@@ -5,7 +5,7 @@ import {
   FaCopy, FaExpand, FaEye, FaFont, FaItalic, FaLanguage, FaLayerGroup, FaListOl, FaLock, FaLockOpen, FaMagic, FaMinus, FaPen, FaPlus,
   FaRedo, FaShapes, FaSlidersH, FaStickyNote, FaTextHeight, FaThLarge, FaTimes, FaTrashAlt, FaUnderline, FaUndo,
 } from 'react-icons/fa';
-import { FONTS, googleFontsHref } from '../studio/fonts.mjs';
+import { FONTS } from '../studio/fonts.mjs';
 import {
   MAX_BOXES, MAX_PAGES, addPage, boundsOf, clampBox, defaultLayout, initialLayout, initialPages, isMedia, moveLayer, nextKey,
   nextTextKey, pageOf, pasteBoxes, pickBoxes, removePage, resizeBox, sizeScale, snapAngle, snapMove, unionOf,
@@ -15,6 +15,9 @@ import {
   AdjustPanel, DRAG_TYPE, DesignPanel, EffectsPanel, ElementsPanel, FontsPanel, LayersPanel, PhotosPanel, Slider, Swatches, TextPanel,
 } from '../studio/print/PrintPanels.jsx';
 import { shapeBox, shapeOf } from '../studio/print/shapes.mjs';
+import { fieldSetOf, sizeOf } from '../studio/print/printFields.mjs';
+import { usePageAspect } from '../studio/print/usePageAspect.js';
+import { usePreviewFonts } from '../studio/print/usePreviewFonts.js';
 import { usePrintDoc } from '../studio/print/usePrintDoc.js';
 import ProductOptions, { defaultOptions, optionsBody } from '../components/store/ProductOptions';
 import { shopApi, shopMessage } from '../components/store/shopApi';
@@ -27,18 +30,6 @@ import '../studio/print/print-studio.css';
 // alignment lines), handles to resize and rotate, double-click text to type.
 // Changes save by themselves. Our studio uses the saved design to prepare the
 // artwork and sends a proof before printing.
-const FIELD_SETS = {
-  wedding_card: [
-    ['brideName', 'Bride name'], ['groomName', 'Groom name'],
-    ['brideFamily', "Bride's family"], ['groomFamily', "Groom's family"],
-    ['eventDate', 'Wedding date and time'], ['venue', 'Venue'],
-    ['message', 'Other wording (functions, invitees, RSVP)', 'long'],
-  ],
-  default: [
-    ['mainText', 'Main text (name or business)'], ['subText', 'Second line (tagline or service)'],
-    ['contact', 'Phone, address or website'], ['message', 'Any other wording', 'long'],
-  ],
-};
 const LANGS = [['en', 'English', 'Aa'], ['hi', 'हिन्दी', 'अ'], ['mr', 'मराठी', 'म']];
 const SAMPLE = { en: 'Your wording', hi: 'शुभ विवाह', mr: 'शुभ विवाह' };
 const SIDE_TOOLS = [
@@ -60,18 +51,6 @@ const round = (n) => Math.round(n * 100) / 100;
 const clampZoom = (z) => Math.min(5, Math.max(0.25, z));
 
 const isTyping = (el) => el && (el.isContentEditable || /^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && !['range', 'color', 'checkbox', 'radio'].includes(el.type)));
-const sizeOf = (o) => (Number(o?.width) > 0 && Number(o?.height) > 0 ? Math.min(3, Math.max(0.33, o.width / o.height)) : 3 / 4);
-const fieldSetOf = (line) => FIELD_SETS[line?.product?.kind] || FIELD_SETS.default;
-
-function usePreviewFonts(families) {
-  useEffect(() => {
-    const href = googleFontsHref(families);
-    if (!href || document.querySelector(`link[data-sk-fonts="${href}"]`)) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet'; link.href = href; link.dataset.skFonts = href;
-    document.head.appendChild(link);
-  }, [families]);
-}
 
 function usePhone() {
   const [phone, setPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia(PHONE).matches);
@@ -97,7 +76,6 @@ export default function PrintStudio() {
   const [panel, setPanel] = useState(() => (typeof window !== 'undefined' && window.matchMedia(PHONE).matches ? '' : 'design'));
   const [zoom, setZoom] = useState(1);
   const [fit, setFit] = useState({ w: 0, h: 0 });
-  const [photoAspect, setPhotoAspect] = useState(0);
   const [guides, setGuides] = useState({});
   const [gesturing, setGesturing] = useState(false);
   const [marquee, setMarquee] = useState(null);
@@ -133,7 +111,7 @@ export default function PrintStudio() {
       setPhotos(Object.fromEntries((row.photos || []).map((x) => [x.assetUuid, x])));
       open({
         fields: p.fields || {}, language: p.language || 'en', notes: p.notes || '', pages: initialPages(p, count),
-        layout: initialLayout(p.layout, fieldSetOf(row), { font: p.font || '', color: p.color || '#202020', aspect: count ? undefined : sizeOf(row.options) }),
+        layout: initialLayout(p.layout, fieldSetOf(row.product?.kind), { font: p.font || '', color: p.color || '#202020', aspect: count ? undefined : sizeOf(row.options) }),
       });
     }).catch(() => live && setLine(null));
     return () => { live = false; stopRef.current?.(); };
@@ -145,18 +123,11 @@ export default function PrintStudio() {
   const fontOf = useCallback((b) => (fonts.includes(b?.font) ? b.font : fonts[0]), [fonts]);
   fontOfRef.current = fontOf;
 
-  const fieldSet = fieldSetOf(line);
+  const fieldSet = fieldSetOf(line?.product?.kind);
   const labelOf = useCallback((k) => fieldSet.find(([key]) => key === k)?.[1] || 'Your text', [fieldSet]);
   const images = useMemo(() => (line ? (line.product.images?.length ? line.product.images : [line.product.image]).filter(Boolean) : []), [line]);
   // The page follows the product photo; blank products follow the ordered size.
-  const aspect = Math.min(3, Math.max(0.33, images.length ? photoAspect || 3 / 4 : sizeOf(options)));
-  useEffect(() => {
-    if (!images[0]) return undefined;
-    const img = new Image();
-    img.onload = () => { if (img.naturalWidth && img.naturalHeight) setPhotoAspect(img.naturalWidth / img.naturalHeight); };
-    img.src = images[0];
-    return () => { img.onload = null; };
-  }, [images]);
+  const aspect = usePageAspect(images, options);
 
   // Undo and page removal can take away what was selected or open.
   const pageCount = doc?.pages.length || 1;

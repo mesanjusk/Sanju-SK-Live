@@ -433,6 +433,8 @@ export async function confirmCart(db, { guest, catalog, quote, input }) {
     const price = priceLine(product, row.options, quote);
     return {
       cartItemUuid: row.cartItemUuid, productUuid: row.productUuid, itemUuid: row.itemUuid || '', title: product?.title || row.title,
+      // The design sits on these product photos; keep them even if the product changes later.
+      kind: product?.kind || '', images: (product?.images || (row.image ? [row.image] : [])).slice(0, 21),
       options: row.options, print: row.print || null, photos: photos[i].filter((photo) => row.print.layout.some((box) => box.asset === photo.assetUuid)),
       addons: price.addons || [],
       estimate: price.total ?? null, priceOnRequest: Boolean(price.priceOnRequest || price.error || !price.available),
