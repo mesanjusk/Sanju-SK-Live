@@ -232,6 +232,25 @@ test('MIS shop: read-only catalogue, saved cart and repeat-safe confirmation', a
   assert.equal((await call('POST', '/api/shop/cart/confirm', { attemptId: 'cart-attempt-000001' }, own)).orderNumber, first.orderNumber);
   const mis = mongoose.connection.getClient().db(run + '_mis');
   assert.equal((await mis.listCollections().toArray()).length, 3); // nothing was written to MIS
+
+  // The studio sees the order, moves it on, and finds it again by stage, mobile and name.
+  const list = (body = {}) => call('POST', '/api/workspace/cart-orders/list', body);
+  const { orders, counts } = await list();
+  assert.deepEqual([orders[0].orderNumber, orders[0].stage, counts.new], [first.orderNumber, 'new', 1]);
+  const one = '/api/workspace/cart-orders/' + orders[0].orderUuid;
+  assert.equal((await call('GET', one)).lines[0].options.qty, 200);
+  assert.equal((await call('PATCH', one, { from: 'new', stage: 'designing', note: 'Started' })).history.length, 1);
+  await call('PATCH', one, { from: 'new', stage: 'ready' }, { status: 409 });
+  for (const [body, found] of [[{ stage: 'designing' }, 1], [{ stage: 'new' }, 0], [{ search: '98765 43210' }, 1], [{ search: 'ash' }, 1],
+    [{ search: first.orderNumber.toLowerCase() }, 1], [{ search: 'nobody' }, 0], [{ before: '0'.repeat(24) }, 0]]) {
+    assert.equal((await list(body)).orders.length, found, JSON.stringify(body));
+  }
+  const store = mongoose.connection.db.collection('cart_orders');
+  const { _id, ...copy } = await store.findOne({ orderNumber: first.orderNumber });
+  await store.insertMany(Array.from({ length: 24 }, (_, i) => ({ ...copy, orderUuid: randomUUID(), orderNumber: 'SK-TEST-' + i, idempotencyKey: 'copy-' + i })));
+  const page = await list();
+  const older = await list({ before: page.nextBefore });
+  assert.deepEqual([page.orders.length, older.orders.length, older.nextBefore], [20, 5, null]);
 });
 
 test('starter invitations and wedding PDFs install once, inside transactions', async () => {

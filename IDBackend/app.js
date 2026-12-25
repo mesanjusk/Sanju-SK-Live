@@ -40,6 +40,7 @@ import { createPlatformRouter } from './platform/router.js';
 import { createProductCatalogueRouter } from './routes/productCatalogue.js';
 import { createMisCatalogueRouter } from './routes/misCatalogue.js';
 import { createShopCartRouter } from './routes/shopCart.js';
+import { createCartOrdersRouter } from './routes/cartOrders.js';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
 import cloudinary from './utils/cloudinary.js';
@@ -141,6 +142,10 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use('/api/mis-catalogue', misCatalogue);
   // Website cart for MIS products, kept per browser until the customer registers.
   app.use('/api/shop', createShopCartRouter({ getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, quote: misCatalogue.quote, ...customerPhotos }));
+  // The orders confirmed from that cart, for staff.
+  app.use('/api/workspace/cart-orders', createCartOrdersRouter({
+    verify: verifyToken, getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, newId: id => new mongoose.Types.ObjectId(id),
+  }));
   // Platform core: SK Design Studio, unified orders, print planning, RBAC.
   app.use('/api/platform/catalogue', createProductCatalogueRouter({
     verify: verifyToken,

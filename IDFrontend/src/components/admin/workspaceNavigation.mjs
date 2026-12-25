@@ -1,7 +1,7 @@
 export const workspaceTabs=['calendar','calendar-artwork-review','wedding-pdfs','einvite','unified','media-maintenance'];
 export const groups=[
  ['Workspace',['overview','analytics']],
- ['Sales & operations',['orders','customers','leads','inbox']],
+ ['Sales & operations',['orders','cart-orders','customers','leads','inbox']],
  ['Catalogue',['media-library','listings','videos','categories','subcategories','titles','prices','religions','banners']],
  ['Finance',['payments']],
  ['Design studios',['design-studio','artwork-studio','templates','calendar','calendar-artwork-review','wedding-pdfs','einvite']],

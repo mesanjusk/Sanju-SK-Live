@@ -23,6 +23,7 @@ import BarChartIcon from '@mui/icons-material/BarChart';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import LeaderboardIcon from '@mui/icons-material/Leaderboard';
+import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import InboxIcon from '@mui/icons-material/Inbox';
 import VideoLibraryIcon from '@mui/icons-material/VideoLibrary';
 
@@ -52,6 +53,7 @@ import WorkspaceOverview from './admin/WorkspaceOverview';
 
 const MediaLibrary = lazy(() => import('../pages/admin/MediaLibrary'));
 const DesignStudio = lazy(() => import('../studio/DesignStudio'));
+const CartOrders = lazy(() => import('../pages/admin/CartOrders'));
 const CustomerOrders = lazy(() => import('../pages/admin/CustomerOrders'));
 
 const WorkspacePayments = lazy(() => import('../pages/admin/WorkspacePayments'));
@@ -83,6 +85,7 @@ const ALL_NAV = [
   { key: 'analytics',     label: 'Analytics',     Icon: BarChartIcon,        permission: 'canViewAnalytics' },
   { key: 'customers',     label: 'Customers',            Icon: PeopleIcon,      permission: 'canManageOrders' },
   { key: 'orders',        label: 'Orders & production', Icon: AttachMoneyIcon, permission: 'canManageOrders' },
+  { key: 'cart-orders',   label: 'Website cart orders', Icon: ShoppingCartIcon, permission: 'canManageOrders' },
   { key: 'leads',         label: 'Leads',         Icon: LeaderboardIcon,     permission: 'canManageLeads' },
   { key: 'inbox',         label: 'WA Inbox',      Icon: InboxIcon,           permission: 'canManageWhatsApp' },
   { key: 'calendar', label: 'SK Calendar', Icon: Inventory2Icon, permission: 'canManageUsers' },
@@ -164,6 +167,7 @@ export default function AdminDashboard() {
       case 'overview':      return <WorkspaceOverview key={session.id} onNavigate={handleTab} permissions={permissions} name={userName} role={userRole} />;
       case 'analytics':     return <PageContainer title="Analytics" breadcrumb={['Admin', 'Analytics']}><AnalyticsPage /></PageContainer>;
       case 'customers':     return <Suspense fallback={<CircularProgress size={24} aria-label="Loading customer history" />}><CustomerOrders /></Suspense>;
+      case 'cart-orders':   return <Suspense fallback={<CircularProgress size={24} aria-label="Loading cart orders" />}><CartOrders /></Suspense>;
       case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager canFinance={canManageFinance(session)} /></PageContainer>;
       case 'leads':         return <PageContainer title="Leads" breadcrumb={['Admin', 'Leads']}><LeadsManager /></PageContainer>;
       case 'calendar-artwork-review': return <AdminWorkspaceFrame key="calendarReview" workspace="calendarReview" />;

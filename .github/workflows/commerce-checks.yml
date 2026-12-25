@@ -57,7 +57,7 @@ jobs:
       - name: Test Wedding-first order, intent ranking and return caching
         run: |
           node --test IDFrontend/src/components/admin/mediaWorkspace.test.mjs
-          node --test IDFrontend/src/pages/admin/productionJobSheet.test.mjs
+          node --test IDFrontend/src/pages/admin/productionJobSheet.test.mjs IDFrontend/src/pages/admin/cartOrderModel.test.mjs
           node --test IDFrontend/src/components/print/templateRender.test.mjs
           node --test IDFrontend/src/components/print/sheetGeometry.test.mjs
           node --test IDFrontend/src/components/mobile/categoryOrder.test.mjs
