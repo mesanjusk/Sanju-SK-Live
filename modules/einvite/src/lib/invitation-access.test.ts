@@ -1,9 +1,10 @@
 // @vitest-environment node
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-const { auth, read, guestAccess, admin } = vi.hoisted(() => ({
-  auth: vi.fn(), read: vi.fn(), guestAccess: vi.fn(), admin: vi.fn(),
+const { auth, read, guestAccess, admin, studio } = vi.hoisted(() => ({
+  auth: vi.fn(), read: vi.fn(), guestAccess: vi.fn(), admin: vi.fn(), studio: vi.fn(),
 }));
+vi.mock("@/lib/invitation-admin-auth", () => ({ getInvitationAdmin: studio }));
 vi.mock("@/lib/auth", () => ({ auth }));
 vi.mock("@/lib/db", () => ({ db: { invitation: { findUnique: read } } }));
 vi.mock("@/lib/guest-session", () => ({ hasGuestAccess: guestAccess }));
@@ -13,6 +14,7 @@ import { authorizeInvitationAccess, canUseLegacyInvitationDesign, storefrontCust
 const id = "0123456789abcdef01234567";
 const protectedDraft = { id, customerEditorMode: "TEXT_ONLY", userId: "owner" };
 
+afterEach(() => vi.unstubAllEnvs());
 beforeEach(() => {
   vi.resetAllMocks();
   auth.mockResolvedValue({ user: { id: "owner" } });
@@ -55,5 +57,26 @@ test("legacy missing marker and authorized native admin retain design; an unrela
   admin.mockResolvedValue({ id: "owner" });
   expect(await authorizeInvitationAccess(id)).toBe(protectedDraft);
   auth.mockResolvedValue({ user: { id: "unrelated" } });
+  expect(await authorizeInvitationAccess(id)).toBeNull();
+});
+
+test("a website ordered in the shop opens the full editor for its own browser only", async () => {
+  auth.mockResolvedValue(null);
+  guestAccess.mockResolvedValue(true);
+  read.mockResolvedValue({ id, userId: null, customerEditorMode: "SHOP_ORDER", draftSecretHash: "fixture-hash" });
+  expect(await authorizeInvitationAccess(id)).toMatchObject({ id });
+  guestAccess.mockResolvedValue(false);
+  expect(await authorizeInvitationAccess(id)).toBeNull();
+  expect(studio).not.toHaveBeenCalled();
+});
+
+test("shop staff with the studio session can help a customer; nobody else can", async () => {
+  vi.stubEnv("SK_STORE_RUNTIME", "fresh");
+  auth.mockResolvedValue(null);
+  read.mockResolvedValue({ id, userId: null, customerEditorMode: "SHOP_ORDER", draftSecretHash: "fixture-hash" });
+  expect(await authorizeInvitationAccess(id)).toBeNull();
+  studio.mockResolvedValue({ source: "workspace" });
+  expect(await authorizeInvitationAccess(id)).toMatchObject({ id });
+  studio.mockResolvedValue({ source: "invitation" });
   expect(await authorizeInvitationAccess(id)).toBeNull();
 });

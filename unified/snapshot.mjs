@@ -19,6 +19,7 @@ export async function snapshotDb(){
 const text=(v,n=100)=>typeof v==='string'?v.slice(0,n):'';
 export function cloudImage(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='res.cloudinary.com'&&/^\/[\w-]+\/image\/upload\//.test(u.pathname)&&!u.username&&!u.password?u.href:null}catch{return null}}
 function publicThemeImage(value) {
+ if(/^\/invite-designs\/[a-z0-9-]+\.webp$/.test(value||''))return value;
  const cloud=cloudImage(value);
  if(cloud)return cloud;
  try {

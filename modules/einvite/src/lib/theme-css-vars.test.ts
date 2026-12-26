@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildInviteThemeStyle, fontVarFor } from "./theme-css-vars";
+import { buildInviteThemeStyle, fontVarFor, readableOn } from "./theme-css-vars";
 
 describe("fontVarFor", () => {
   it("maps known font names to their CSS variable", () => {
@@ -48,5 +48,14 @@ describe("buildInviteThemeStyle", () => {
     expect(style["--inv-font-display"]).toBe("var(--font-playfair)");
     expect(style["--inv-font-body"]).toBe("var(--font-cormorant)");
     expect(style["--inv-font-script"]).toBe("var(--font-great-vibes)");
+  });
+});
+
+describe("readableOn", () => {
+  it("keeps the theme colour when it is easy to read, else a clear one", () => {
+    expect(readableOn("#e2bd6c", ["#7a1626", "#ffffff"])).toBe("#7a1626");
+    expect(readableOn("#1c5a4c", ["#5d1f55", "#ffffff", "#241a12"])).toBe("#ffffff"); // purple on green
+    expect(readableOn("#e2bd6c", ["#f3d48a", "#ffffff", "#241a12"])).toBe("#241a12"); // gold on gold
+    expect(readableOn("not a colour", ["#7a1626"])).toBe("#7a1626");
   });
 });

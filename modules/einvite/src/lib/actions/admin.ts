@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 
 import { auth } from "@/lib/auth";
 import { getAdmin } from "@/lib/admin-guard";
+import { SHOP_ORDER_MODE } from "@/lib/shop-links";
 import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
 import { isAdminGroup } from "@/lib/user-groups";
 import { db } from "@/lib/db";
@@ -62,6 +63,11 @@ import {
 async function requireAdmin() {
   if (!(await getAdmin())) return null;
   return auth();
+}
+
+/** The content library: also open to shop staff with the E-Invite permission. */
+function refreshStudio() {
+  revalidatePath("/einvite-studio");
 }
 
 export async function upsertThemeAction(input: ThemeFormInput): Promise<ActionResult> {
@@ -260,12 +266,29 @@ export async function upsertPdfTemplatePagesAction(input: {
   return { success: true, data: undefined };
 }
 
+/** A private copy of a website design, so staff can change it without touching the original. */
+export async function duplicateThemeAction(themeId: string): Promise<ActionResult> {
+  if (!(await getInvitationAdmin())) return { success: false, error: "Admin access required." };
+  const theme = await db.theme.findFirst({ where: { id: themeId, type: "WEBSITE" }, include: { templates: { orderBy: { createdAt: "asc" }, take: 1 } } });
+  if (!theme) return { success: false, error: "Design not found." };
+  let slug = `${theme.slug}-copy`;
+  for (let n = 2; await db.theme.findUnique({ where: { slug }, select: { id: true } }); n += 1) slug = `${theme.slug}-copy-${n}`;
+  const { id: _id, createdAt: _created, updatedAt: _updated, templates, content, decorAssets, colorPalette, fontPairing, ...rest } = theme;
+  const copy = await db.theme.create({ data: {
+    ...rest, name: `${theme.name} copy`, slug, isPublished: false, colorPalette: colorPalette ?? {}, fontPairing: fontPairing ?? {},
+    ...(content ? { content } : {}), ...(decorAssets ? { decorAssets } : {}),
+  } });
+  await db.template.create({ data: { name: `${copy.name} Classic`, slug: `${slug}-classic`, themeId: copy.id, sectionOrder: templates[0]?.sectionOrder ?? [] } });
+  refreshStudio();
+  return { success: true, data: undefined };
+}
+
 export async function deleteThemeAction(themeId: string): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getInvitationAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const theme = await db.theme.findUnique({ where: { id: themeId } });
-  if (!theme) return { success: false, error: "Theme not found." };
+  if (!theme || (session.source === "workspace" && theme.type !== "WEBSITE")) return { success: false, error: "Theme not found." };
 
   const inUse = await db.invitation.count({
     where: { OR: [{ themeId }, { pdfThemeId: themeId }] },
@@ -273,7 +296,7 @@ export async function deleteThemeAction(themeId: string): Promise<ActionResult> 
   if (inUse > 0) {
     return {
       success: false,
-      error: `${inUse} invitation(s) still use this theme — cannot delete.`,
+      error: `${inUse} customer website(s) use this design. Make it private instead: customers can no longer choose it, and existing websites keep working.`,
     };
   }
 
@@ -283,13 +306,14 @@ export async function deleteThemeAction(themeId: string): Promise<ActionResult> 
   revalidatePath(
     theme.type === "PDF" ? "/admin/library/pdf-themes" : "/admin/library/themes",
   );
+  refreshStudio();
   return { success: true, data: undefined };
 }
 
 export async function upsertMusicTrackAction(
   input: MusicTrackFormInput,
 ): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getInvitationAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const parsed = musicTrackFormSchema.safeParse(input);
@@ -338,11 +362,12 @@ export async function upsertMusicTrackAction(
   revalidatePath("/dashboard/media");
   revalidatePath("/dashboard/invitations/new");
 
+  refreshStudio();
   return { success: true, data: undefined };
 }
 
 export async function deleteMusicTrackAction(trackId: string): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getInvitationAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const inUse = await db.invitation.count({ where: { musicTrackId: trackId } });
@@ -355,6 +380,7 @@ export async function deleteMusicTrackAction(trackId: string): Promise<ActionRes
 
   await db.musicTrack.delete({ where: { id: trackId } });
   revalidatePath("/admin/library/music");
+  refreshStudio();
   return { success: true, data: undefined };
 }
 
@@ -530,9 +556,6 @@ export async function upsertThemeLibraryAssetAction(
     return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid asset." };
   }
   const data = parsed.data;
-  if (session.source === "workspace" && (data.id || data.kind !== "IMAGE")) {
-    return { success: false, error: "This studio can only add template artwork." };
-  }
   const fields = {
     name: data.name,
     kind: data.kind,
@@ -557,19 +580,20 @@ export async function upsertThemeLibraryAssetAction(
 }
 
 export async function deleteThemeLibraryAssetAction(assetId: string): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getInvitationAdmin();
   if (!session) return { success: false, error: "Admin access required." };
   await db.themeLibraryAsset.delete({ where: { id: assetId } });
   revalidatePath("/admin/library/video-reveals");
   revalidatePath("/admin/library/templates");
   revalidatePath("/admin/library/themes");
+  refreshStudio();
   return { success: true, data: undefined };
 }
 
 export async function upsertThemeContentItemAction(
   input: ThemeContentItemFormInput,
 ): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getInvitationAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const parsed = themeContentItemFormSchema.safeParse(input);
@@ -595,15 +619,17 @@ export async function upsertThemeContentItemAction(
 
   revalidatePath("/admin/library/content");
   revalidatePath("/admin/library/themes");
+  refreshStudio();
   return { success: true, data: undefined };
 }
 
 export async function deleteThemeContentItemAction(itemId: string): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getInvitationAdmin();
   if (!session) return { success: false, error: "Admin access required." };
   await db.themeContentItem.delete({ where: { id: itemId } });
   revalidatePath("/admin/library/content");
   revalidatePath("/admin/library/themes");
+  refreshStudio();
   return { success: true, data: undefined };
 }
 
@@ -882,16 +908,22 @@ export async function resetInstagramLeadAction(leadId: string): Promise<ActionRe
 export async function adminDeleteInvitationAction(
   invitationId: string,
 ): Promise<ActionResult> {
-  const session = await requireAdmin();
+  const session = await getInvitationAdmin();
   if (!session) return { success: false, error: "Admin access required." };
 
   const invitation = await db.invitation.findUnique({ where: { id: invitationId } });
-  if (!invitation) return { success: false, error: "Invitation not found." };
+  if (!invitation || (session.source === "workspace" && invitation.customerEditorMode !== SHOP_ORDER_MODE)) {
+    return { success: false, error: "Invitation not found." };
+  }
 
+  if (invitation.orderNumber && invitation.status === "PUBLISHED") {
+    return { success: false, error: "This website is live. Pause it in the order first." };
+  }
   await db.invitation.delete({ where: { id: invitationId } });
 
   revalidatePath("/admin/invitations");
   revalidatePath("/admin");
+  refreshStudio();
   return { success: true, data: undefined };
 }
 

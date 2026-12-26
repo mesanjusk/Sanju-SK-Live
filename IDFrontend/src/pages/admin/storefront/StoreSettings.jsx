@@ -49,6 +49,10 @@ export default function StoreSettings() {
             <Toggle label="Show a product only after someone has published it in the shop catalogue" value={f.policy.requireApproval} onChange={(v) => put('policy', { requireApproval: v })} />
             {f.policy.requireApproval && <Alert severity="warning">Products nobody has published yet disappear from the website when you save.</Alert>}
           </Part>
+          <Part title="Wedding websites" help="Add, change and delete the designs in E-Invite. Here you choose if the shop shows them, and the price. Leave the price empty to show “Free”.">
+            <Toggle label="Show wedding websites in the shop" value={f.websites.show} onChange={(show) => put('websites', { show })} />
+            <Box sx={{ maxWidth: 320 }}><Rupees label="Price for one website (₹)" value={f.websites.pricePaise} onChange={(pricePaise) => put('websites', { pricePaise })} /></Box>
+          </Part>
           <Part title="Category names" help="MIS groups keep their names in MIS. Here you choose what customers see. Two groups with the same name are shown together.">
             {s.data.misCategories.map((c) => { const v = f.categories[c.id] || { name: '', hidden: false }; const put2 = (ch) => set('categories')({ ...f.categories, [c.id]: { ...v, ...ch } }); return <Row key={c.id}><Typography sx={{ pt: 1 }}>{c.name} ({c.count})</Typography><Field label="Name for customers" max={50} value={v.name} onChange={(name) => put2({ name })} placeholder={c.shownAs} slotProps={{ inputLabel: { shrink: true } }} /><Toggle label="Hide" value={v.hidden} onChange={(hidden) => put2({ hidden })} /></Row>; })}
           </Part>

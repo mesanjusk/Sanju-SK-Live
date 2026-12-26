@@ -6,6 +6,7 @@ import { buildThemePreviewData } from "@/lib/theme-preview";
 import { buildInviteThemeStyle } from "@/lib/theme-css-vars";
 import { independentSections, independentThemeOrder } from "@/lib/invitation-sections";
 import { InviteExperience } from "@/components/invite/invite-experience";
+import { shopHref } from "@/lib/shop-links";
 import { StartLiveInvitationButton } from "@/components/guest/start-live-invitation-button";
 export const dynamic = "force-dynamic";
 export default async function Page({
@@ -68,10 +69,10 @@ export default async function Page({
           themeSlug={theme.slug}
           category={theme.eventCategory}
           loadingVideoUrl={theme.revealVideoUrl}
+          shopHref={shopHref(theme.id)}
           className="pointer-events-auto flex min-h-12 items-center gap-2 rounded-full bg-violet-700 px-5 text-sm font-semibold text-white shadow-xl"
         >
-          <Pencil className="size-4" />
-          <span>Live edit text</span>
+          {shopHref() ? <span>Order this design</span> : <><Pencil className="size-4" /><span>Live edit text</span></>}
         </StartLiveInvitationButton>
       </div>
     </div>

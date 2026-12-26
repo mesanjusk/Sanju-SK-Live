@@ -4,7 +4,7 @@
  */
 export type AcquisitionSource = "instagram" | "story" | "guest_invite" | "direct";
 export const INSTAGRAM_PROFILE = "https://www.instagram.com/sanju.sk.digital/";
-const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_SK_DIGITAL_WHATSAPP_NUMBER ?? "919372633633").replace(/\D/g, "");
+const WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_SK_DIGITAL_WHATSAPP_NUMBER ?? "919372333633").replace(/\D/g, "");
 export const PRINT_ENQUIRY_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
   "Hello SK Digital, I would like to enquire about printed wedding invitations and matching stationery.",
 )}`;

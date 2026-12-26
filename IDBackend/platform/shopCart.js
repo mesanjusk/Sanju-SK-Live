@@ -21,6 +21,7 @@
 import { randomUUID } from 'node:crypto';
 import { newOrderNumber } from './orders.js';
 import { JOURNEY, journeyOf, orderToken } from './storefront/journey.js';
+import { WEBSITE_KIND, WebsiteError, claimDraft, markOrdered, websiteSummaries } from './websites.js';
 import { CUSTOMER_PHOTO_MAX_BYTES, CUSTOMER_PHOTO_TYPES, customerUploadRecord } from './customerAssets.js';
 
 export const CART_ITEMS = 'cart_items';
@@ -56,6 +57,7 @@ export const maskMobile = (mobile) => (mobile ? mobile.slice(0, 2) + '******' + 
 
 /** Options the price depends on, cleaned. Unknown keys are dropped. */
 export function cleanOptions(product, input = {}) {
+  if (product.kind === WEBSITE_KIND) return { qty: 1 };
   const qty = Number(input.qty);
   if (!Number.isSafeInteger(qty) || qty < 1 || qty > 1000000) throw new CartInputError('Enter a quantity from 1 to 10,00,000.');
   const out = { qty };
@@ -232,6 +234,7 @@ const publicCard = (p) => ({
 /** Price one line on the server. Never throws; a line that cannot be priced says why. */
 export function priceLine(product, options, quote) {
   if (!product) return { available: false, error: 'This product is no longer available.' };
+  if (product.kind === WEBSITE_KIND) return { available: true, total: product.startingPrice, gst: 0, lines: [], addons: [] };
   if (product.priceOnRequest) return { available: true, priceOnRequest: true };
   const q = quote(product, { productUuid: product.productUuid, ...options, nameLabelQty: options.qty });
   if (q.error) return { available: true, error: q.error };
@@ -272,21 +275,23 @@ async function customerOf(db, guest) {
 export const publicCustomer = (c) => (c ? { name: c.name, mobile: maskMobile(c.mobile), mobileVerified: c.mobileVerified } : null);
 
 /** The browser's cart, priced now, plus its confirmed orders. */
-export async function readCart(db, { guest, catalog, quote }) {
+export async function readCart(db, { guest, catalog, quote, cookies, newId }) {
   const [rows, orders, customer, cat] = await Promise.all([
     db.collection(CART_ITEMS).find({ ...ownerFilter(guest), status: 'in_cart' }).sort({ createdAt: 1 }).limit(MAX_CART_LINES).toArray(),
     db.collection(CART_ORDERS).find(ownerFilter(guest)).sort({ createdAt: -1 }).limit(20).toArray(),
     customerOf(db, guest),
     catalog(),
   ]);
+  const sites = await websiteSummaries(db, rows.map((r) => r.website?.invitationId), { newId, cookies });
   const items = rows.map((row) => {
-    const product = cat.byUuid.get(row.productUuid);
+    const site = sites.get(row.website?.invitationId), product = lineProduct(cat, row, site);
     return {
       cartItemUuid: row.cartItemUuid,
       product: product ? publicCard(product) : { productUuid: row.productUuid, title: row.title, image: row.image || '' },
       options: row.options,
       print: publicPrint(row.print),
       price: priceLine(product, row.options, quote),
+      ...(row.website ? { website: { names: site?.names || '', date: site?.date || '', editUrl: site?.editUrl || '' } } : {}),
     };
   });
   const subtotal = items.reduce((sum, i) => sum + (Number(i.price.total) || 0), 0);
@@ -296,16 +301,24 @@ export async function readCart(db, { guest, catalog, quote }) {
     needsQuote: items.some((i) => i.price.priceOnRequest || i.price.error),
     customer: publicCustomer(customer),
     orders: orders.map((o) => ({
-      orderNumber: o.orderNumber, createdAt: o.createdAt, status: o.status, lineCount: o.lines.length, estimate: o.estimate,
+      orderNumber: o.orderNumber, createdAt: o.createdAt, status: o.status, lineCount: o.lines.length, estimate: o.estimate, free: isFree(o.lines),
       journey: journeyOf(o), label: o.stage === 'cancelled' ? 'Cancelled' : JOURNEY[journeyOf(o)].label, finalPaise: o.finalPaise ?? null, link: orderLink(o),
     })),
   };
 }
 
+/** A customer may switch to another website design while editing, so the line follows the website. */
+function lineProduct(cat, row, site) {
+  if (!row.website) return cat.byUuid.get(row.productUuid);
+  return cat.products.find((p) => p.website && p.website.themeId === site?.themeId) || (site && cat.byUuid.get(row.productUuid));
+}
+/** Only wedding websites, and none has a price. */
+export const isFree = (lines = []) => lines.length > 0 && lines.every((l) => l.website && l.estimate === 0);
+
 // A new line has no uploaded photos yet.
 const withoutPhotos = (print) => print && { ...print, layout: print.layout.filter((box) => box.t !== 'image') };
 
-export async function addItem(db, { guest, catalog, quote, input }) {
+export async function addItem(db, { guest, catalog, quote, input, cookies, newId }) {
   const product = (await catalog()).byUuid.get(String(input?.productUuid || ''));
   if (!product) throw new CartNotFound('This product is not available.');
   const options = cleanOptions(product, input);
@@ -313,12 +326,13 @@ export async function addItem(db, { guest, catalog, quote, input }) {
   if (price.error) throw new CartInputError(price.error);
   const count = await db.collection(CART_ITEMS).countDocuments({ ...ownerFilter(guest), status: 'in_cart' });
   if (count >= MAX_CART_LINES) throw new CartInputError('Your cart is full. Confirm or remove some items first.');
+  const website = product.kind === WEBSITE_KIND ? await claimDraft(db, { invitationId: input.invitationId, cookies, product, newId }).catch((e) => { throw e instanceof WebsiteError ? new CartInputError(e.message) : e; }) : null;
   const customer = await customerOf(db, guest);
   const now = new Date();
   const doc = {
     cartItemUuid: randomUUID(), guestKey: guest, ...(customer ? { customerUuid: customer.customerUuid } : {}),
     productUuid: product.productUuid, itemUuid: product.itemUuid || '', title: product.title, image: product.images?.[0] || '',
-    options, print: withoutPhotos(cleanPrint(input.print)), status: 'in_cart', createdAt: now, updatedAt: now,
+    options, print: website ? null : withoutPhotos(cleanPrint(input.print)), ...(website ? { website } : {}), status: 'in_cart', createdAt: now, updatedAt: now,
   };
   await db.collection(CART_ITEMS).insertOne(doc);
   return { cartItemUuid: doc.cartItemUuid };
@@ -442,7 +456,7 @@ export function cleanDelivery(input) {
  * Send every line in the cart to the studio as one request for a final price.
  * It is not an order yet: see storefront/journey.js. Prices are recomputed here.
  */
-export async function confirmCart(db, { guest, catalog, quote, input }) {
+export async function confirmCart(db, { guest, catalog, quote, input, newId }) {
   const attemptId = String(input?.attemptId ?? '');
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(attemptId)) throw new CartInputError('Refresh the page and try again.');
   const idempotencyKey = guest + ':' + attemptId;
@@ -458,13 +472,14 @@ export async function confirmCart(db, { guest, catalog, quote, input }) {
   const cat = await catalog();
   // The studio needs the photos themselves, so their links go on the order line.
   const photos = await Promise.all(rows.map((row) => (usesPhotos(row.print) ? linePhotos(db, guest, row.cartItemUuid) : [])));
+  const siteIds = rows.map((row) => row.website?.invitationId).filter(Boolean), sites = await websiteSummaries(db, siteIds, { newId });
   const lines = rows.map((row, i) => {
-    const product = cat.byUuid.get(row.productUuid);
+    const product = lineProduct(cat, row, sites.get(row.website?.invitationId));
     const price = priceLine(product, row.options, quote);
     return {
-      cartItemUuid: row.cartItemUuid, productUuid: row.productUuid, itemUuid: row.itemUuid || '', title: product?.title || row.title,
+      cartItemUuid: row.cartItemUuid, productUuid: product?.productUuid || row.productUuid, itemUuid: row.itemUuid || '', title: product?.title || row.title, ...(row.website ? { website: row.website } : {}),
       // The design sits on these product photos; keep them even if the product changes later.
-      kind: product?.kind || '', images: (product?.images || (row.image ? [row.image] : [])).slice(0, 21),
+      kind: product?.kind || (row.website ? WEBSITE_KIND : ''), images: (product?.images || (row.image ? [row.image] : [])).slice(0, 21),
       options: row.options, print: row.print || null, photos: photos[i].filter((photo) => row.print.layout.some((box) => box.asset === photo.assetUuid)),
       addons: price.addons || [],
       estimate: price.total ?? null, priceOnRequest: Boolean(price.priceOnRequest || price.error || !price.available),
@@ -479,6 +494,8 @@ export async function confirmCart(db, { guest, catalog, quote, input }) {
     notes: clean(input?.notes, 1000), delivery, weddingDate: calendarDay(input?.weddingDate), neededBy: calendarDay(input?.neededBy),
     // `status` keeps its old value for anything that reads it; `journey` says what this is.
     status: 'confirmed', journey: 'enquiry', stage: 'new', source: 'website_cart', createdAt: now, updatedAt: now,
+    // Nothing to price or approve when everything in the order is free.
+    ...(isFree(lines) ? { journey: 'order_confirmed', finalPaise: 0, confirmedAt: now } : {}),
   };
   try {
     await db.collection(CART_ORDERS).insertOne(order);
@@ -493,6 +510,7 @@ export async function confirmCart(db, { guest, catalog, quote, input }) {
     { cartItemUuid: { $in: rows.map((r) => r.cartItemUuid) }, guestKey: guest, status: 'in_cart' },
     { $set: { status: 'ordered', orderUuid: order.orderUuid, updatedAt: now } },
   );
+  if (siteIds.length) await markOrdered(db, siteIds, order, { newId });
   return { order, replayed: false };
 }
 
@@ -504,6 +522,7 @@ export function cartWhatsappText(order) {
   order.lines.forEach((l, i) => {
     const size = l.options.width ? ` (${l.options.width} x ${l.options.height} ${l.options.sizeUnit})` : '';
     const extras = l.addons?.length ? ` [${l.addons.join('; ')}]` : '';
+    if (l.kind === WEBSITE_KIND) return void out.push(`${i + 1}. ${l.title}: ${l.estimate ? rupees(l.estimate) : 'free'}`);
     out.push(`${i + 1}. ${l.title}${size}${extras} x ${l.options.qty}` + (l.priceOnRequest ? ' (price to confirm)' : ' ' + rupees(l.estimate)));
   });
   if (order.estimate) out.push('Estimate: ' + rupees(order.estimate) + (order.needsQuote ? ' + items to quote' : ''));

@@ -17,6 +17,7 @@ export function CustomerSurface({ children }: { children: ReactNode }) {
   if (
     pathname === "/admin" ||
     pathname.startsWith("/admin/") ||
+    pathname === "/einvite-studio" ||
     marketingPages.has(pathname)
   ) {
     return children;

@@ -7,6 +7,7 @@ import { CustomerInvitationSetup, CustomerTextEditor } from "@/components/invite
 import { customerHeroCanBeStyled } from "@/lib/validations/customer-invitation-text";
 import { getAppUrl } from "@/lib/app-url";
 import { authorizeInvitationAccess, hasCustomerDesignRestriction } from "@/lib/invitation-access";
+import { SHOP_ORDER_MODE } from "@/lib/shop-links";
 import { getInvitationById, toInviteRenderData } from "@/lib/get-invite-data";
 import { eventCategoryFor } from "@/lib/event-categories";
 import { INDIC_FONT_VARIABLE_CLASSES } from "@/lib/i18n/fonts";
@@ -59,8 +60,10 @@ export default async function DesignInvitationPage({
   }
 
   const query = await searchParams;
-  const restricted = query.text === "1"
-    || ((hasCustomerDesignRestriction(invitation) || invitation.status === "PUBLISHED") && !await getAdmin());
+  // Ordered in the shop: the customer (or staff helping them) keeps the full editor.
+  const shopOrder = invitation.customerEditorMode === SHOP_ORDER_MODE;
+  const restricted = !shopOrder && (query.text === "1"
+    || ((hasCustomerDesignRestriction(invitation) || invitation.status === "PUBLISHED") && !await getAdmin()));
   if (restricted) {
     if (query.setup === "1" && invitation.status === "DRAFT" && !invitation.isDemo) {
       return <CustomerInvitationSetup id={invitation.id} slug={invitation.slug}
@@ -115,6 +118,8 @@ export default async function DesignInvitationPage({
       <EditorPolishStyles />
       <LiveEditor
         initialEditing={query.edit === "1"}
+        shopOrder={shopOrder}
+        dateSet={!shopOrder || Boolean(invitation.customerEventDateConfirmedAt)}
         invitationId={invitation.id}
         initialInvite={inviteData}
         initialThemeStyle={themeStyle}

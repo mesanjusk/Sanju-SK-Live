@@ -17,6 +17,7 @@ import { safeDesignSuggestion, type DesignSuggestion } from "@/lib/design-assist
 import { elementsForSection } from "@/lib/theme-element-catalog";
 import { saveInvitationDesignAction } from "@/lib/actions/invitation-design";
 import {
+  Check,
   Layers,
   Music,
   Palette,
@@ -176,8 +177,14 @@ export function LiveEditor({
   appUrl,
   instagramValidationRequired = false,
   initialEditing = false,
+  shopOrder = false,
+  dateSet: initialDateSet = true,
 }: {
   initialEditing?: boolean;
+  /** False until the customer has chosen their own wedding date. */
+  dateSet?: boolean;
+  /** Part of a sanjusk.in order: "Done" returns to the cart, and staff publish it. */
+  shopOrder?: boolean;
   invitationId: string;
   initialInvite: InviteData;
   initialThemeStyle: CSSProperties;
@@ -208,6 +215,7 @@ export function LiveEditor({
   const [customMusicUrl, setCustomMusicUrl] = useState(initialCustomMusicUrl);
   const [connectOpen, setConnectOpen] = useState(false);
   const [published, setPublished] = useState(isPublished);
+  const [dateSet, setDateSet] = useState(initialDateSet);
   const [revealPreviewVersion, setRevealPreviewVersion] = useState(0);
   const [envelopeOpenVersion, setEnvelopeOpenVersion] = useState(0);
 
@@ -497,10 +505,17 @@ export function LiveEditor({
 
       if (target.kind === "invitation") {
         const previous = invite.weddingDate;
-        setInvite((current) => ({ ...current, weddingDate: parsed }));
+        const previousEvents = invite.events;
+        setDateSet(true);
+        // Functions still on the old wedding day move with it, as on the server.
+        setInvite((current) => ({
+          ...current,
+          weddingDate: parsed,
+          events: current.events.map((event) => event.date.getTime() === previous.getTime() ? { ...event, date: parsed } : event),
+        }));
         void trackSave(
           () => patchInvitationAction(invitationId, { weddingDate: value }),
-          () => setInvite((current) => ({ ...current, weddingDate: previous })),
+          () => setInvite((current) => ({ ...current, weddingDate: previous, events: previousEvents })),
         );
         return;
       }
@@ -753,6 +768,10 @@ export function LiveEditor({
 
   function handlePublish() {
     setActiveSectionId(null);
+    if (shopOrder && !published) {
+      setPublishAfterSave(true);
+      return;
+    }
     // Sharing a live invitation should never issue a new owner edit token.
     if (published) {
       setOwnerPublishResult(shareUrl);
@@ -777,8 +796,9 @@ export function LiveEditor({
   useEffect(() => {
     if (!publishAfterSave || pending > 0 || activeSectionId) return;
     setPublishAfterSave(false);
+    if (shopOrder) { window.location.assign("/cart"); return; }
     continuePublish();
-  }, [activeSectionId, continuePublish, pending, publishAfterSave]);
+  }, [activeSectionId, continuePublish, pending, publishAfterSave, shopOrder]);
 
   function finishSectionEdit() {
     if (!activeSectionId) return;
@@ -812,8 +832,8 @@ export function LiveEditor({
         />
       </div>
 
-      {!overlayOpen && <EditorFooter pending={pending} published={published} editing={Boolean(activeSectionId)} onEdit={() => activeSectionId ? finishSectionEdit() : setActiveSectionId("all")} onDesign={() => openPanel("design")} onSections={() => openPanel("sections")} onMusic={() => openPanel("music")} onPublish={handlePublish} />}
-      <SectionsSheet eventDetails={<EventDetailsForm invite={invite} onText={setText} onDate={setDate} />} open={panel === "sections"} onOpenChange={(open) => setPanel(open ? "sections" : null)} sections={sections} pending={pending > 0} onChange={(next) => {
+      {!overlayOpen && <EditorFooter shopOrder={shopOrder} pending={pending} published={published} editing={Boolean(activeSectionId)} onEdit={() => activeSectionId ? finishSectionEdit() : setActiveSectionId("all")} onDesign={() => openPanel("design")} onSections={() => openPanel("sections")} onMusic={() => openPanel("music")} onPublish={handlePublish} />}
+      <SectionsSheet eventDetails={<EventDetailsForm invite={invite} onText={setText} onDate={setDate} dateSet={dateSet} />} open={panel === "sections"} onOpenChange={(open) => setPanel(open ? "sections" : null)} sections={sections} pending={pending > 0} onChange={(next) => {
         const previous = sections;
         setSections(next);
         void trackSave(() => replaceInvitationSectionsAction(invitationId, next), () => setSections(previous)).then((data) => { if (data) { setSections(data.sectionConfig); setInvite((current) => ({ ...current, events: data.events })); } });
@@ -897,16 +917,16 @@ export function LiveEditor({
   );
 }
 
-function EditorFooter({ pending, published, editing, onEdit, onDesign, onSections, onMusic, onPublish }: { pending: number; published: boolean; editing: boolean; onEdit: () => void; onDesign: () => void; onSections: () => void; onMusic: () => void; onPublish: () => void }) {
+function EditorFooter({ shopOrder, pending, published, editing, onEdit, onDesign, onSections, onMusic, onPublish }: { shopOrder: boolean; pending: number; published: boolean; editing: boolean; onEdit: () => void; onDesign: () => void; onSections: () => void; onMusic: () => void; onPublish: () => void }) {
   const pencil = <button type="button" title={editing ? "Finish editing and preview" : "Edit names, dates and details"} aria-label={editing ? "Done & preview" : "Edit all sections"} onClick={onEdit} className="grid size-12 place-items-center rounded-full bg-violet-700 text-white shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-700"><Pencil className="size-5" /></button>;
-  if (!editing) return <div className="no-print fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[70] flex justify-center pointer-events-none"><div className="pointer-events-auto">{pencil}</div></div>;
+  if (!editing) return <div className="no-print fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[70] flex justify-center pointer-events-none"><div className="pointer-events-auto flex items-center gap-3">{pencil}{shopOrder && <button type="button" onClick={onPublish} className="min-h-12 rounded-full bg-white px-5 text-sm font-semibold text-violet-800 shadow-lg">{published ? "Share" : "Done, go to cart"}</button>}</div></div>;
   return <footer className="no-print fixed inset-x-0 bottom-0 z-[70] flex justify-center border-t border-violet-100 bg-white/95 px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-lg backdrop-blur-xl">
     <nav aria-label="Invitation editor" className="grid w-full max-w-[430px] grid-cols-5 items-center justify-items-center gap-1">
       <button type="button" onClick={onDesign} className="grid min-h-11 justify-items-center gap-1 text-[11px] font-medium"><Palette className="size-5" />Design</button>
       <button type="button" onClick={onSections} className="grid min-h-11 justify-items-center gap-1 text-[11px] font-medium"><Layers className="size-5" />Details</button>
       {pencil}
       <button type="button" onClick={onMusic} className="grid min-h-11 justify-items-center gap-1 text-[11px] font-medium"><Music className="size-5" />Music</button>
-      <button type="button" onClick={onPublish} className="grid min-h-11 justify-items-center gap-1 text-[11px] font-medium"><Send className="size-5" />{published ? "Share" : "Publish"}</button>
+      <button type="button" onClick={onPublish} className="grid min-h-11 justify-items-center gap-1 text-[11px] font-medium">{shopOrder && !published ? <><Check className="size-5" />Done</> : <><Send className="size-5" />{published ? "Share" : "Publish"}</>}</button>
       {pending > 0 && <span role="status" className="absolute -top-6 rounded-full bg-white px-3 text-[10px] text-violet-700">Saving…</span>}
     </nav>
   </footer>;

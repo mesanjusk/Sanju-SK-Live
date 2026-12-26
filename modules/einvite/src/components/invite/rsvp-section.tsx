@@ -62,7 +62,7 @@ export function RsvpSection({
   async function onSubmit(values: RsvpSubmissionInput) {
     // The couple editing their own invitation would otherwise reply to it,
     // and their guest list would open with a reply from themselves.
-    if (previewMode || edit?.active) {
+    if (previewMode || edit) {
       toast.message("This is how your guests will reply — their answers reach you.");
       return;
     }

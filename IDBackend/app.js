@@ -124,7 +124,7 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   const misCatalogue = createMisCatalogueRouter({ mongoose, decorate: storefront.decorate });
   const catalog = Object.assign((options) => misCatalogue.catalog(options), { settings: () => storefront.current()?.settings });
   const storefrontRouter = createStorefrontRouter({
-    getDb: () => mongoose.connection.db, catalog, quote: misCatalogue.quote,
+    getDb: () => mongoose.connection.db, catalog, quote: misCatalogue.quote, newId: id => new mongoose.Types.ObjectId(id),
     // A slow Meta lookup must not hold up a page; the shop's own number is used meanwhile.
     whatsappNumber: () => Promise.race([effectiveWhatsappNumber(), new Promise(resolve => { setTimeout(resolve, 800, '').unref(); })]).catch(() => ''),
     onDecision: order => syncCommerceOrder(forMisInbox(order), 'order.updated'),
@@ -161,7 +161,7 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
   app.use('/api/mis-catalogue', misCatalogue);
   // Website cart for MIS products, kept per browser until the customer registers.
   app.use('/api/shop', createShopCartRouter({
-    getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, quote: storefrontRouter.cartQuote, ...customerPhotos,
+    getDb: () => mongoose.connection.db, catalog: misCatalogue.catalog, quote: storefrontRouter.cartQuote, ...customerPhotos, newId: id => new mongoose.Types.ObjectId(id),
     // Each cart request also becomes a lead, and reaches the MIS website inbox when that link is set up.
     onRequest: async (db, order, body) => {
       const view = (await misCatalogue.catalog()).storefront.view;
@@ -170,7 +170,7 @@ export function createStoreApp({ uploadsDirectory = path.resolve('uploads') } = 
         order.customer?.mobile && recordEnquiry(db, {
           kind: 'cart', name: order.customer.name, mobile: order.customer.mobile, city: order.delivery?.city, weddingDate: order.weddingDate, deliveryDate: order.neededBy,
           quantity: order.lines[0]?.options?.qty, message: order.notes, attribution: cleanAttribution(body?.attribution), attemptId: 'order-' + order.orderUuid.replaceAll('-', ''), consent: body?.followUpConsent === true,
-        }, { products: order.lines.map(l => view.byUuid.get(l.productUuid)).filter(Boolean), estimatePaise: Math.round((order.estimate || 0) * 100), reference: order.orderNumber }),
+        }, { products: order.lines.map(l => view.byUuid.get(l.productUuid) || (l.website && { productUuid: l.productUuid, name: l.title, url: '/catalogue/' + l.productUuid })).filter(Boolean), estimatePaise: Math.round((order.estimate || 0) * 100), reference: order.orderNumber }),
         syncCommerceOrder(forMisInbox(order), 'order.enquiry.created'),
       ]);
     },

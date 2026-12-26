@@ -10,6 +10,7 @@ import { defaultSettings, readSettings } from './settings.js';
 import { ensureLeadIndexes } from './leads.js';
 import { ensureShortlistIndexes } from './shortlists.js';
 import { ensureQuotationIndexes } from './quotations.js';
+import { websiteProducts, withWebsites } from '../websites.js';
 
 const STATS_MS = 10 * 60_000, WINDOW_DAYS = 90, NEW_DAYS = 120;
 
@@ -83,7 +84,9 @@ export function createStorefrontService({ getDb, now = () => new Date(), log = c
     // Website photos and names also reach the cart and the print studio.
     const shown = products.map((p) => { const i = view.byUuid.get(p.productUuid); return i.images.length ? { ...p, images: i.images.map((x) => x.url), imageAlts: i.images.map((x) => x.alt || i.name), imagePlaceholder: false } : p; });
     state = { settings, merch, reviews, view, priceRows: rows.map((r) => ({ ...r, state: reviewState(r, reviews.get(r.productUuid)), review: reviews.get(r.productUuid) || null })), source: new Map(source.map((p) => [p.productUuid, p])), products: new Map(shown.map((p) => [p.productUuid, p])), at: now() };
-    return { ...catalogue, products: shown, storefront: state };
+    // Wedding websites have no MIS record, so they skip the price check and the newer shop pages.
+    const websites = db ? await websiteProducts(db, settings).catch((e) => { failed('wedding websites', e); return []; }) : [];
+    return withWebsites({ ...catalogue, products: shown, storefront: state }, websites);
   }
   return { decorate, ensureIndexes, current: () => state };
 }

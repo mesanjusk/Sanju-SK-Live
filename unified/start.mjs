@@ -100,6 +100,7 @@ async function startEmbedded() {
   // collections of the shared MIS database. Insert-only; runs before
   // initialisation so copied accounts keep their ids.
   const websiteCopy = hasDatabase ? copyOldWebsiteDatabase() : Promise.resolve();
+  if (hasDatabase) void websiteCopy.then(prepareWeddingWebsites);
   if (hasDatabase && process.env.SK_INITIALIZE_DATABASE === '1') {
     // Opt-in, repeat-safe initialisation (collections, indexes, role catalogue,
     // first admin from SK_ADMIN_*). Never deletes. Runs after the server is up
@@ -137,6 +138,27 @@ async function startEmbedded() {
       const counts=await maintenanceCounts(mongoose.connection.db);console.log('SK media inventory: '+JSON.stringify(counts));
       const probe=await probePrivateStorage(cloudinary);console.log('SK Cloudinary preflight: '+JSON.stringify(probe));
     }catch{console.error('SK media preflight failed; no existing media changed.')}})();
+  }
+}
+
+// Wedding websites in the shop: indexes, and the first designs once per database.
+// Insert-only, so designs that staff changed or deleted stay that way.
+async function prepareWeddingWebsites() {
+  try {
+    const [{ default: mongoose }, { prefixedDb }, { ensureWebsiteIndexes }, { publishStarterWebsites }] = await Promise.all([
+      import('../IDBackend/node_modules/mongoose/index.js'),
+      import('../IDBackend/utils/collectionPrefix.mjs'),
+      import('../IDBackend/platform/websites.js'),
+      import('./starter-websites.mjs'),
+    ]);
+    const db = prefixedDb(mongoose.connection.db, process.env);
+    const failed = await ensureWebsiteIndexes(db);
+    if (failed.length) console.error('SK wedding websites: some indexes were not created: ' + failed.join('; '));
+    const result = await publishStarterWebsites(db);
+    if (!result.skipped) console.log('SK wedding websites: first designs added: ' + JSON.stringify(result));
+  } catch (error) {
+    const { dbErrorText } = await import('../IDBackend/utils/dbErrorText.mjs');
+    console.error('SK wedding websites could not be prepared: ' + dbErrorText(error) + '. Nothing was deleted; it is tried again at the next start.');
   }
 }
 

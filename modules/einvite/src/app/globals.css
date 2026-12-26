@@ -376,6 +376,10 @@
 .inv-section-no-box section [class*="rounded-[20px]"] {
   border-color: transparent !important;
 }
+/* Full-page artwork has its own frame. */
+.inv-section-no-box section [class*="rounded-[20px]"] > svg {
+  display: none;
+}
 
 @media print {
   .no-print {

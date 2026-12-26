@@ -4,6 +4,7 @@
 //   GET   /api/workspace/cart-orders/:orderUuid  one order with its designs and photos
 //   PATCH /api/workspace/cart-orders/:orderUuid  { from, stage, note? }
 //   POST  /api/workspace/cart-orders/:orderUuid/journey  { action, … }  price, approval, payment, proof
+//   POST  /api/workspace/cart-orders/:orderUuid/website  { cartItemUuid, action }  publish or pause a wedding website, or its links
 //
 // The list is a POST so mobile numbers stay out of URLs and logs. Prices and
 // cancelling need order finance access, as on the Orders screen.
@@ -11,8 +12,9 @@ import express from 'express';
 import { assertSafeDatabase, prefixedDb } from '../utils/collectionPrefix.mjs';
 import { canManageOrderFinance, canManageOrders } from '../utils/workspaceAccess.js';
 import {
-  CartOrderConflict, CartOrderInputError, CartOrderNotFound, findCartOrder, listCartOrders, readCartOrder, updateCartOrder,
+  CartOrderConflict, CartOrderInputError, CartOrderNotFound, findCartOrder, listCartOrders, readCartOrder, recordWebsiteStep, updateCartOrder,
 } from '../platform/cartOrders.js';
+import { WebsiteError, pauseWebsite, publishWebsite, websiteForStaff, websiteLinks } from '../platform/websites.js';
 import { JourneyConflict, JourneyError, staffJourney } from '../platform/storefront/journey.js';
 
 export function createCartOrdersRouter({ verify, getDb: rawDb, catalog, newId, onChange = () => {}, env = process.env }) {
@@ -30,7 +32,7 @@ export function createCartOrdersRouter({ verify, getDb: rawDb, catalog, newId, o
     return next();
   });
   const wrap = (fn) => (req, res) => Promise.resolve().then(() => fn(req, res)).catch((error) => {
-    if (error instanceof JourneyError) return res.status(422).json({ message: error.message });
+    if (error instanceof JourneyError || error instanceof WebsiteError) return res.status(422).json({ message: error.message });
     if (error instanceof JourneyConflict) return res.status(409).json({ message: error.message });
     if (error instanceof CartOrderInputError) return res.status(422).json({ message: error.message });
     if (error instanceof CartOrderNotFound) return res.status(404).json({ message: error.message });
@@ -41,7 +43,7 @@ export function createCartOrdersRouter({ verify, getDb: rawDb, catalog, newId, o
   // Tell MIS in the background; a failed message never blocks staff.
   const changed = (orderUuid) => void findCartOrder(getDb(), orderUuid).then((order) => onChange(order)).catch(() => {});
   const cloudImage = (value) => (/^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/[^\s]+$/.test(value || '') ? value : '');
-  const read = (req) => readCartOrder(getDb(), { orderUuid: req.params.orderUuid, finance: req.finance, catalog });
+  const read = (req) => readCartOrder(getDb(), { orderUuid: req.params.orderUuid, finance: req.finance, catalog, newId });
 
   router.post('/list', wrap(async (req, res) => {
     const { stage, search, before } = req.body ?? {};
@@ -60,6 +62,19 @@ export function createCartOrdersRouter({ verify, getDb: rawDb, catalog, newId, o
     await staffJourney(getDb(), order, req.body, { actor: String(req.user.username || 'Staff').slice(0, 150), cloudImage });
     changed(req.params.orderUuid);
     return res.json(await read(req));
+  }));
+  // Wedding website on the order: { cartItemUuid, action: 'publish' | 'pause' | 'links' }
+  router.post('/:orderUuid/website', wrap(async (req, res) => {
+    const db = getDb(), order = await findCartOrder(db, req.params.orderUuid), { cartItemUuid, action } = req.body ?? {};
+    const id = order.lines.find((l) => l.cartItemUuid === cartItemUuid)?.website?.invitationId;
+    if (!id) throw new CartOrderNotFound('This order has no wedding website.');
+    if (order.stage === 'cancelled' && action !== 'pause') throw new WebsiteError('This order is cancelled.');
+    if (action === 'links') return res.json(websiteLinks(await websiteForStaff(db, id, { newId })));
+    if (!['publish', 'pause'].includes(action)) throw new WebsiteError('Choose publish or pause.');
+    const site = action === 'publish' ? await publishWebsite(db, id, { newId, mobile: order.customer?.mobile }) : await pauseWebsite(db, id, { newId });
+    await recordWebsiteStep(db, order, { action, site, actor: String(req.user.username || 'Staff').slice(0, 150) });
+    changed(order.orderUuid);
+    return res.json({ ...await read(req), ...(action === 'publish' ? { links: websiteLinks(site) } : {}) });
   }));
   return router;
 }

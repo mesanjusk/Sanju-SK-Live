@@ -411,7 +411,7 @@ export function EnvelopeSection({
           <circle cx="66" cy="66" r="58" fill="none" stroke="#b89a63" strokeWidth="1" strokeDasharray="2 4" opacity="0.6" />
         </svg>
         <span
-          style={{ fontFamily: "var(--inv-font-script)", color: "var(--inv-primary)" }}
+          style={{ fontFamily: "var(--inv-font-script)", color: "var(--inv-on-seal, var(--inv-primary))" }}
           className="text-4xl"
         >
           {initials}

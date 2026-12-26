@@ -29,6 +29,8 @@ What was built from the brief "Complete website audit, redesign, optimisation an
 | `/order-status#…` | The customer sees the final price, approves it and the proof, and follows the work. The link is in the WhatsApp message after "Confirm order" and in Price approval |
 | `/marathi-wedding-cards` and other service pages | For search engines and links |
 
+Wedding websites are in the ordinary shop and cart; see [wedding-websites.md](wedding-websites.md).
+
 The existing pages do not link to these. Nothing on them changes until the owner asks for a link.
 In the print studio, the monogram, location QR and print check appear only when it is opened from a new product page (`?tools=1`) or the design already uses them.
 

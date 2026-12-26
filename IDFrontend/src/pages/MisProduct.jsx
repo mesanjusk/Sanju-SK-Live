@@ -55,6 +55,12 @@ export default function MisProduct() {
     if (!ready(product, options)) { setSizeFor(mode); return; }
     setSizeFor(''); setAdding(mode); setMessage({ kind: '', text: '' });
     try {
+      if (product.website) {
+        const { editUrl } = await shopApi.addWebsite(product);
+        // The website editor is outside this app, so it needs a normal page load.
+        if (mode === 'edit') window.location.assign(editUrl); else navigate('/cart');
+        return;
+      }
       const line = await shopApi.add({ productUuid: product.productUuid, ...optionsBody(product, options) });
       navigate(mode === 'edit' && line?.cartItemUuid ? `/cart/${line.cartItemUuid}/studio` : '/cart');
     } catch (err) {
@@ -109,6 +115,12 @@ export default function MisProduct() {
               <button type="button" className="sk-store-btn" disabled={Boolean(adding)} onClick={() => go('edit')}><FaPen aria-hidden="true" /> {adding === 'edit' ? 'Opening…' : 'Edit'}</button>
               <button type="button" className="sk-store-btn primary" disabled={Boolean(adding)} onClick={() => go('order')}>{adding === 'order' ? 'Opening…' : 'Order'}</button>
             </div>
+            {product.website && (
+              <div className="sk-store-website">
+                {product.website.description && <p>{product.website.description}</p>}
+                <a className="sk-store-btn" href={product.website.previewUrl}>See live preview</a>
+              </div>
+            )}
             {message.text && <p role="alert" className="sk-error sk-store-closeup-msg">{message.text}</p>}
             {sizeFor && (
               <div className="sk-store-sheet" role="dialog" aria-modal="true" aria-label={isPriceTable(product) ? 'Choose your options' : 'Enter your size'} onClick={(e) => e.target === e.currentTarget && setSizeFor('')}>

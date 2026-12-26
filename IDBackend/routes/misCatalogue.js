@@ -82,8 +82,8 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       const c = await seoCatalog();
       const p = c.byUuid.get(req.params.id) || c.bySlug.get(req.params.id);
       if (!p) return res.status(404).json({ message: 'Product not found.' });
-      const { productUuid, title, images, imagePlaceholder, details } = toPublicProduct(p);
-      return res.json({ result: { productUuid, title, images, imagePlaceholder, details } });
+      const { productUuid, title, images, imagePlaceholder, details, website } = toPublicProduct(p);
+      return res.json({ result: { productUuid, title, images, imagePlaceholder, details, website } });
     } catch (error) { return fail(res, error); }
   });
   router.use(rateLimit({ windowMs: 60_000, max: 120, skip: isInternalCall }));

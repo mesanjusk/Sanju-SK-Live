@@ -7,10 +7,12 @@ type Props = {
   invite: InviteData;
   onText: (target: EditTarget, value: string) => void;
   onDate: (target: EditDateTarget, value: string) => void;
+  /** False while the wedding date is only our placeholder, so it is not mistaken for theirs. */
+  dateSet?: boolean;
 };
 
 /** Nontechnical users can finish essentials without finding editable text layers. */
-export function EventDetailsForm({ invite, onText, onDate }: Props) {
+export function EventDetailsForm({ invite, onText, onDate, dateSet = true }: Props) {
   const text = (label: string, value: string | null, target: EditTarget) => (
     <label key={label} className="grid gap-1.5 text-sm font-medium text-[#4b3659]">
       {label}
@@ -31,6 +33,7 @@ export function EventDetailsForm({ invite, onText, onDate }: Props) {
     <label className="grid gap-1.5 text-sm font-medium text-[#4b3659]">
       {label}
       <input
+        key={value instanceof Date ? value.getTime() : "none"}
         type="date"
         aria-label={label}
         className="min-h-11 rounded-xl border border-violet-200 bg-white px-3 py-2.5 text-base"
@@ -58,7 +61,7 @@ export function EventDetailsForm({ invite, onText, onDate }: Props) {
         {text("Bride / Primary name", invite.brideName, { kind: "invitation", field: "brideName" })}
         {text("Groom / Second name", invite.groomName, { kind: "invitation", field: "groomName" })}
         <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">2 · Main date</p>
-        {date("Wedding date", invite.weddingDate, { kind: "invitation" })}
+        {date("Wedding date", dateSet ? invite.weddingDate : undefined, { kind: "invitation" })}
         <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">3 · Venue</p>
         {text("Venue name", invite.venueName, { kind: "invitation", field: "venueName" })}
         {text("Address", invite.venueAddress, { kind: "invitation", field: "venueAddress" })}
@@ -75,7 +78,7 @@ export function EventDetailsForm({ invite, onText, onDate }: Props) {
             <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">{event.name}</summary>
             <div className="mt-3 grid gap-3">
               {text("Event name", event.name, { kind: "event", eventId: event.id, field: "name" })}
-              {date("Event date", event.date, { kind: "event", eventId: event.id })}
+              {date("Event date", dateSet || event.date.getTime() !== invite.weddingDate.getTime() ? event.date : undefined, { kind: "event", eventId: event.id })}
               {text("Time", event.time, { kind: "event", eventId: event.id, field: "time" })}
               {text("Venue", event.venueName, { kind: "event", eventId: event.id, field: "venueName" })}
               {text("Address", event.address, { kind: "event", eventId: event.id, field: "address" })}

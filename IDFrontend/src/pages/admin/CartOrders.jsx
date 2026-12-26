@@ -11,6 +11,7 @@ import { PrintPage } from '../../studio/print/PrintPage.jsx';
 import { usePageAspect } from '../../studio/print/usePageAspect.js';
 import { usePreviewFonts } from '../../studio/print/usePreviewFonts.js';
 import { STAGES, designOf, downloadUrl, lineDetails, stageLabel, whatsappLink, wordingText } from './cartOrderModel.mjs';
+import WebsiteLine from './WebsiteLine';
 import '../../studio/print/print-studio.css';
 
 // Orders customers confirmed from the website cart, with the exact design they made.
@@ -20,7 +21,7 @@ const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeSty
 const when = (value) => (value ? dateTime.format(new Date(value)) : '—');
 const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const message = (error, fallback) => error.response?.data?.message || fallback;
-const price = (o) => (o.estimate ? rupees(o.estimate) + (o.needsQuote ? ' + quote' : '') : 'To quote');
+const price = (o) => (o.free ? 'Free' : o.estimate ? rupees(o.estimate) + (o.needsQuote ? ' + quote' : '') : 'To quote');
 const StageChip = ({ stage }) => <Chip size="small" label={stageLabel(stage)} color={useContext(Screen).colors[stage] || 'default'} />;
 
 // "Price approval" is this screen with more on it; see storefront/PriceApproval.jsx.
@@ -138,7 +139,7 @@ function CartOrder({ orderUuid, onBack, onChanged }) {
     <PageContainer title={order.orderNumber} breadcrumb={['Workspace', title]} actions={back}>
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr) 340px' }, alignItems: 'start' }}>
         <Stack sx={{ gap: 3, order: { xs: 2, lg: 1 }, minWidth: 0 }}>
-          {order.lines.map((line, i) => <OrderLine key={line.cartItemUuid || i} line={line} number={i + 1} />)}
+          {order.lines.map((line, i) => <OrderLine key={line.cartItemUuid || i} line={line} number={i + 1} order={order} onSaved={saved} />)}
         </Stack>
         <Stack sx={{ gap: 3, order: { xs: 1, lg: 2 } }}>
           <SurfaceCard>
@@ -202,17 +203,17 @@ function Progress({ order, onSaved, reload }) {
   );
 }
 
-function OrderLine({ line, number }) {
+function OrderLine({ line, number, order, onSaved }) {
   const design = useMemo(() => designOf(line), [line]);
   return (
     <SurfaceCard>
       <Stack sx={{ gap: 2 }}>
         <Box>
           <Typography variant="h6">{number}. {line.title}</Typography>
-          <Typography sx={{ color: 'text.secondary' }}>{lineDetails(line)}</Typography>
-          {line.priceOnRequest !== undefined && <Typography variant="body2">{line.priceOnRequest ? 'Price to confirm' : rupees(line.estimate)}</Typography>}
+          {!line.website && <Typography sx={{ color: 'text.secondary' }}>{lineDetails(line)}</Typography>}
+          {line.priceOnRequest !== undefined && <Typography variant="body2">{line.priceOnRequest ? 'Price to confirm' : line.website && !line.estimate ? 'Free' : rupees(line.estimate)}</Typography>}
         </Box>
-        {design ? <Design design={design} line={line} /> : <Typography sx={{ color: 'text.secondary' }}>The customer did not add a design or wording for this item.</Typography>}
+        {line.website ? <WebsiteLine order={order} line={line} onSaved={onSaved} /> : design ? <Design design={design} line={line} /> : <Typography sx={{ color: 'text.secondary' }}>The customer did not add a design or wording for this item.</Typography>}
       </Stack>
     </SurfaceCard>
   );

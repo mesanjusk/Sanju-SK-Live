@@ -47,6 +47,12 @@ export const shopApi = {
     setCount(cartCount() + 1);
     return result;
   },
+  // A wedding website: start the customer's own copy of the design, then put it in the cart.
+  addWebsite: async (product) => {
+    const { invitationId } = await data(http.post('/api/shop-website', { design: product.website.designSlug }, { baseURL: window.location.origin }));
+    const line = await shopApi.add({ productUuid: product.productUuid, invitationId });
+    return { ...line, editUrl: `/design/${invitationId}?edit=1` };
+  },
   item: async (id) => data(http.get('/api/shop/cart/items/' + encodeURIComponent(id), await asBrowser())),
   update: async (id, body) => data(http.patch('/api/shop/cart/items/' + encodeURIComponent(id), body, await asBrowser())),
   photo: async (id, file) => {

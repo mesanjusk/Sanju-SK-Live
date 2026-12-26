@@ -22,6 +22,7 @@ import { generateToken, hashToken } from "@/lib/otp";
 import { sendWhatsAppText, editLinkMessage } from "@/lib/whatsapp";
 import { issueDraftSecret, issueOwnerCookie } from "@/lib/guest-session";
 import { authorizeInvitationAccess, hasCustomerDesignRestriction } from "@/lib/invitation-access";
+import { SHOP_ORDER_MODE } from "@/lib/shop-links";
 import { pickStockPhotos } from "@/lib/media/stock-photos";
 import { DEFAULT_PHOTO_COUNT } from "@/lib/media/constants";
 
@@ -261,6 +262,9 @@ export async function publishGuestInvitationAction(input: {
     };
   }
 
+  if (invitation.customerEditorMode === SHOP_ORDER_MODE) {
+    return { success: false, error: "Confirm your order in the cart. We publish the website after checking it." };
+  }
   if (hasCustomerDesignRestriction(invitation) && !invitation.customerEventDateConfirmedAt) {
     return { success: false, error: "Confirm your event date before publishing." };
   }
