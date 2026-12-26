@@ -7,6 +7,7 @@
 import { JOURNEY, MIS_STAGE, isConfirmed, journeyOf } from './storefront/journey.js';
 import { isFree, orderLink } from './shopCart.js';
 import { websiteForStaff } from './websites.js';
+import { designLabel } from './itemDesigns.js';
 
 // Same steps as the MIS production board (storefront/journey.js MIS_STAGE).
 export const CART_STAGES = Object.freeze(['new', 'old_design', 'designing', 'proof_sent', 'ready_for_print', 'printing', 'post_print', 'fitting', 'ready', 'delivered', 'hold', 'cancelled']);
@@ -45,7 +46,7 @@ function summary(order, { finance }) {
     journey: journeyOf(order), journeyLabel: JOURNEY[journeyOf(order)].label, needsLegacyCheck: !order.journey,
     customer: order.customer ? { name: order.customer.name || '', mobile: order.customer.mobile || '' } : null,
     lines: (order.lines || []).map((line) => ({
-      title: line.title, qty: line.options?.qty ?? null,
+      title: line.title, qty: line.options?.qty ?? null, design: designLabel(line.design),
       pages: line.print?.pages?.length || (line.print ? 1 : 0), photos: line.photos?.length || 0,
     })),
     ...(finance ? { estimate: order.estimate || 0, needsQuote: Boolean(order.needsQuote), free: isFree(order.lines) } : {}),
@@ -94,7 +95,7 @@ export async function readCartOrder(db, { orderUuid, finance, catalog, newId }) 
       return {
         cartItemUuid: line.cartItemUuid, title: line.title, kind: line.kind || product?.kind || '',
         options: line.options || {}, addons: line.addons || [], print: line.print || null, photos: line.photos || [],
-        images: line.images || product?.images || [], ...(line.website ? { website: sites.get(line.website.invitationId) } : {}),
+        images: line.images || product?.images || [], ...(line.design ? { design: { label: designLabel(line.design), image: line.design.image, photo: line.design.photo } } : {}), ...(line.website ? { website: sites.get(line.website.invitationId) } : {}),
         ...(finance ? { estimate: line.estimate ?? null, priceOnRequest: Boolean(line.priceOnRequest) } : {}),
       };
     }),

@@ -109,7 +109,7 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       const q = String(req.query.q || '').trim().toLowerCase().slice(0, 80);
       let rows = c.products;
       if (category) rows = rows.filter((p) => p.categoryId === category);
-      if (q) rows = rows.filter((p) => p.title.toLowerCase().includes(q) || (p.code || '').includes(q));
+      if (q) rows = rows.filter((p) => p.title.toLowerCase().includes(q) || (p.code || '').includes(q) || p.designs?.some((d) => `${d.name} ${d.code}`.toLowerCase().includes(q)));
       return res.json({ result: rows.slice(offset, offset + limit).map(toPublicProduct), total: rows.length, limit, offset });
     } catch (error) { return fail(res, error); }
   });
@@ -119,7 +119,7 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       const c = await catalog();
       const product = c.byUuid.get(String(req.params.uuid)) || c.bySlug.get(String(req.params.uuid));
       if (!product) return res.status(404).json({ message: 'Product not found.' });
-      return res.json({ result: toPublicProduct(product) });
+      return res.json({ result: toPublicProduct(product, { full: true }) });
     } catch (error) { return fail(res, error); }
   });
 

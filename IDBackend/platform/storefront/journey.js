@@ -8,6 +8,7 @@
 // saved before this field existed count as enquiries.
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { designLabel } from '../itemDesigns.js';
 import { cleanText } from './attributes.js';
 
 export const JOURNEY = Object.freeze({
@@ -51,7 +52,7 @@ export function orderForCustomer(order) {
   return {
     orderNumber: order.orderNumber, createdAt: order.createdAt, journey, label: JOURNEY[journey].label, message: order.stage === 'cancelled' ? 'This request was cancelled.' : JOURNEY[journey].customer,
     stage: order.stage || 'new', cancelled: order.stage === 'cancelled', name: order.customer?.name || '', mobile: maskMobile(order.customer?.mobile),
-    lines: (order.lines || []).map((l) => ({ title: l.title, qty: l.options?.qty ?? null, extras: l.addons || [], estimate: l.priceOnRequest ? null : l.estimate, hasDesign: Boolean(l.print), image: l.images?.[0] || '', website: Boolean(l.website) })),
+    lines: (order.lines || []).map((l) => ({ title: l.title, qty: l.options?.qty ?? null, extras: l.addons || [], estimate: l.priceOnRequest ? null : l.estimate, hasDesign: Boolean(l.print), image: l.design?.image || l.images?.[0] || '', design: designLabel(l.design), website: Boolean(l.website) })),
     free: (order.lines || []).length > 0 && order.lines.every((l) => l.website && l.estimate === 0),
     estimatePaise: Math.round((order.estimate || 0) * 100), needsQuote: Boolean(order.needsQuote),
     finalPaise: order.finalPaise ?? null, advancePaise: order.advancePaise ?? null, paidPaise: paid, balancePaise: order.finalPaise != null ? Math.max(0, order.finalPaise - paid) : null,
@@ -155,8 +156,8 @@ export function forMisInbox(order) {
   const lines = order.lines || [], first = lines[0];
   const qty = Math.min(100000, Math.max(1, lines.reduce((n, l) => n + (Number(l.options?.qty) || 0), 0) || 1));
   return {
-    _id: order._id, title: (lines.length > 1 ? `${first.title} and ${lines.length - 1} more` : first?.title || 'Website enquiry').slice(0, 200), quantity: qty,
-    customer: { name: order.customer?.name || '', phone: order.customer?.mobile || '', address: order.delivery?.address || '', instructions: [order.orderNumber, ...lines.map((l) => `${l.title} x ${l.options?.qty}`)].join('; ').slice(0, 500) },
+    _id: order._id, title: (lines.length > 1 ? `${first.title} and ${lines.length - 1} more` : first?.title ? first.title + (first.design ? ` - ${designLabel(first.design)}` : '') : 'Website enquiry').slice(0, 200), quantity: qty,
+    customer: { name: order.customer?.name || '', phone: order.customer?.mobile || '', address: order.delivery?.address || '', instructions: [order.orderNumber, ...lines.map((l) => `${l.title}${l.design ? ` - ${designLabel(l.design)}` : ''} x ${l.options?.qty}`)].join('; ').slice(0, 500) },
     customization: { artworkNotes: cleanText(order.notes, 500) }, workflowStatus: WORKFLOW[order.stage] || 'new_order',
     status: ({ quotation_sent: 'quoted', quotation_approved: 'quoted', payment_received: 'paid' })[journeyOf(order)] || (isConfirmed(order) ? 'pending_payment' : 'pending_quote'),
     artworkStatus: order.proof?.decision === 'approved' ? 'approved' : order.proof?.url ? 'awaiting_approval' : 'not_submitted',
