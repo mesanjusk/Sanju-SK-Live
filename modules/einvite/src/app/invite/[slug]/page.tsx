@@ -12,6 +12,7 @@ import {
   getGuestByToken,
   toInviteRenderData,
 } from "@/lib/get-invite-data";
+import { shopHref } from "@/lib/shop-links";
 import { StartLiveInvitationButton } from "@/components/guest/start-live-invitation-button";
 import { InviteExperience } from "@/components/invite/invite-experience";
 import { InvitationGrowthFooter } from "@/components/guest/invitation-growth-footer";
@@ -112,6 +113,7 @@ export default async function InvitePage({
 
           <StartLiveInvitationButton
             fromSlug={invitation.slug}
+            shopHref={shopHref(invitation.themeId)}
             className="shrink-0 rounded-full bg-[#e9bd53] px-3.5 py-2 text-[9px] font-extrabold tracking-[0.08em] text-[#4c1425] uppercase shadow-sm transition hover:bg-[#f2ca6b]"
           >
             Edit now
@@ -133,6 +135,7 @@ export default async function InvitePage({
         {!isOwner && !invitation.isDemo && (
           <InvitationGrowthFooter
             slug={invitation.slug}
+            shopHref={shopHref(invitation.themeId)}
             title={[invitation.brideName, invitation.groomName].filter(Boolean).join(" & ") || "You are invited"}
           />
         )}

@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { cache } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { invitationCard } from '@/lib/sk-catalogue-cards.mjs';
 import { NativeDesignPin } from '@/shop/components/mobile/NativeDesignPin';
 import { ProductCreator, ProductDetailLayout, RelatedDesignJump, RelatedDesigns } from '@/shop/components/mobile/ProductDetailLayout';
+import { shopHref } from '@/lib/shop-links';
 import { publicTheme, publicThemes, snapshotDb } from '@/lib/sk-snapshot.mjs';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,8 @@ export default async function InvitationDesignPage({ params }) {
 
   const theme = await themeFor(id);
   if (theme === null) notFound();
+  // Website designs are now products in the shop, with the same cart as everything else.
+  if (theme && shopHref()) permanentRedirect(shopHref(theme.id));
   const editorPath = ['embedded', 'fresh'].includes(process.env.SK_STORE_RUNTIME) && /^[a-z0-9-]+$/.test(theme?.slug ?? '')
     ? '/preview/' + theme.slug
     : null;

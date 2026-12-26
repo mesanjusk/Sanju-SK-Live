@@ -4,15 +4,18 @@ import { Camera, Printer, Sparkles } from "lucide-react";
 import { StartLiveInvitationButton } from "@/components/guest/start-live-invitation-button";
 import { StoryShareButton } from "@/components/guest/story-share-button";
 import { INSTAGRAM_PROFILE, PRINT_ENQUIRY_URL } from "@/lib/invitation-growth";
+import { SITE_URL } from "@/config/site";
 import { trackInvitationGrowth } from "@/lib/track-invitation-growth";
 
 /** Appears once, after the celebration, never as an intrusive fixed overlay. */
 export function InvitationGrowthFooter({
   slug,
   title,
+  shopHref,
 }: {
   slug: string;
   title: string;
+  shopHref?: string;
 }) {
   return (
     <footer className="no-print relative z-10 mx-auto max-w-[430px] bg-[#f9f4fa] px-5 pb-10 pt-8 text-center text-[#4b3659]">
@@ -24,7 +27,8 @@ export function InvitationGrowthFooter({
       <p className="mt-2 text-sm text-[#795f82]">Loved this invitation? Make your own with the same design.</p>
       <StartLiveInvitationButton
         fromSlug={slug}
-        className="mt-4 min-h-12 w-full rounded-full bg-[#654a7b] px-6 text-sm font-semibold text-white shadow-sm"
+        shopHref={shopHref}
+        className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#654a7b] px-6 text-sm font-semibold text-white shadow-sm"
       >
         Create your own invitation
       </StartLiveInvitationButton>
@@ -50,7 +54,7 @@ export function InvitationGrowthFooter({
       </div>
       <div className="mt-6">
         <StoryShareButton
-          url={`https://invite.sanjusk.in/invite/${encodeURIComponent(slug)}`}
+          url={`${SITE_URL}/invite/${encodeURIComponent(slug)}`}
           invitationSlug={slug}
           title={title}
         />

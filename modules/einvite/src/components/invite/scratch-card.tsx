@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { readableOn } from "@/lib/theme-css-vars";
 import { SCRATCH_CLIPS, insideScratchShape, type ScratchShape } from "@/lib/scratch-shapes";
 
 /**
@@ -62,7 +63,8 @@ export function ScratchCard({
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, width, height);
 
-    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    // White, unless the card itself is pale.
+    ctx.fillStyle = readableOn(primary, ["#ffffff", "#241a12"]) === "#ffffff" ? "rgba(255,255,255,0.9)" : "#241a12";
     ctx.font = `600 12px ${body}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";

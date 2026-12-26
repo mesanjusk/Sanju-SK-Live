@@ -365,6 +365,9 @@ model Invitation {
   // Server-assigned for storefront text-only drafts. Absent means legacy.
   customerEditorMode String?
   customerEventDateConfirmedAt DateTime?
+  // The shop order this website belongs to (sanjusk.in cart), set by the shop API.
+  orderNumber String?
+  orderUuid   String?
 
   // Which kind of celebration this is — "wedding", "birthday", "naming"...
   // Decides what the two name slots below mean, what copy is written, and

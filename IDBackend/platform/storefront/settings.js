@@ -41,6 +41,8 @@ export function defaultSettings() {
     discounts: [],
     tax: { enabled: false, label: 'GST', basisPoints: 0 },
     categories: {},
+    // Wedding websites (Admin → E-Invite). No price means free.
+    websites: { show: true, pricePaise: null },
     locations: [],
     analytics: { ga4: '', metaPixel: '', googleAds: '', googleAdsLabel: '', searchConsole: '', ask: false },
   };
@@ -108,6 +110,7 @@ const PARSERS = {
     };
   }),
   tax: (v) => ({ enabled: v?.enabled === true, label: cleanText(v?.label, 20) || 'GST', basisPoints: whole(v?.basisPoints, { max: 5000, label: 'Tax rate', empty: 0 }) }),
+  websites: (v, cur) => ({ show: flag(v?.show, cur.show), pricePaise: whole(v?.pricePaise, { min: 100, max: 1e9, label: 'Wedding website price' }) }),
   categories: (v) => {
     const out = {};
     for (const [key, c] of Object.entries(v && typeof v === 'object' && !Array.isArray(v) ? v : {}).slice(0, 200)) {

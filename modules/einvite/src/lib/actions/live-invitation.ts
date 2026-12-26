@@ -10,6 +10,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { authorizeInvitationAccess, storefrontCustomerEditorMode } from "@/lib/invitation-access";
+import { SHOP_ORDER_MODE, isShopSite } from "@/lib/shop-links";
 import { issueDraftSecret } from "@/lib/guest-session";
 import { DEFAULT_SECTION_ORDER, uniqueSlug } from "@/lib/invitation-helpers";
 import {
@@ -94,7 +95,13 @@ export async function patchInvitationAction(
   // all once someone clears the link.
   if (data.googleMapsUrl !== undefined)
     update.googleMapsUrl = data.googleMapsUrl || null;
-  if (data.weddingDate !== undefined) update.weddingDate = toDate(data.weddingDate);
+  if (data.weddingDate !== undefined) {
+    update.weddingDate = toDate(data.weddingDate);
+    // Until now the date was only a placeholder; publishing checks this.
+    update.customerEventDateConfirmedAt = new Date();
+    // Functions still on the old wedding day move with it.
+    await db.event.updateMany({ where: { invitationId, date: invitation.weddingDate }, data: { date: toDate(data.weddingDate) } });
+  }
   if (data.revealTransition !== undefined) update.revealTransition = data.revealTransition;
   if (data.galleryAnimation !== undefined)
     update.galleryAnimation = data.galleryAnimation;
@@ -534,7 +541,9 @@ export async function startLiveInvitationAction(input: {
   themeSlug?: string;
   acquisitionSource?: string;
 }): Promise<ActionResult<{ invitationId: string }>> {
-  const session = await auth();
+  // In the shop every website belongs to this browser and its order, never to an account.
+  const shop = isShopSite();
+  const session = shop ? null : await auth();
 
   const source = input.fromSlug
     ? await db.invitation.findUnique({
@@ -608,7 +617,7 @@ export async function startLiveInvitationAction(input: {
       acquisitionSource: normalizeAcquisitionSource(input.acquisitionSource),
       // Derive the restriction from a verified, selected public theme.
       // URL query parameters control only presentation, never permissions.
-      customerEditorMode: storefrontCustomerEditorMode(input, theme),
+      customerEditorMode: shop ? SHOP_ORDER_MODE : storefrontCustomerEditorMode(input, theme),
       referredFromInvitationId: source && !source.isDemo ? source.id : null,
       brideName: "",
       groomName: "",

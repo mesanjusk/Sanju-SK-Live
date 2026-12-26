@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { getAdmin } from "@/lib/admin-guard";
+import { getInvitationAdmin } from "@/lib/invitation-admin-auth";
 import { isCloudinaryConfigured } from "@/lib/media/cloudinary";
 import { registerStudioAudio } from "@/lib/media/studio-audio-library";
 
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   // Admin comes from the caller's user group, re-read per request — see
   // `admin-guard.ts`. Checking `session.user.role` here would trust a token
   // that is only written at sign-in and lasts a year.
-  if (!(await getAdmin())) {
+  if (!(await getInvitationAdmin())) {
     return NextResponse.json({ error: "Admin access required." }, { status: 403 });
   }
 

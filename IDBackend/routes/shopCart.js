@@ -2,6 +2,7 @@
 //
 //   GET    /api/shop/cart                      this browser's cart, priced now, + its orders
 //   POST   /api/shop/cart/items                { productUuid, qty, width, height, sizeUnit, selected, print }
+//                                              a wedding website: { productUuid, invitationId } (see platform/websites.js)
 //   GET    /api/shop/cart/items/:cartItemUuid  one line (for the print studio)
 //   PATCH  /api/shop/cart/items/:cartItemUuid  { qty, width, height, sizeUnit, selected } and/or { print }
 //   DELETE /api/shop/cart/items/:cartItemUuid
@@ -22,7 +23,7 @@ import {
   registerCustomer, removeItem, updateItem,
 } from '../platform/shopCart.js';
 
-export function createShopCartRouter({ getDb: rawDb, catalog, quote, parsePhoto, uploadCustomerPhoto, onRequest = () => {}, limits = {}, env = process.env }) {
+export function createShopCartRouter({ getDb: rawDb, catalog, quote, parsePhoto, uploadCustomerPhoto, newId, onRequest = () => {}, limits = {}, env = process.env }) {
   const router = express.Router();
   // Belt and braces: never touch MIS collections such as customers. In shared
   // mode every name becomes web_<name>; a non-website database is refused.
@@ -72,7 +73,7 @@ export function createShopCartRouter({ getDb: rawDb, catalog, quote, parsePhoto,
     console.error('Shop cart error:', error?.name || 'Error', error?.codeName || error?.code || '', String(error?.message || '').slice(0, 300));
     return res.status(503).json({ message: 'Cart is temporarily unavailable. Please try again.' });
   });
-  const ctx = (req) => ({ guest: req.guest, catalog, quote });
+  const ctx = (req) => ({ guest: req.guest, catalog, quote, newId, cookies: req.get('cookie') });
 
   router.get('/cart', wrap(async (req, res) => res.json(await readCart(getDb(), ctx(req)))));
   router.post('/cart/items', writeLimiter, wrap(async (req, res) => res.status(201).json(await addItem(getDb(), { ...ctx(req), input: req.body }))));
@@ -91,7 +92,7 @@ export function createShopCartRouter({ getDb: rawDb, catalog, quote, parsePhoto,
     // The lead and the MIS inbox copy must not delay or fail the customer's request.
     if (!replayed) void Promise.resolve().then(() => onRequest(getDb(), order, req.body)).catch((e) => console.error('Cart request follow-up failed:', e?.codeName || e?.name || 'Error'));
     res.status(replayed ? 200 : 201).json({
-      journey: 'enquiry', link: orderLink(order),
+      journey: order.journey, link: orderLink(order),
       orderNumber: order.orderNumber, estimate: order.estimate, needsQuote: order.needsQuote,
       lineCount: order.lines.length, whatsappText: cartWhatsappText(order), replayed,
     });

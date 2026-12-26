@@ -32,7 +32,11 @@ export async function fetchMisQuote(body) {
 
 export const rupees = (value) => '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
+/** Wedding websites have one price for the whole website, or none. */
+export const websitePrice = (total) => (Number(total) ? rupees(total) : 'Free');
+
 export function priceLabel(product) {
+  if (product.kind === 'website') return websitePrice(product.startingPrice);
   if (product.priceOnRequest || product.startingPrice == null) return 'Ask for price';
   if (isPriceTable(product)) return priceTableLabel(product);
   if (product.pricing?.pricingType === 'per_sqft') return `${rupees(product.startingPrice)} / sq ft`;

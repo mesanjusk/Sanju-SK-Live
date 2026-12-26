@@ -11,14 +11,14 @@ export function misProductMetadata(product, origin, storeName) {
   const path = misProductPath(product);
   if (!path || !product.title) return { robots: { index: false, follow: false } };
   const title = product.details?.seoTitle || product.title;
-  const description = (product.details?.seoDescription || product.details?.description || '').slice(0, 160);
+  const description = (product.details?.seoDescription || product.details?.description || product.website?.description || '').slice(0, 160);
   const canonical = origin + path;
   return {
     title: title + ' | ' + storeName,
     description,
     ...(product.details?.searchIndexable === false ? { robots: { index: false, follow: true } } : {}),
     alternates: { canonical },
-    openGraph: { title, description, url: canonical, images: !product.imagePlaceholder && product.images?.[0] ? [product.images[0]] : [] },
+    openGraph: { title, description, url: canonical, images: !product.imagePlaceholder && product.images?.[0] ? [new URL(product.images[0], origin).href] : [] },
   };
 }
 

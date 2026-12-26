@@ -22,8 +22,11 @@ export function StartLiveInvitationButton({
   className,
   style,
   ariaLabel,
+  shopHref,
 }: {
   ariaLabel?: string;
+  /** On sanjusk.in a design is ordered from its product page, like every other product. */
+  shopHref?: string;
   fromSlug?: string;
   category?: string;
   themeSlug?: string;
@@ -63,6 +66,8 @@ export function StartLiveInvitationButton({
       router.push(`/design/${result.data.invitationId}?${query}`);
     });
   }
+
+  if (shopHref) return <a href={shopHref} aria-label={ariaLabel} className={className} style={style}>{children}</a>;
 
   return (
     <>

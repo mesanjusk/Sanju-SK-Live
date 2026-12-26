@@ -50,9 +50,6 @@ export async function POST(request: Request) {
   }
 
   if (kind === "video") {
-    if (admin.source === "workspace") {
-      return NextResponse.json({ error: "This studio accepts template artwork only." }, { status: 403 });
-    }
     if (!file.type.startsWith("video/")) {
       return NextResponse.json({ error: "Choose a video file." }, { status: 400 });
     }

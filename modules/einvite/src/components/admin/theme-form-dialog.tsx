@@ -341,6 +341,7 @@ export function ThemeFormDialog({
   const thumbInputRef = useRef<HTMLInputElement>(null);
   const bulkArtworkInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const videoLibraryHref = workspaceMode ? "/einvite-studio?section=videos" : "/admin/library/video-reveals";
 
   const form = useForm<ThemeFormValues, unknown, ThemeFormInput>({
     resolver: zodResolver(themeFormSchema),
@@ -637,6 +638,11 @@ export function ThemeFormDialog({
     }
   }
 
+  /** In the shop the picture is the product photo, so choosing a video must not replace it. */
+  function setVideoThumbnail(url: string) {
+    if (!workspaceMode) form.setValue("previewImage", url);
+  }
+
   async function handleThumbnailUpload(file: File | undefined) {
     if (!file) return;
     setThumbUploading(true);
@@ -676,7 +682,7 @@ export function ThemeFormDialog({
     if (uploaded?.url) {
       clearSharedReveal();
       form.setValue("revealVideoUrl", uploaded.url);
-      form.setValue("previewImage", uploaded.posterUrl ?? "");
+      setVideoThumbnail(uploaded.posterUrl ?? "");
       form.setValue("decorAssets.revealVideoWebmUrl", uploaded.webmUrl ?? "");
       form.setValue("decorAssets.revealVideoPosterUrl", uploaded.posterUrl ?? "");
       if (file && aiEnabled) void analyzeDesignFile(file, true);
@@ -938,6 +944,29 @@ export function ThemeFormDialog({
                   {form.formState.errors.name && <p role="alert" className="text-xs text-destructive">{form.formState.errors.name.message}</p>}
                 </div>
 
+                {workspaceMode && <>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor={formId + "-photo"} className="text-xs font-bold text-[#4b3659]">Photo in the shop</Label>
+                    <div className="flex items-center gap-3">
+                      {form.watch("previewImage")
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={form.watch("previewImage")} alt="Photo customers see in the shop" className="h-28 w-20 rounded-xl border object-cover" />
+                        : <span className="grid h-28 w-20 place-items-center rounded-xl border border-dashed text-center text-[10px]">No photo yet</span>}
+                      <div className="grid justify-items-start gap-2">
+                        <input id={formId + "-photo"} ref={thumbInputRef} type="file" accept="image/*" className="sr-only" onChange={(e) => handleThumbnailUpload(e.target.files?.[0])} />
+                        <Button type="button" variant="outline" size="sm" onClick={() => thumbInputRef.current?.click()} disabled={thumbUploading}>
+                          <Upload className="size-4" />{thumbUploading ? "Uploading…" : form.watch("previewImage") ? "Change photo" : "Upload photo"}
+                        </Button>
+                        {form.watch("previewImage") && <Button type="button" variant="ghost" size="sm" onClick={() => form.setValue("previewImage", "", { shouldDirty: true })}>Remove photo</Button>}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor={formId + "-description"} className="text-xs font-bold text-[#4b3659]">Description in the shop</Label>
+                    <Textarea id={formId + "-description"} rows={3} {...form.register("description")} />
+                  </div>
+                </>}
+
                 <div className="grid gap-1.5">
                   <Label className="text-xs font-bold text-[#4b3659]">Celebrations</Label>
                   <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -1005,7 +1034,7 @@ export function ThemeFormDialog({
                   <div className="flex gap-2">
                     <Button type="button" variant={form.watch("revealMode") === "ANIMATION" ? "default" : "outline"} size="sm" onClick={() => {
                       form.setValue("revealMode", "ANIMATION");
-                      form.setValue("previewImage", "");
+                      setVideoThumbnail("");
                     }}>
                       <Sparkles className="size-3.5" />
                       Animation
@@ -1040,16 +1069,16 @@ export function ThemeFormDialog({
                   </div>
                 ) : (
                   <div className="grid gap-3">
-                    {!workspaceMode && <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-violet-300 bg-white px-3 py-2 text-xs font-semibold text-[#6c4a7d]">
                         <Upload className="size-4" />
                         {assetUploading === "video" ? "Uploading…" : "Upload new reveal"}
                         <input type="file" accept="video/mp4,video/webm,video/*" className="hidden" disabled={assetUploading === "video"} onChange={(e) => handleRevealVideo(e.target.files?.[0])} />
                       </label>
-                      <Link prefetch={false} href="/admin/library/video-reveals" className="inline-flex items-center rounded-xl border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-[#76508c]">
+                      <Link prefetch={false} href={videoLibraryHref} className="inline-flex items-center rounded-xl border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-[#76508c]">
                         Manage gallery
                       </Link>
-                    </div>}
+                    </div>
                     {draft.type === "WEBSITE" && <SharedRevealPicker selected={draft.decorAssets?.revealAssetId} onSelect={selectSharedReveal} />}
                     {revealVideoLibrary.length > 0 && (
                       <div className="grid grid-cols-2 gap-3">
@@ -1061,7 +1090,7 @@ export function ThemeFormDialog({
                             onClick={() => {
                               clearSharedReveal();
                               form.setValue("revealVideoUrl", item.url);
-                              form.setValue("previewImage", item.thumbnailUrl ?? "");
+                              setVideoThumbnail(item.thumbnailUrl ?? "");
                               form.setValue("decorAssets.revealVideoWebmUrl", "");
                               form.setValue("decorAssets.revealVideoPosterUrl", item.thumbnailUrl ?? "");
                             }}
@@ -1092,7 +1121,7 @@ export function ThemeFormDialog({
                   form.setValue("decorAssets.musicUrl", asset.originalUrl, { shouldDirty: true, shouldValidate: true });
                   form.setValue("decorAssets.musicName", asset.name, { shouldDirty: true });
                 }} />
-                {!workspaceMode && <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed bg-white p-3 text-xs font-semibold"><Upload className="size-4" />{assetUploading === "audio" ? "Uploading music…" : "Upload MP3, WAV, or FLAC (up to 15 MB)"}<input type="file" accept=".mp3,.wav,.flac" className="hidden" disabled={Boolean(assetUploading)} onChange={(event) => handleMusicUpload(event.target.files?.[0])} /></label>}
+                <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed bg-white p-3 text-xs font-semibold"><Upload className="size-4" />{assetUploading === "audio" ? "Uploading music…" : "Upload MP3, WAV, or FLAC (up to 15 MB)"}<input type="file" accept=".mp3,.wav,.flac" className="hidden" disabled={Boolean(assetUploading)} onChange={(event) => handleMusicUpload(event.target.files?.[0])} /></label>
                 <details><summary className="cursor-pointer text-xs text-muted-foreground">Use an existing audio URL</summary><Input className="mt-2" aria-label="Theme music URL" placeholder="https://…/your-audio.mp3" value={draft.decorAssets?.musicUrl ?? ""} onChange={(event) => { form.setValue("decorAssets.musicUrl", event.target.value, { shouldValidate: true }); form.setValue("decorAssets.musicName", "Linked theme music"); }} /></details>
                 {form.formState.errors.decorAssets?.musicUrl && <p role="alert" className="text-xs text-destructive">{form.formState.errors.decorAssets.musicUrl.message}</p>}
                 {draft.decorAssets?.musicUrl ? <ThemeAssetReview kind="audio" url={draft.decorAssets.musicUrl} label={draft.decorAssets.musicName || "Theme music"} /> : <p className="text-xs text-muted-foreground">No music selected</p>}
@@ -1939,7 +1968,7 @@ export function ThemeFormDialog({
               ) : (
                 <div className="grid gap-3">
                   <div className="flex flex-wrap gap-2">
-                    {!workspaceMode && <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
                       <Upload className="size-4" />
                       {assetUploading === "video" ? "Uploading…" : "Upload new video"}
                       <input
@@ -1949,7 +1978,7 @@ export function ThemeFormDialog({
                         disabled={assetUploading === "video"}
                         onChange={(e) => handleRevealVideo(e.target.files?.[0])}
                       />
-                    </label>}
+                    </label>
                     {form.watch("revealVideoUrl") && (
                       <a href={form.watch("revealVideoUrl")} target="_blank" rel="noreferrer" className="text-primary self-center text-xs underline">
                         Preview selected video
@@ -1962,9 +1991,9 @@ export function ThemeFormDialog({
                     <div className="grid gap-2">
                       <div className="flex items-center justify-between">
                         <Label>Reveal Video Gallery</Label>
-                        {!workspaceMode && <Link prefetch={false} href="/admin/library/video-reveals" className="text-xs font-semibold text-violet-700">
+                        <Link prefetch={false} href={videoLibraryHref} className="text-xs font-semibold text-violet-700">
                           Manage gallery
-                        </Link>}
+                        </Link>
                       </div>
                       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
                         {revealVideoLibrary.map((item) => (

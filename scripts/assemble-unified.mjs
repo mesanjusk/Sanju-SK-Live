@@ -97,6 +97,7 @@ write(join(invApp,'(pages)/areas/[slug]/route.js'),`import { areaPage } from '..
 write(join(out,'src/lib/sk-product-seo.mjs'),read(join(root,'IDBackend/utils/productSeo.js')));
 write(join(out,'src/lib/sk-mis-product-seo.mjs'),read(join(root,'IDBackend/utils/misProductSeo.mjs')));
 write(join(out,'start.mjs'),read(join(source,'start.mjs')));
+write(join(out,'starter-websites.mjs'),read(join(source,'starter-websites.mjs')));
 write(join(out,'production-health.mjs'),read(join(source,'production-health.mjs')));
 write(join(out,'empty-store.mjs'),read(join(source,'empty-store.mjs')));
 write(join(out,'store-routing.mjs'),read(join(source,'store-routing.mjs')));

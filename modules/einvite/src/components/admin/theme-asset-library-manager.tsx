@@ -27,11 +27,9 @@ export type ThemeLibraryAssetRecord = {
 export function ThemeAssetLibraryManager({
   kind,
   initialAssets,
-  workspaceMode = false,
 }: {
   kind: "IMAGE" | "REVEAL_VIDEO";
   initialAssets: ThemeLibraryAssetRecord[];
-  workspaceMode?: boolean;
 }) {
   const [assets, setAssets] = useState(initialAssets);
   const [name, setName] = useState("");
@@ -102,6 +100,7 @@ export function ThemeAssetLibraryManager({
   }
 
   function remove(id: string) {
+    if (!window.confirm("Delete this from the library? This can't be undone.")) return;
     startTransition(async () => {
       const result = await deleteThemeLibraryAssetAction(id);
       if (!result.success) {
@@ -193,9 +192,9 @@ export function ThemeAssetLibraryManager({
                 <p className="truncate text-xs font-bold text-[#4b3659]">{asset.name}</p>
                 <p className="truncate text-[9px] text-[#907b9a]">{asset.category || (isImage ? "Template" : "Reveal")}</p>
               </div>
-              {!workspaceMode && <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-destructive" disabled={pending} onClick={() => remove(asset.id)}>
+              <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-destructive" aria-label={`Delete ${asset.name}`} disabled={pending} onClick={() => remove(asset.id)}>
                 <Trash2 className="size-3.5" />
-              </Button>}
+              </Button>
             </div>
           </article>
         ))}

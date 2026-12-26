@@ -384,6 +384,7 @@ function toPublicProduct(product) {
     startingPrice: product.startingPrice, pricing: product.pricing,
   };
   if (product.priceHeld) out.priceHeld = true;
+  if (product.website) out.website = { ...product.website };
   if (product.kind === 'wedding_card') {
     out.brand = product.brand; out.code = product.code;
     if (product.designUuid) { out.designUuid = product.designUuid; out.templates = (product.templates || []).map((t) => ({ ...t })); }

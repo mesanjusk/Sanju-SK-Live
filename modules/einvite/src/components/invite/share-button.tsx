@@ -53,7 +53,7 @@ export function ShareButton({
         type="button"
         onClick={handleNativeShare}
         className="pill-button inline-flex items-center gap-2"
-        style={{ background: "var(--inv-accent)", color: "var(--inv-primary)" }}
+        style={{ background: "var(--inv-accent)", color: "var(--inv-on-accent, var(--inv-primary))" }}
       >
         <Share2 className="size-4" />
         {t.shareInvite}

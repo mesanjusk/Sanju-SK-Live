@@ -5,7 +5,8 @@
 // apart in `stage` / `stageHistory`, so nothing that reads `status` changes.
 
 import { JOURNEY, MIS_STAGE, isConfirmed, journeyOf } from './storefront/journey.js';
-import { orderLink } from './shopCart.js';
+import { isFree, orderLink } from './shopCart.js';
+import { websiteForStaff } from './websites.js';
 
 // Same steps as the MIS production board (storefront/journey.js MIS_STAGE).
 export const CART_STAGES = Object.freeze(['new', 'old_design', 'designing', 'proof_sent', 'ready_for_print', 'printing', 'post_print', 'fitting', 'ready', 'delivered', 'hold', 'cancelled']);
@@ -47,7 +48,7 @@ function summary(order, { finance }) {
       title: line.title, qty: line.options?.qty ?? null,
       pages: line.print?.pages?.length || (line.print ? 1 : 0), photos: line.photos?.length || 0,
     })),
-    ...(finance ? { estimate: order.estimate || 0, needsQuote: Boolean(order.needsQuote) } : {}),
+    ...(finance ? { estimate: order.estimate || 0, needsQuote: Boolean(order.needsQuote), free: isFree(order.lines) } : {}),
   };
 }
 
@@ -76,10 +77,11 @@ const findOrder = async (db, orderUuid) => {
 };
 
 /** Everything needed to prepare the artwork. Browser and retry keys are never included. */
-export async function readCartOrder(db, { orderUuid, finance, catalog }) {
+export async function readCartOrder(db, { orderUuid, finance, catalog, newId }) {
   const order = await findOrder(db, orderUuid);
   // Orders placed before product photos were kept on the line use today's photos.
   let current = new Map();
+  const sites = new Map(await Promise.all(order.lines.filter((l) => l.website).map(async (l) => [l.website.invitationId, await websiteForStaff(db, l.website.invitationId, { newId })])));
   if (order.lines.some((line) => line.print && !line.images)) current = (await catalog().catch(() => null))?.byUuid ?? current;
   return {
     ...summary(order, { finance }),
@@ -92,7 +94,7 @@ export async function readCartOrder(db, { orderUuid, finance, catalog }) {
       return {
         cartItemUuid: line.cartItemUuid, title: line.title, kind: line.kind || product?.kind || '',
         options: line.options || {}, addons: line.addons || [], print: line.print || null, photos: line.photos || [],
-        images: line.images || product?.images || [],
+        images: line.images || product?.images || [], ...(line.website ? { website: sites.get(line.website.invitationId) } : {}),
         ...(finance ? { estimate: line.estimate ?? null, priceOnRequest: Boolean(line.priceOnRequest) } : {}),
       };
     }),
@@ -116,4 +118,11 @@ export async function updateCartOrder(db, { orderUuid, input, finance, actor }) 
     { $set: { stage, stageUpdatedAt: at }, $push: { stageHistory: { $each: [{ stage, note, by: String(actor || 'Staff').slice(0, 150), at }], $slice: -200 } } },
   );
   if (!matchedCount) throw new CartOrderConflict('Someone else has just changed this order. It has been reloaded.');
+}
+
+/** Publishing finishes an order that is only websites. Other orders keep their stage. */
+export async function recordWebsiteStep(db, order, { action, site, actor }, at = new Date()) {
+  const only = order.lines.every((l) => l.website), stage = only && action === 'publish' ? 'delivered' : only && action === 'pause' ? 'designing' : stageOf(order);
+  const note = action === 'publish' ? `Website published: ${site.url}` : 'Website paused. Guests cannot open it.';
+  await db.collection(ORDERS).updateOne({ orderUuid: order.orderUuid }, { $set: { stage, stageUpdatedAt: at, updatedAt: at }, $push: { stageHistory: { $each: [{ stage, note, by: actor, at }], $slice: -200 } } });
 }

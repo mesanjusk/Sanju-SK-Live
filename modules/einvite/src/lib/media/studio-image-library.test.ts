@@ -90,8 +90,8 @@ test("neither shared picker reads the database for an unauthorized user", async 
   expect(await res.json()).toEqual({ items: [], hasMore: false, page: 2 });
 });
 
-test("the workspace template scope does not authorize E-Invite video uploads", async () => {
-  inviteAdmin.mockResolvedValue({ source: "workspace" });
+test("opening videos cannot be uploaded without a studio session", async () => {
+  inviteAdmin.mockResolvedValue(null);
   configured.mockReturnValue(true);
   const body = new FormData();
   body.set("file", new File(["fixture"], "intro.mp4", { type: "video/mp4" }));

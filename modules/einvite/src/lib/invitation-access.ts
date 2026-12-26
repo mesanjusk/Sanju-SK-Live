@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { getAdmin } from "@/lib/admin-guard";
 import { db } from "@/lib/db";
 import { hasGuestAccess } from "@/lib/guest-session";
+import { isShopSite, SHOP_ORDER_MODE } from "@/lib/shop-links";
 
 export const CUSTOMER_TEXT_ONLY_MODE = "TEXT_ONLY";
 
@@ -15,7 +16,7 @@ export function storefrontCustomerEditorMode(input: { fromSlug?: string; themeSl
 
 /** Missing policy preserves older accounts/drafts, but unknown policy values fail closed. */
 export function hasCustomerDesignRestriction(invitation: InviteEditingPolicy) {
-  return invitation.customerEditorMode != null;
+  return invitation.customerEditorMode != null && invitation.customerEditorMode !== SHOP_ORDER_MODE;
 }
 
 export async function canUseLegacyInvitationDesign(invitation: InviteEditingPolicy) {
@@ -42,7 +43,12 @@ export async function authorizeInvitationAccess(invitationId: string, purpose: "
     invitation.phoneLink?.editTokenHash,
     invitation.instagramLink?.editTokenHash,
   ]);
-  if (!accountOwner && !guestOwner) return null;
+  if (!accountOwner && !guestOwner) {
+    // Shop staff with the E-Invite permission help customers with their website.
+    if (!isShopSite()) return null;
+    const { getInvitationAdmin } = await import("@/lib/invitation-admin-auth");
+    return (await getInvitationAdmin())?.source === "workspace" ? invitation : null;
+  }
   if (purpose === "design" && !await canUseLegacyInvitationDesign(invitation)) return null;
   return invitation;
 }

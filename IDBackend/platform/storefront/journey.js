@@ -51,7 +51,8 @@ export function orderForCustomer(order) {
   return {
     orderNumber: order.orderNumber, createdAt: order.createdAt, journey, label: JOURNEY[journey].label, message: order.stage === 'cancelled' ? 'This request was cancelled.' : JOURNEY[journey].customer,
     stage: order.stage || 'new', cancelled: order.stage === 'cancelled', name: order.customer?.name || '', mobile: maskMobile(order.customer?.mobile),
-    lines: (order.lines || []).map((l) => ({ title: l.title, qty: l.options?.qty ?? null, extras: l.addons || [], estimate: l.priceOnRequest ? null : l.estimate, hasDesign: Boolean(l.print), image: l.images?.[0] || '' })),
+    lines: (order.lines || []).map((l) => ({ title: l.title, qty: l.options?.qty ?? null, extras: l.addons || [], estimate: l.priceOnRequest ? null : l.estimate, hasDesign: Boolean(l.print), image: l.images?.[0] || '', website: Boolean(l.website) })),
+    free: (order.lines || []).length > 0 && order.lines.every((l) => l.website && l.estimate === 0),
     estimatePaise: Math.round((order.estimate || 0) * 100), needsQuote: Boolean(order.needsQuote),
     finalPaise: order.finalPaise ?? null, advancePaise: order.advancePaise ?? null, paidPaise: paid, balancePaise: order.finalPaise != null ? Math.max(0, order.finalPaise - paid) : null,
     delivery: order.delivery || null, promisedOn: order.promisedOn || '',

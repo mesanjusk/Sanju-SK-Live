@@ -24,6 +24,7 @@ import { quotationPdf } from '../platform/storefront/quotationPdf.js';
 import { ListInputError, ListNotFound, createList, myLists, readShared, removeList, renameList, saveItem, shareList, stopSharing, vote } from '../platform/storefront/shortlists.js';
 import { JourneyConflict, JourneyError, customerDecision, orderForCustomer, tokenMatches } from '../platform/storefront/journey.js';
 import { cleanText } from '../platform/storefront/attributes.js';
+import { websiteSummaries } from '../platform/websites.js';
 import { isIndexable, servicePage } from '../platform/storefront/servicePages.js';
 import shop from '../platform/storefront/shop.json' with { type: 'json' };
 
@@ -46,7 +47,7 @@ const browseLink = (filter) => {
   return (category ? '/shop/' + category : '/catalogue') + (q ? '?' + q : '');
 };
 
-export function createStorefrontRouter({ getDb: rawDb, catalog, quote, whatsappNumber = async () => '', onLead = () => {}, onDecision = () => {}, limits = {}, env = process.env }) {
+export function createStorefrontRouter({ getDb: rawDb, catalog, quote, newId, whatsappNumber = async () => '', onLead = () => {}, onDecision = () => {}, limits = {}, env = process.env }) {
   const router = express.Router();
   const getDb = safeDb(rawDb, env);
   const limit = (max, windowMs = 60_000) => rateLimit({ windowMs, max, key: clientAddress, skip: isInternalCall });
@@ -185,13 +186,20 @@ export function createStorefrontRouter({ getDb: rawDb, catalog, quote, whatsappN
     return order;
   };
   const guess = limit(limits.status ?? 30);
-  router.post('/order-status', guess, personal, wrap(async (req, res) => res.json(orderForCustomer(await orderByRef(req.body?.ref)))));
+  // Wedding websites on the order: live or not, and Edit only in the browser that made them.
+  const forCustomer = async (req, order) => {
+    const ids = (order.lines || []).map((l) => l.website?.invitationId).filter(Boolean), out = orderForCustomer(order);
+    if (!ids.length) return out;
+    const sites = await websiteSummaries(getDb(), ids, { newId, cookies: req.get('cookie') });
+    return { ...out, websites: ids.map((id) => sites.get(id)).filter(Boolean).map(({ names, state, url, editUrl }) => ({ names, state, url, editUrl })) };
+  };
+  router.post('/order-status', guess, personal, wrap(async (req, res) => res.json(await forCustomer(req, await orderByRef(req.body?.ref)))));
   router.post('/order-status/decision', guess, personal, wrap(async (req, res) => {
     const order = await orderByRef(req.body?.ref);
     await customerDecision(getDb(), order, req.body);
     const now = await orderByRef(req.body.ref);
     void Promise.resolve().then(() => onDecision(now)).catch(() => {});
-    res.json(orderForCustomer(now));
+    res.json(await forCustomer(req, now));
   }));
 
   /** The cart's price engine: MIS price plus the extras chosen on the product page. */
