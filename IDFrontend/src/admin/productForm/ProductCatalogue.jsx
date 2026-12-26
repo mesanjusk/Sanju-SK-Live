@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../api';
 
 const ProductForm = lazy(() => import('./ProductForm'));
-const ProductMasterEditor = lazy(() => import('../../components/ProductMasterEditor'));
+const ProductMasterEditor = lazy(() => import('../../components/ProductMasterEditor.jsx'));
 const NativeProductDiscovery = lazy(() => import('../../components/NativeProductDiscovery'));
 const CalendarCatalogueLinks = lazy(() => import('../../components/CalendarCatalogueLinks'));
 const PrintDesignReference = lazy(() => import('../../components/PrintDesignReference'));

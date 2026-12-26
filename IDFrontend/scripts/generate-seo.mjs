@@ -317,7 +317,7 @@ for (const guide of newCategoryGuides) {
   fs.writeFileSync(path.join(dir, 'index.html'), categoryPage(guide));
 }
 
-// A real content-modification date, not the Vercel build date.
+// A real content-modification date, not the build date.
 // Update when changing these primary landing pages; don't bump on every deployment.
 const primaryPageUpdatedAt = '2026-11-01';
 const primaryRoutes = [
@@ -346,7 +346,7 @@ const sitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
   xmlPages.join('\n') + '\n</urlset>\n';
 // Keep the old sitemap-pages URL working for integrations that already use it.
-// The root /sitemap.xml is served dynamically from MongoDB via the Vercel function.
+// The root /sitemap.xml is served dynamically from MongoDB.
 const robots = `User-agent: *
 Allow: /
 Allow: /products/

@@ -59,7 +59,8 @@ test('pages, old addresses, and staff areas that stay closed', async () => {
   await call('GET', '/api/storefront/products/nothing-here', undefined, { status: 404 });
   const add = (await call('GET', '/api/mis-catalogue/products?q=add')).result[0];
   await call('GET', '/api/storefront/products/' + add.productUuid, undefined, { status: 410 });
-  for (const path of ['/settings', '/products', '/prices', '/marketing']) { await call('GET', '/api/workspace/storefront' + path, undefined, { status: 401 }); await call('GET', '/api/workspace/storefront' + path, undefined, { auth: 'press', status: ['/products', '/marketing'].includes(path) ? 200 : 403 }); }
+  for (const path of ['/settings', '/products', '/prices', '/marketing', '/data-check']) { await call('GET', '/api/workspace/storefront' + path, undefined, { status: 401 }); await call('GET', '/api/workspace/storefront' + path, undefined, { auth: 'press', status: ['/products', '/marketing'].includes(path) ? 200 : 403 }); }
+  const check = await call('GET', '/api/workspace/storefront/data-check', undefined, { auth: 'owner' }); assert.ok(check.checks.length > 10 && check.checks.every((c) => Number.isInteger(c.count)));
   const numbers = await call('GET', '/api/workspace/storefront/marketing', undefined, { auth: 'press' }); assert.ok(!('revenuePaise' in numbers.totals)); // production staff see visits, never money
   const map = await call('GET', '/sitemap.xml');
   assert.match(map, /<loc>https:\/\/www\.sanjusk\.in\/shop\/wedding-cards<\/loc>/); assert.match(map, new RegExp('/catalogue/' + card.id)); assert.doesNotMatch(map, /gondia\/<|laser-cut|\/shop\/wedding-cards\/sk-/);

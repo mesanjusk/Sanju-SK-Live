@@ -115,12 +115,3 @@ export function parsePermissionChange(body) {
   if (!role || role === 'customer') throw new Error('Choose a valid staff role.');
   return { role, grants: list(body.grants), denies: list(body.denies) };
 }
-
-/** Express middleware factory. `verify` authenticates and sets req.user. */
-export function requirePermission(verify, permission) {
-  if (!ALL.has(permission)) throw new Error('Unknown permission: ' + permission);
-  return (req, res, next) => verify(req, res, () => {
-    if (can(req.user, permission)) return next();
-    res.status(403).json({ message: 'Not authorized for this action.' });
-  });
-}

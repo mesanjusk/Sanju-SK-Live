@@ -9,7 +9,7 @@ import EndlessPinterestFeed from './mobile/EndlessPinterestFeed';
 import {readCatalogRows,isCatalogCacheFresh,rememberCatalogRows,clearCatalogCache}
   from './mobile/catalogSessionCache.mjs';
 import { uniqueDesigns } from './mobile/uniqueDesigns.mjs';
-import {freshFeedSeed,getDesignInterests,rankDesigns,productId,categoryId} from './mobile/interestRank.mjs';
+import {freshFeedSeed,getDesignInterests,rankDesigns} from './mobile/interestRank.mjs';
 import './mobile/festive-home.css';
 import './mobile/pinterest-storefront.css';
 import {orderStoreCategories,landingKeyword} from './mobile/categoryOrder.mjs';
@@ -18,7 +18,7 @@ import PinterestFeedLoading from './mobile/PinterestFeedLoading';
 import FAQSection from './FAQSection';
 import LocalContactFooter from './LocalContactFooter';
 import {useSupplementalCatalogue} from './mobile/supplementalCatalogue';
-import { hideSplash } from '../splash/splash';
+import { hideSplash } from '../splash/splash.js';
 import {filterSupplementalCards} from './mobile/catalogueFilter.mjs';
 
 const idOf = (value) => String(value?._id || value?.category_uuid || value || '');
@@ -67,7 +67,6 @@ export default function Home() {
   const [catalogRetry, setCatalogRetry] = useState(0);
   const browseRef=useRef(null);
   const [interests,setInterests] = useState(getDesignInterests);
-  const [aiIds,setAiIds] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState(() => {
     if(!returnView?.categoryId)return null;
     return (readCatalogRows('categories')||[]).find(c=>idOf(c)===returnView.categoryId
@@ -323,40 +322,17 @@ export default function Home() {
     // pages never change the ranking of already-rendered cards.
     for(let i=0;i<listings.length;i+=FEED_PAGE_SIZE){
       result.push(...rankDesigns(listings.slice(i,i+FEED_PAGE_SIZE),
-        {seed:feedSeed,interests,aiIds,keyword:LANDING_KEYWORD}));
+        {seed:feedSeed,interests,keyword:LANDING_KEYWORD}));
     }
     return uniqueDesigns(result);
-  },[listings,feedSeed,interests,aiIds]);
+  },[listings,feedSeed,interests]);
   useEffect(()=>{
-    const onInterest=()=>{setInterests(getDesignInterests());setAiIds([]);};
+    const onInterest=()=>setInterests(getDesignInterests());
     window.addEventListener('sk-design-interest',onInterest);
     window.addEventListener('pageshow',onInterest);
     return ()=>{window.removeEventListener('sk-design-interest',onInterest);
       window.removeEventListener('pageshow',onInterest);};
   },[]);
-  useEffect(()=>{
-    if(!catalogLoaded||!interests.length||distinctProducts.length<2)return undefined;
-    const controller=new AbortController();
-    const timer=window.setTimeout(async()=>{
-      try{
-        const candidates=rankDesigns(distinctProducts,{seed:feedSeed,interests}).slice(0,48);
-        const response=await fetch('/api/recommendations',{
-          method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({interests:interests.slice(0,4),
-            candidates:candidates.map(p=>({id:productId(p),
-              title:String(p.title||'').slice(0,130),
-              category:categoryById.get(categoryId(p))?.name||String(p.category?.name||''),
-              description:String(p.description||'').slice(0,120)}))})
-        });
-        if(!response.ok)return;
-        const json=await response.json();
-        if(!controller.signal.aborted&&json.mode==='gemini'&&Array.isArray(json.ids)){
-          setAiIds(json.ids.map(String).slice(0,16));
-        }
-      }catch{/* Local similarity ranking remains in use. */}
-    },350);
-    return ()=>{window.clearTimeout(timer);controller.abort();};
-  },[catalogLoaded,distinctProducts,feedSeed,interests,categoryById]);
 
 
   // Keep the reader's position after leaving a pin; the catalog is already cached.

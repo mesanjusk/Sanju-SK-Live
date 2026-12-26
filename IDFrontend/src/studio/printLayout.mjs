@@ -12,7 +12,6 @@ export const LIMITS = Object.freeze({
   x: [-50, 150], y: [-50, 150], w: [5, 200], h: [0.2, 300], size: [1, 40], rot: [-180, 180],
   op: [5, 100], ls: [-10, 100], lh: [0.7, 3], bw: [0, 10], rad: [0, 50],
 });
-export const EFFECTS = Object.freeze(['shadow', 'lift', 'hollow', 'glow', 'highlight']);
 
 const clampNum = (v, [min, max], fallback) => {
   const n = Number(v);

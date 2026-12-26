@@ -23,7 +23,7 @@ and there is no valid cache; invalid or empty placeholder XML is never invented.
 For multiple backend instances, each has its own in-memory cache.
 
 The backend sends Cache-Control: no-store to protect against stale CDN copies.
-The Vercel URL rewrites transparently to the Render origin.
+The website serves this address itself.
 
 **Image note:** URL syntax, HTTPS and obvious placeholder patterns are checked.
 Actual HTTP accessibility, file dimensions and visual watermarks cannot be

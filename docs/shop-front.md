@@ -65,4 +65,5 @@ Not included: CMYK conversion and PDF/X (print files are RGB), invoices (they st
 
 1. Merge to `main`; Render builds and deploys. No setting is required for the pages to work.
 2. Optional, once: `npm run migrate:leads --prefix IDBackend` shows what it would do to older leads; add `-- --apply` to write, `-- --rollback=<batch>` to undo.
-3. To undo the release, redeploy the previous commit in Render. The new collections are ignored by the older version.
+3. **Shop tools → Shop settings → Data check** counts repeated customers, leads, products and designs, and records whose category is gone. It changes nothing. `npm run check:data --prefix IDBackend` prints the website part from a terminal.
+4. To undo the release, redeploy the previous commit in Render. The new collections are ignored by the older version.

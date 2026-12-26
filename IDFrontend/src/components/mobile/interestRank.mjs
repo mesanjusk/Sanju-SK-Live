@@ -35,8 +35,7 @@ export function similarityScore(item,history){
   });
   return max;
 }
-export function rankDesigns(products,{seed='0',interests=[],aiIds=[],keyword=''}={}){
-  const gemini=new Map(aiIds.map((id,i)=>[String(id),i]));
+export function rankDesigns(products,{seed='0',interests=[],keyword=''}={}){
   const intentWords=[...tokens(keyword)].slice(0,5);
   const intentBoost=p=>{
     if(!intentWords.length)return 0;
@@ -47,7 +46,7 @@ export function rankDesigns(products,{seed='0',interests=[],aiIds=[],keyword=''}
     const score=p=>{
       const id=productId(p);
       return similarityScore(p,interests)+intentBoost(p)+
-        (gemini.has(id)?90-Math.min(gemini.get(id),50):0)+hash(seed+'|'+id)*20;
+        hash(seed+'|'+id)*20;
     };
     return score(b)-score(a);
   });

@@ -336,9 +336,3 @@ const canonical = value => JSON.stringify(value, (_k, v) => (isObject(v)
 export function designHash(design) {
   return createHash('sha256').update('sk-design:v1\n').update(canonical(design)).digest('hex');
 }
-
-/** Physical size of the trimmed page in inches. */
-export function designSizeInches(design) {
-  const per = UNITS[design.unit];
-  return { width: design.width / per, height: design.height / per, bleed: design.bleed / per };
-}

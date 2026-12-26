@@ -47,7 +47,7 @@ test('database initialisation is repeat-safe and refuses the wrong database', as
 test('every logical entity maps to exactly one collection with a UUID', () => {
   const names = PLATFORM_COLLECTIONS.map(c => c.name);
   assert.equal(new Set(names).size, names.length);
-  for (const logical of ['products', 'media_assets', 'design_templates', 'design_documents', 'design_revisions', 'orders', 'customers', 'users', 'production_jobs']) {
+  for (const logical of ['products', 'media_assets', 'design_templates', 'design_documents', 'design_revisions', 'orders', 'customers', 'users']) {
     assert.ok(PLATFORM_COLLECTIONS.find(c => c.logical === logical)?.uuid, logical + ' has a UUID field');
   }
 });

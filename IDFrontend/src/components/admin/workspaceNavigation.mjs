@@ -32,4 +32,6 @@ export function canManageFinance(session){
 export const legacyAdminRoutes=Object.freeze({
  '/listing':'listings','/UploadCategory':'categories','/UploadSubcategory':'subcategories','/UploadBanner':'banners',
  '/addTitle':'titles','/addPrice':'prices','/addReligion':'religions','/addUser':'users','/addConfi':'confis',
+ // These four saved to addresses the server never had; the words now live with each product.
+ '/addSize':'listings','/addSEOT':'listings','/addSEOD':'listings','/addSEOK':'listings',
 });

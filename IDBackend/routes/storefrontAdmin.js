@@ -13,6 +13,7 @@ import { LEAD_STAGES, LeadConflict, LeadInputError, LeadNotFound, createManualLe
 import { QuotationError, QuotationNotFound, approveQuotation, listQuotations, renewLink } from '../platform/storefront/quotations.js';
 import { marketingCsv, marketingReport } from '../platform/storefront/marketing.js';
 import { canManageOrderFinance } from '../utils/workspaceAccess.js';
+import { checkData } from '../platform/dataCheck.js';
 import { safeDb } from './storefront.js';
 
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
@@ -46,6 +47,9 @@ export function createStorefrontAdminRouter({ verify, getDb: rawDb, catalog, ref
   }));
   router.put('/settings', has('settings.manage'), wrap(async (req, res) => { const settings = await saveSettings(getDb(), { input: req.body?.settings, revision: req.body?.revision, actor: actor(req) }); refresh(); res.json({ settings }); }));
   router.post('/settings/restore', has('settings.manage'), wrap(async (req, res) => { const settings = await restoreSettings(getDb(), { to: req.body?.to, revision: req.body?.revision, actor: actor(req) }); refresh(); res.json({ settings }); }));
+
+  // Repeated and broken records. Reads only.
+  router.get('/data-check', has('settings.manage'), wrap(async (_req, res) => res.json(await checkData(getDb(), (await state()).view.items))));
 
   // ---- products ---------------------------------------------------------------------
   const row = (i, merch) => ({

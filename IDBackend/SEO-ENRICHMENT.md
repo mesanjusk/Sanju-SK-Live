@@ -33,7 +33,7 @@ Run inside IDBackend on a machine with appropriate environment.
 An independent CLI process cannot clear another process's JavaScript memory.
 The approved CLI increments a durable MongoDB CatalogCacheRevision document
 after each changed batch; the Merchant feed, SEO index, and XML sitemap read
-the revision before serving cached bodies. Vercel product sitemap now sends
+the revision before serving cached bodies. The product sitemap sends
 Cache-Control: no-store to avoid outdated CDN XML.
 
 The optional upload helper enriches new listings only, using the same conservative
