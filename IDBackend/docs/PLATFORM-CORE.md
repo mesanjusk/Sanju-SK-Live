@@ -29,10 +29,6 @@ Product UUID → Template UUID → Design UUID → Design Revision UUID → Orde
 | design_revisions | design_revisions | revisionUuid | Immutable snapshots |
 | orders | commerceorders | orderUuid, orderNumber | Existing model + idempotencyKey |
 | order_events | order_events | eventUuid | |
-| production_jobs | production_jobs | jobUuid | |
-| payments | payments | paymentUuid | |
-| print_presets | print_presets | presetUuid | |
-| ai_usage | ai_usage | usageUuid | |
 | settings | settings | key | |
 | audit_logs | audit_logs | auditUuid | |
 | (legacy) | print_templates, print_template_revisions | templateUuid, revisionUuid | Existing text-overlay templates, kept until the studio replaces them |

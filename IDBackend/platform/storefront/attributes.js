@@ -73,7 +73,6 @@ export function attributesFromMis(product) {
 }
 
 export const attributeLabel = (key) => BY_KEY.get(key)?.label ?? key;
-export const attributeType = (key) => BY_KEY.get(key)?.type ?? 'list';
 
 /** Rows for a specification table: [{ label, value }]. */
 export function describeAttributes(attributes) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Alert, Box, Button, Chip, CircularProgress, Dialog, DialogContent, DialogTitle, Divider, Link, MenuItem, Stack, Tab, Table, TableBody,
@@ -15,27 +15,33 @@ import '../../studio/print/print-studio.css';
 
 // Orders customers confirmed from the website cart, with the exact design they made.
 const BASE = '/api/workspace/cart-orders';
-const STAGE_COLOR = { new: 'error', designing: 'warning', proof_sent: 'info', printing: 'primary', ready: 'success', delivered: 'default', cancelled: 'default' };
+export const STAGE_COLOR = { new: 'error', designing: 'warning', proof_sent: 'info', printing: 'primary', ready: 'success', delivered: 'default', cancelled: 'default' };
 const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 const when = (value) => (value ? dateTime.format(new Date(value)) : '—');
 const rupees = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const message = (error, fallback) => error.response?.data?.message || fallback;
 const price = (o) => (o.estimate ? rupees(o.estimate) + (o.needsQuote ? ' + quote' : '') : 'To quote');
-const StageChip = ({ stage }) => <Chip size="small" label={stageLabel(stage)} color={STAGE_COLOR[stage] || 'default'} />;
+const StageChip = ({ stage }) => <Chip size="small" label={stageLabel(stage)} color={useContext(Screen).colors[stage] || 'default'} />;
 
-export default function CartOrders() {
+// "Price approval" is this screen with more on it; see storefront/PriceApproval.jsx.
+// Optional parts: rowNote(order), isLocked(stage, order), progressHint(order), Facts, Steps, LineExtra.
+const PLAIN = { tab: 'cart-orders', title: 'Website cart orders', group: 'Sales & operations', stages: STAGES, colors: STAGE_COLOR };
+const Screen = createContext(PLAIN);
+
+export default function CartOrders({ screen = PLAIN }) {
   const [params, setParams] = useSearchParams();
   const orderUuid = params.get('order');
-  const show = (id) => setParams(id ? { tab: 'cart-orders', order: id } : { tab: 'cart-orders' });
+  const show = (id) => setParams(id ? { tab: screen.tab, order: id } : { tab: screen.tab });
   // The list stays mounted behind an open order, so its search and page are kept.
   const [version, setVersion] = useState(0);
-  return <>
+  return <Screen.Provider value={screen}>
     {orderUuid && <CartOrder key={orderUuid} orderUuid={orderUuid} onBack={() => show('')} onChanged={() => setVersion((v) => v + 1)} />}
     <Box hidden={Boolean(orderUuid)}><CartOrderList version={version} onOpen={show} /></Box>
-  </>;
+  </Screen.Provider>;
 }
 
 function CartOrderList({ version, onOpen }) {
+  const screen = useContext(Screen);
   const [stage, setStage] = useState('');
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
@@ -63,7 +69,7 @@ function CartOrderList({ version, onOpen }) {
   const total = data ? Object.values(data.counts).reduce((a, b) => a + b, 0) : 0;
   const priced = data?.orders.some((o) => o.estimate !== undefined);
   return (
-    <PageContainer title="Website cart orders" breadcrumb={['Workspace', 'Sales & operations']}
+    <PageContainer title={screen.title} breadcrumb={['Workspace', screen.group]}
       actions={<Button onClick={() => load()} disabled={loading}>Refresh</Button>}>
       <SurfaceCard sx={{ p: { xs: 2, md: 3 } }}>
         <Stack sx={{ gap: 2 }}>
@@ -77,13 +83,13 @@ function CartOrderList({ version, onOpen }) {
           </Box>
           <Tabs value={stage} onChange={(_e, value) => setStage(value)} variant="scrollable" allowScrollButtonsMobile aria-label="Order stage">
             <Tab value="" label={`All (${total})`} />
-            {STAGES.map(([key, label]) => <Tab key={key} value={key} label={`${label} (${data?.counts[key] ?? 0})`} />)}
+            {screen.stages.map(([key, label]) => <Tab key={key} value={key} label={`${label} (${data?.counts[key] ?? 0})`} />)}
           </Tabs>
           {error && <Alert severity="warning" action={<Button onClick={() => load()}>Retry</Button>}>{error}</Alert>}
           {loading && !data && <CircularProgress size={24} aria-label="Loading cart orders" />}
           {data && !data.orders.length && !loading && <Typography role="status" sx={{ color: 'text.secondary' }}>{search || stage ? 'No orders match.' : 'No cart orders yet.'}</Typography>}
           {data?.orders.length > 0 && <TableContainer sx={{ opacity: loading ? 0.6 : 1 }}>
-            <Table size="small" aria-label="Website cart orders">
+            <Table size="small" aria-label={screen.title}>
               <TableHead><TableRow><TableCell>Order</TableCell><TableCell>Customer</TableCell><TableCell>Items</TableCell>{priced && <TableCell>Estimate</TableCell>}<TableCell>Stage</TableCell></TableRow></TableHead>
               <TableBody>{data.orders.map((o) => (
                 <TableRow key={o.orderUuid} hover onClick={() => onOpen(o.orderUuid)} sx={{ cursor: 'pointer', verticalAlign: 'top' }}>
@@ -93,7 +99,7 @@ function CartOrderList({ version, onOpen }) {
                   <TableCell>{o.lines.map((l, i) => <Typography key={i} variant="body2">{l.title}{l.qty ? ' x ' + l.qty : ''}
                     {l.pages > 0 && <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}> · design{l.pages > 1 ? `, ${l.pages} pages` : ''}{l.photos ? `, ${l.photos} photo${l.photos > 1 ? 's' : ''}` : ''}</Typography>}</Typography>)}</TableCell>
                   {priced && <TableCell>{price(o)}</TableCell>}
-                  <TableCell><StageChip stage={o.stage} /></TableCell>
+                  <TableCell><StageChip stage={o.stage} />{screen.rowNote && <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{screen.rowNote(o)}</Typography>}</TableCell>
                 </TableRow>))}</TableBody>
             </Table>
           </TableContainer>}
@@ -105,6 +111,7 @@ function CartOrderList({ version, onOpen }) {
 }
 
 function CartOrder({ orderUuid, onBack, onChanged }) {
+  const { title, Facts, Steps } = useContext(Screen);
   const [order, setOrder] = useState(null);
   const [error, setError] = useState('');
   const load = useCallback(async (signal) => {
@@ -121,13 +128,14 @@ function CartOrder({ orderUuid, onBack, onChanged }) {
 
   const back = <Button onClick={onBack}>Back to all orders</Button>;
   if (!order) {
-    return <PageContainer title="Cart order" breadcrumb={['Workspace', 'Website cart orders']} actions={back}>
+    return <PageContainer title="Cart order" breadcrumb={['Workspace', title]} actions={back}>
       {error ? <Alert severity="warning" action={<Button onClick={() => { setError(''); void load(); }}>Retry</Button>}>{error}</Alert> : <CircularProgress size={24} aria-label="Loading order" />}
     </PageContainer>;
   }
   const wa = whatsappLink(order);
+  const saved = (data) => { setOrder(data); onChanged(); };
   return (
-    <PageContainer title={order.orderNumber} breadcrumb={['Workspace', 'Website cart orders']} actions={back}>
+    <PageContainer title={order.orderNumber} breadcrumb={['Workspace', title]} actions={back}>
       <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: 'minmax(0,1fr)', lg: 'minmax(0,1fr) 340px' }, alignItems: 'start' }}>
         <Stack sx={{ gap: 3, order: { xs: 2, lg: 1 }, minWidth: 0 }}>
           {order.lines.map((line, i) => <OrderLine key={line.cartItemUuid || i} line={line} number={i + 1} />)}
@@ -140,11 +148,13 @@ function CartOrder({ orderUuid, onBack, onChanged }) {
                 : <Typography sx={{ color: 'text.secondary' }}>The customer did not leave a mobile number. Match the order number with your WhatsApp messages.</Typography>}
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>Ordered {when(order.createdAt)}</Typography>
               {order.estimate !== undefined && <Typography>Estimate: {price(order)}</Typography>}
+              {Facts && <Facts order={order} />}
               {order.notes && <Typography sx={{ whiteSpace: 'pre-wrap' }}>Order note: {order.notes}</Typography>}
               {wa && <Button variant="contained" color="success" href={wa} target="_blank" rel="noopener noreferrer">WhatsApp customer</Button>}
             </Stack>
           </SurfaceCard>
-          <Progress order={order} reload={load} onSaved={(data) => { setOrder(data); onChanged(); }} />
+          {Steps && <Steps order={order} reload={load} onSaved={saved} />}
+          <Progress order={order} reload={load} onSaved={saved} />
         </Stack>
       </Box>
     </PageContainer>
@@ -152,12 +162,14 @@ function CartOrder({ orderUuid, onBack, onChanged }) {
 }
 
 function Progress({ order, onSaved, reload }) {
+  const { stages, isLocked, progressHint } = useContext(Screen);
+  const hint = progressHint?.(order);
   const [stage, setStage] = useState(order.stage);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => setStage(order.stage), [order.stage]);
-  const locked = (key) => key !== order.stage && !order.canCancel && [key, order.stage].includes('cancelled');
+  const locked = (key) => key !== order.stage && (!order.canCancel && [key, order.stage].includes('cancelled') || Boolean(isLocked?.(key, order)));
   async function save() {
     if (stage === 'cancelled' && order.stage !== 'cancelled' && !window.confirm(`Cancel order ${order.orderNumber}?`)) return;
     setBusy(true); setError('');
@@ -174,8 +186,9 @@ function Progress({ order, onSaved, reload }) {
       <Stack sx={{ gap: 2 }}>
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}><Typography variant="h6">Progress</Typography><StageChip stage={order.stage} /></Stack>
         <TextField select size="small" label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
-          {STAGES.map(([key, label]) => <MenuItem key={key} value={key} disabled={locked(key)}>{label}</MenuItem>)}
+          {stages.map(([key, label]) => <MenuItem key={key} value={key} disabled={locked(key)}>{label}</MenuItem>)}
         </TextField>
+        {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
         <TextField size="small" label="Note for the team (optional)" multiline minRows={2} value={note} onChange={(e) => setNote(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} />
         {error && <Alert severity="warning">{error}</Alert>}
         <Button variant="contained" onClick={save} disabled={busy || (stage === order.stage && !note.trim())}>Save</Button>
@@ -206,6 +219,7 @@ function OrderLine({ line, number }) {
 }
 
 function Design({ design, line }) {
+  const { LineExtra } = useContext(Screen);
   const { doc, wording } = design;
   const [open, setOpen] = useState(null);
   const [copied, setCopied] = useState('');
@@ -213,7 +227,8 @@ function Design({ design, line }) {
   const fonts = useMemo(() => FONTS.filter((f) => f.script === (doc.language === 'en' ? 'latin' : 'devanagari')).map((f) => f.family), [doc.language]);
   usePreviewFonts(fonts);
   const photos = useMemo(() => Object.fromEntries(line.photos.map((p) => [p.assetUuid, p])), [line.photos]);
-  const page = { doc, images: line.images, photos, aspect, fontOf: (b) => (fonts.includes(b?.font) ? b.font : fonts[0]) };
+  const fontOf = useCallback((b) => (fonts.includes(b?.font) ? b.font : fonts[0]), [fonts]);
+  const page = { doc, images: line.images, photos, aspect, fontOf };
   const copy = async () => {
     try { await navigator.clipboard.writeText(wordingText(design)); setCopied('Copied'); } catch { setCopied('Select the text to copy it'); }
   };
@@ -233,6 +248,7 @@ function Design({ design, line }) {
         <Typography lang={doc.language} sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{w.text}</Typography></Box>)}
     </Box>}
     {design.notes && <Alert severity="info" sx={{ whiteSpace: 'pre-wrap' }}><strong>Note for the designer:</strong> {design.notes}</Alert>}
+    {LineExtra && <LineExtra line={line} page={page} onOpenPage={setOpen} />}
     {line.photos.length > 0 && <Box>
       <Typography gutterBottom sx={{ fontWeight: 600 }}>Customer photos</Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>{line.photos.map((p, i) => (

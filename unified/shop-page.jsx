@@ -4,7 +4,7 @@ import { readMisProduct, misProductMetadata } from '@/lib/sk-mis-product-seo.mjs
 import { publicListing, snapshotDb } from '@/lib/sk-snapshot.mjs';
 import { privatePaths, storefrontOrigin } from '../../sk-runtime-mode.mjs';
 import StorefrontClient from '../storefront-client';
-import Splash from '@/shop/splash/Splash';
+import Splash from '@/shop/splash/Splash.jsx';
 import { jsonLd } from '@/shop/storefront/seo.mjs';
 import { shopPageMeta, siteVerification } from '../shop-meta.mjs';
 

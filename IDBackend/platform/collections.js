@@ -98,22 +98,6 @@ export const PLATFORM_COLLECTIONS = Object.freeze([
     indexes: [unique({ eventUuid: 1 }), { key: { orderUuid: 1, createdAt: 1 } }],
   },
   {
-    logical: 'production_jobs', name: 'production_jobs', uuid: 'jobUuid',
-    indexes: [unique({ jobUuid: 1 }), { key: { orderUuid: 1 } }, { key: { status: 1, createdAt: -1 } }],
-  },
-  {
-    logical: 'payments', name: 'payments', uuid: 'paymentUuid',
-    indexes: [unique({ paymentUuid: 1 }), { key: { orderUuid: 1, createdAt: -1 } }],
-  },
-  {
-    logical: 'print_presets', name: 'print_presets', uuid: 'presetUuid',
-    indexes: [unique({ presetUuid: 1 }), unique({ key: 1 })],
-  },
-  {
-    logical: 'ai_usage', name: 'ai_usage', uuid: 'usageUuid',
-    indexes: [unique({ usageUuid: 1 }), { key: { userId: 1, createdAt: -1 } }, { key: { month: 1, provider: 1 } }],
-  },
-  {
     logical: 'settings', name: 'settings',
     indexes: [unique({ key: 1 })],
   },
@@ -164,7 +148,7 @@ export async function ensurePlatformDatabase(db, { expectedName = expectedDataba
 
 /** Real record counts for the admin dashboard. Missing collections count as 0. */
 export async function platformCounts(db) {
-  const keys = ['products', 'media_assets', 'design_templates', 'design_documents', 'orders', 'customers', 'users', 'production_jobs'];
+  const keys = ['products', 'media_assets', 'design_templates', 'design_documents', 'orders', 'customers', 'users'];
   const out = {};
   await Promise.all(keys.map(async logical => {
     out[logical] = await db.collection(collectionFor(logical)).estimatedDocumentCount().catch(() => 0);

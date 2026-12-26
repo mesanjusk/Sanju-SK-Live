@@ -3,7 +3,7 @@ import {Link,useLocation} from 'react-router-dom';
 import {FaArrowLeft,FaCheckCircle,FaWhatsapp} from 'react-icons/fa';
 import api from '../api';
 import SEO from '../components/SEO';
-import DesignEditor from '../components/print/DesignEditor';
+import DesignEditor from '../components/print/DesignEditor.jsx';
 import DesignPreview from '../components/print/DesignPreview';
 import '../styles/pinterest-responsive-2026.css';
 

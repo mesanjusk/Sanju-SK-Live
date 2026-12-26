@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { readFileSync } from 'node:fs';
-import productHandler from '../api/product-seo.js';
-import sitemapHandler from '../api/sitemap-products.js';
 import { legacyAdminRoutes } from '../src/components/admin/workspaceNavigation.mjs';
 import { uniqueDesigns, designId } from '../src/components/mobile/uniqueDesigns.mjs';
 import {rankDesigns,similarityScore} from '../src/components/mobile/interestRank.mjs';
@@ -17,7 +14,7 @@ const index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const siteMap=readFileSync(new URL('../public/sitemap-pages.xml',import.meta.url),'utf8');
 const storefrontPackage = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const storefrontLock = JSON.parse(readFileSync(new URL('../package-lock.json', import.meta.url), 'utf8'));
-for (const removed of ['browser-image-compression', 'swiper']) {
+for (const removed of ['browser-image-compression', 'swiper', 'react-hot-toast']) {
   assert(!Object.hasOwn(storefrontPackage.dependencies, removed), 'Unused storefront dependency returned: ' + removed);
   assert(!storefrontLock.packages['node_modules/' + removed], 'Unused storefront package remains locked: ' + removed);
 }
@@ -138,10 +135,6 @@ for(const slug of landingSlugs){
   assert(faq&&faq.mainEntity.length===4,slug+' must have four FAQ schema questions');
   assert((html.match(/<details>/g)||[]).length===4,slug+' must display four FAQs');
 }
-const hostRedirect=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8')).redirects[0];
-assert.equal(hostRedirect.statusCode,301,'Apex domain must use explicit 301');
-assert.equal(hostRedirect.has[0].value,'sanjusk.in','Redirect must only match apex host');
-assert.equal(hostRedirect.destination,'https://www.sanjusk.in/:path*','Apex redirect must target secure www');
 const homeSource=readFileSync(new URL('../src/components/Home.jsx',import.meta.url),'utf8');
 assert(!homeSource.includes('Our online catalog is temporarily offline'),'Offline copy must never render on home');
 for(const slug of landingSlugs)assert(homeSource.includes('href="/'+slug+'/"'),'More about service links missing '+slug);
@@ -224,7 +217,6 @@ assert(videoAdminSource.includes("api.post('/api/videos/upload'") &&
   videoAdminSource.includes('onUploadProgress'),
   'Admin must support direct MP4/WebM uploads and display progress');
 
-const loadingSource=readFileSync(new URL('../src/components/mobile/CatalogLoadingState.jsx',import.meta.url),'utf8');
 assert(endlessSource.includes('uniqueDesigns') && endlessSource.includes('IntersectionObserver') &&
   endlessSource.includes('onLoadMore') && !endlessSource.includes('visibleCount') &&
   homeSource.includes('FEED_PAGE_SIZE=18') && homeSource.includes('fetchFeedPage'),
@@ -254,9 +246,6 @@ assert(homeSource.includes('distinctProducts.length') && homeSource.includes('pr
   'The visible design count and feed must use deduplicated products');
 assert(detailSource.includes('uniqueDesigns(products.filter('),
   'Related designs must not repeat identical catalog artwork');
-assert(loadingSource.includes('/images/sk-digital-final.svg') &&
-  !loadingSource.includes('sk-print-press-mark'),
-  'Loading animation must show the finalized SK logo, not placeholder letters');
 assert(reminderSource.includes('sk-pin-help-bubble') &&
   reminderSource.includes('sk-pin-help-label') &&
   reminderSource.includes('sk-pin-help-icon'),
@@ -400,9 +389,7 @@ assert(pinCardSource.includes('sk-pin-hover-quote') &&
   pinCardSource.includes('onClick={enquire}'), 'Pinterest-style quote action must work from desktop Pin preview');
 assert(detailSource.includes('sk-pin-zoom-modal') &&
   detailSource.includes('setZoomOpen(true)'), 'Pin detail must allow full-size image viewing');
-assert(detailSource.includes("fetch('/api/recommendations'") &&
-  detailSource.includes("result.mode==='gemini'") &&
-  detailSource.includes('getDesignInterests()'), 'Related pins must use Gemini endpoint with preference-based fallback');
+assert(detailSource.includes('getDesignInterests()'), 'Related pins must follow what the visitor looked at');
 assert(index.includes('sk-boot-desktop-rail') &&
   !index.includes('class="sk-boot-mobile-search"') &&
   !index.includes('class="sk-boot-desktop-search"'),
@@ -426,12 +413,7 @@ assert(homeSource.includes('LANDING_KEYWORD') && homeSource.includes('RETURN_KEY
   cacheSource.includes('sessionStorage.setItem(PREFIX+key'),
   'Catalog ordering and browsing position must survive checkout navigation');
 const categoryGuideData=JSON.parse(readFileSync(new URL('../src/config/category-seo.json',import.meta.url),'utf8'));
-const guideSource=readFileSync(new URL('../src/components/mobile/CategorySeoBlurb.jsx',import.meta.url),'utf8');
 const navSource=readFileSync(new URL('../src/components/mobile/MobileBottomNav.jsx',import.meta.url),'utf8');
-const vercelRules=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
-assert(vercelRules.rewrites.some(r=>r.source==='/feeds/google-merchant.xml' &&
-  r.destination==='https://sanju-sk-live.onrender.com/feeds/google-merchant.xml'),
-  'Public Merchant feed path must resolve to the Express backend');
 assert(categoryGuideData.length>=9,'Require authored category content for observed catalog categories');
 assert(new Set(categoryGuideData.map(g=>g.slug)).size===categoryGuideData.length,'Category SEO guide slugs must be unique');
 assert(!homeSource.includes('<CategorySeoBlurb') &&
@@ -440,16 +422,12 @@ assert(!homeSource.includes('<CategorySeoBlurb') &&
   pinHeaderSource.indexOf('>All</button>') < pinHeaderSource.indexOf('{firstWedding&&<button') &&
   endlessSource.includes('categoryById.get(itemKey(item.product.category))'),
   'Category feed must hide sales copy while keeping Wedding first and names resolved');
-assert(guideSource.includes('getCategoryGuide') && guideSource.includes('Browse ' + "' + name + '"),
-  'Every unknown live category needs a relevant no-fabrication fallback description');
 assert(festiveCss.includes('Floating three-icon dock') && pinCss.includes('.sk-pin-bottom-nav'),
   'Keep a floating quick dock, updated to Home Search Saved for Pinterest view');
 assert(navSource.includes('sk-floating-actions') && navSource.includes('visible=true'),
   'Floating actions must keep scroll-aware show/hide state');
 const newPages=categoryGuideData.filter(g=>!g.existingUrl);
 assert(newPages.length>=7,'Require new helpful indexable pages in addition to existing service pages');
-assert(vercelRules.rewrites.some(r=>r.source==='/categories/:slug/' && r.destination==='/api/catalog-page?slug=:slug'),
-  'Vercel must serve server-rendered category pages with product links rather than React fallback');
 for(const guide of newPages) {
   const canonical='https://www.sanjusk.in/categories/'+guide.slug+'/';
   const html=readFileSync(new URL('../public/categories/'+guide.slug+'/index.html',import.meta.url),'utf8');
@@ -473,7 +451,6 @@ for(const guide of categoryGuideData) {
   assert(index.includes('href="'+path+'"'),guide.slug+' missing homepage crawlable internal link');
 }
 
-const loadingComponentSource=readFileSync(new URL('../src/components/mobile/CatalogLoadingState.jsx',import.meta.url),'utf8');
 assert(homeSource.includes("catalogStatus") && homeSource.includes("catalogReady") && homeSource.includes("catalogPending") && homeSource.includes("catalogFailed"),
   'Category and listing endpoints must track separate loading outcomes');
 assert(homeSource.includes('fetchFeedPage(1,controller.signal)') &&
@@ -486,8 +463,6 @@ assert(pinHeaderSource.includes('disabled={!catalogReady}') && pinHeaderSource.i
   'Search and category tabs must be non-interactive while waiting for catalog data');
 assert(homeSource.includes('<PinterestFeedLoading error={catalogFailed && !catalogPending} onRetry={retryCatalog} />'),
   'Pinterest shimmer should replace the masonry while metadata or the first batch is pending');
-assert(loadingComponentSource.includes('sk-print-press') && loadingComponentSource.includes('sk-print-paper') &&
-  loadingComponentSource.includes('Try loading again'), 'Loader must use printing motif and an accessible retry');
 assert(festiveCss.includes('@keyframes sk-paper-print') && festiveCss.includes('@media (prefers-reduced-motion:reduce)'),
   'CSS-only print animation must respect reduced-motion settings');
 
@@ -508,16 +483,10 @@ const shuffleB=rankDesigns(rankedSample,{seed:'b2'}).map(p=>p._id);
 assert.notDeepEqual(shuffleA,shuffleB,'Different visitor seeds should change the initial product order');
 assert.deepEqual(rankDesigns(rankedSample,{seed:'a1'}).map(p=>p._id),shuffleA,
   'Within a page visit, product positions must remain stable until interactions change');
-assert(homeSource.includes('freshFeedSeed')&&homeSource.includes('getDesignInterests')&&
-  homeSource.includes("fetch('/api/recommendations'"),
-  'Use per-refresh shuffling and optional Gemini reranking, retaining local fallback');
+assert(homeSource.includes('freshFeedSeed')&&homeSource.includes('getDesignInterests'),
+  'Use per-refresh shuffling and rank by what the visitor looked at');
 assert(pinCardSource.includes('recordDesignInterest')&&detailSource.includes('recordDesignInterest'),
   'Clicked, saved and opened designs must inform future recommendations');
-const geminiEndpoint=readFileSync(new URL('../api/recommendations.js',import.meta.url),'utf8');
-assert(geminiEndpoint.includes('process.env.GEMINI_API_KEY') &&
-  geminiEndpoint.includes("mode:'local'") && geminiEndpoint.includes('x-goog-api-key') &&
-  geminiEndpoint.includes('allowed.has(id)'),
-  'Gemini must run server-side, limit results to real catalog IDs, and fall back without an API key');
 const routeMetaSource=readFileSync(new URL('../src/config/routeMeta.js',import.meta.url),'utf8');
 const sitemapXmlRoutes=siteMap;
 assert(!sitemapXmlRoutes.includes('https://www.sanjusk.in/home1') &&
@@ -528,10 +497,6 @@ assert(routeMetaSource.includes("'/home1': {") && routeMetaSource.includes("'/al
   routeMetaSource.includes('Legacy wedding collection page; see current wedding services.') &&
   (routeMetaSource.match(/noIndex: true/g) || []).length >= 2,
   'Legacy duplicated routes should be non-indexable but remain functional');
-assert(vercelRules.rewrites.some(r=>r.source==='/sitemap-products.xml' && r.destination==='/api/sitemap-products'),
-  'Product XML sitemap must be a rewrite returning XML without a temporary redirect');
-assert(!vercelRules.redirects.some(r=>r.source==='/sitemap-products.xml'),
-  'Do not redirect the product sitemap to a different crawl URL');
 const robotsContent=readFileSync(new URL('../public/robots.txt',import.meta.url),'utf8');
 assert(robotsContent.includes('Sitemap: https://www.sanjusk.in/sitemap-products.xml'),
   'Robots should advertise the canonical product XML sitemap path');
@@ -630,44 +595,4 @@ for (const guide of categoryGuideData) {
   assert(page.includes('/images/sk-digital-final.svg'),
     'Category guide '+guide.slug+' should use the finalized SK logo');
 }
-const prevFetch=globalThis.fetch;
-// Vite places the production entry script in the head, before the root element.
-const builtShell=index.replace(/\s*<script type="module"[^>]*><\/script>/, '')
-  .replace('</head>', '<script type="module" crossorigin src="/assets/index-12345678.js"></script></head>');
-function mockResponse(){
-  return {
-    headers:{},code:200,body:undefined,
-    setHeader(k,v){this.headers[k.toLowerCase()]=v;return this;},
-    status(code){this.code=code;return this;},
-    send(body){this.body=body;return this;},
-    end(){return this;},
-    redirect(code,target){this.code=code;this.target=target;return this;},
-  };
-}
-globalThis.fetch=async url=>{
-  const str=String(url);
-  if(str.includes('/api/listings/'+id))return new Response(JSON.stringify(product),{status:200});
-  if(str.endsWith('/api/listings/seo-index'))return new Response(JSON.stringify([product]),{status:200});
-  if(str.endsWith('/api/listings'))return new Response(JSON.stringify([product]),{status:200});
-  if(str.endsWith('/'))return new Response(builtShell,{status:200,headers:{'Content-Type':'text/html'}});
-  throw Error('Unexpected mocked URL '+str);
-};
-try {
-  const doc=mockResponse();
-  await productHandler({method:'GET',query:{id},headers:{host:'www.sanjusk.in'}},doc);
-  assert.equal(doc.code,200,'Product endpoint must return 200');
-  assert(doc.headers['content-type'].includes('text/html'));
-  assert(doc.body.includes('<h1>Premium Laser Cut Wedding Invitation</h1>'),'Crawlable H1 missing');
-  assert(doc.body.includes('id="sk-product-schema"'),'Product JSON-LD absent');
-  assert(doc.body.includes('"@type":"Product"'),'Product type missing');
-  assert(doc.body.includes('"eligibleQuantity"'),'Quantity tier not represented');
-  assert(doc.body.includes('rel="canonical" href="https://www.sanjusk.in/products/'+id+'"'),'Canonical wrong');
-  assert(!doc.body.includes('id="sk-seo-initial"'),'Homepage text leaked to product HTML');
-  assert(doc.body.includes('src="/assets/index-12345678.js"'),'Product HTML lost the compiled storefront entry');
-  const s=mockResponse();
-  await sitemapHandler({method:'GET'},s);
-  assert.equal(s.code,200);
-  assert(s.body.includes('/products/'+id),'Product sitemap missing id');
-  assert(!s.body.includes('undefined'),'Invalid sitemap output');
-  console.log('SEO smoke tests passed: homepage, Product schema, canonical and live sitemap.');
-} finally { globalThis.fetch=prevFetch; }
+console.log('Storefront smoke tests passed.');

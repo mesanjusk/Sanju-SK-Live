@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { armSplashTimeout, hideSplash } from './splash/splash';
+import { armSplashTimeout, hideSplash } from './splash/splash.js';
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import api from './api';
 import SEO from './components/SEO';
@@ -7,16 +7,12 @@ import LoadingSkeleton from './components/common/LoadingSkeleton';
 import { routeMeta } from './config/routeMeta';
 import NotFound from './pages/NotFound';
 import { useAnalytics } from './hooks/useAnalytics';
-import { checkAndApplyAccessToken } from './components/ScrollGatePopup';
 import CallReminder from './components/mobile/CallReminder';
 import PinterestDesktopRail from './components/mobile/PinterestDesktopRail';
 import Home from './components/Home';
 import {legacyAdminRoutes} from './components/admin/workspaceNavigation.mjs';
 import './styles/public-theme.css';
 import './styles/pinterest-unified-2026.css';
-
-// Apply ?access=TOKEN from URL before anything renders
-checkAndApplyAccessToken();
 
 // Load the storefront with the initial app bundle to avoid a second loading-screen flash.
 const AllListing     = lazy(() => import('./components/allLisiting'));
@@ -28,10 +24,6 @@ const ListingDetails = lazy(() => import('./components/ListingDetails'));
 const Profile        = lazy(() => import('./components/Profile'));
 const Login          = lazy(() => import('./pages/login'));
 const AddInsta       = lazy(() => import('./pages/addInsta'));
-const AddSize        = lazy(() => import('./pages/addSize'));
-const AddSEOT        = lazy(() => import('./pages/addSEOT'));
-const AddSEOD        = lazy(() => import('./pages/addSEOD'));
-const AddSEOK        = lazy(() => import('./pages/addSEOK'));
 const List           = lazy(() => import('./components/list'));
 const SocialMedia    = lazy(() => import('./components/SocialMedia'));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
@@ -169,12 +161,6 @@ function AppRoutes() {
           {Object.entries(legacyAdminRoutes).map(([path,tab])=><Route key={path} path={path} element={<Navigate to={'/admin?tab='+tab} replace/>}/>)}
 
           <Route path="/addInsta"     element={<AddInsta />} />
-          <Route path="/addSize"      element={<AddSize />} />
-
-          <Route path="/addSEOT"      element={<AddSEOT />} />
-          <Route path="/addSEOD"      element={<AddSEOD />} />
-          <Route path="/addSEOK"      element={<AddSEOK />} />
-
 
           {/* Other */}
           <Route path="/home1"         element={<Navigate to="/" replace />} />

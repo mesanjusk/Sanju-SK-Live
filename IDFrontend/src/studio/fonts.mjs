@@ -24,7 +24,6 @@ export const FONTS = Object.freeze([
 ]);
 
 const FAMILY = /^[A-Za-z0-9 _-]{1,60}$/;
-export const fontNames = FONTS.map(f => f.family);
 
 /** Google Fonts CSS2 URL for the given families (unknown names are ignored). */
 export function googleFontsHref(families) {

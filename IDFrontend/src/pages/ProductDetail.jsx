@@ -12,7 +12,7 @@ import {productPath,productAbsoluteUrl} from '../utils/productUrl';
 import ProductStructuredData from '../components/ProductStructuredData';
 import PinterestPinCard from '../components/mobile/PinterestPinCard';
 import { uniqueDesigns } from '../components/mobile/uniqueDesigns.mjs';
-import {recordDesignInterest,rankDesigns,getDesignInterests,freshFeedSeed,productId,categoryId} from '../components/mobile/interestRank.mjs';
+import {recordDesignInterest,rankDesigns,getDesignInterests,freshFeedSeed} from '../components/mobile/interestRank.mjs';
 import ProductStage from '../components/experience/ProductStage';
 import useStableGalleryAspect from '../components/mobile/useStableGalleryAspect';
 import { useFavorites } from '../context/FavoritesContext';
@@ -150,35 +150,17 @@ export default function ProductDetail() {
   useEffect(() => {
     if (!productCategory) return undefined;
     let active = true;
-    const controller = new AbortController();
     resolveCategoryName(product?.category).then(name=>{if(active)setCategoryName(name||'');}).catch(()=>{});
     api.get('/api/listings',{timeout:14000})
-      .then(async response=>{
+      .then(response=>{
         if (!active) return;
         const products = Array.isArray(response.data) ? response.data : response.data?.result;
         if (!Array.isArray(products)) return;
         const candidates=uniqueDesigns(products.filter(item=>String(item?._id)!==String(id)));
         const interests=getDesignInterests();
         setRelated(rankDesigns(candidates,{seed:relatedSeed,interests}).slice(0,24));
-        if(!interests.length||candidates.length<2)return;
-        try {
-          const sample=rankDesigns(candidates,{seed:relatedSeed,interests}).slice(0,48);
-          const ai=await fetch('/api/recommendations',{
-            method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({interests:interests.slice(0,4),
-              candidates:sample.map(p=>({id:productId(p),
-                title:String(p.title||'').slice(0,130),
-                category:String(p.category?.name||categoryId(p)),
-                description:String(p.description||'').slice(0,120)}))})
-          });
-          if(!ai.ok)return;
-          const result=await ai.json();
-          if(active&&!controller.signal.aborted&&result.mode==='gemini'&&Array.isArray(result.ids)){
-            setRelated(rankDesigns(candidates,{seed:relatedSeed,interests,aiIds:result.ids}).slice(0,24));
-          }
-        } catch { /* Local related-design ranking is the fallback. */ }
       }).catch(()=>{});
-    return () => {active=false;controller.abort();};
+    return () => {active=false;};
   }, [productCategory, id, relatedSeed]);
 
   if (loading && !product) return (

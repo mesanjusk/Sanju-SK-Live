@@ -9,7 +9,6 @@
 
 export const PX_PER_IN = 96;
 export const UNITS = Object.freeze({ mm: 25.4, cm: 2.54, in: 1 });
-export const UNIT_LABELS = Object.freeze({ mm: 'mm', cm: 'cm', in: 'in' });
 
 export const SIZE_PRESETS = Object.freeze([
   { key: 'visiting-card', label: 'Visiting card', unit: 'in', width: 3.5, height: 2, bleed: 0.125 },

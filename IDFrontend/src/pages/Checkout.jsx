@@ -4,7 +4,7 @@ import {FaArrowLeft,FaWhatsapp,FaCheckCircle} from 'react-icons/fa';
 import api from '../api';
 import {trackAnalyticsEvent} from '../hooks/useAnalytics';
 import SEO from '../components/SEO';
-import DesignEditor from '../components/print/DesignEditor';
+import DesignEditor from '../components/print/DesignEditor.jsx';
 import DesignPreview from '../components/print/DesignPreview';
 import {hasLivePrintEditor} from './livePrintEditor.mjs';
 import { clearDesignDraft, loadDesignDraft, loadDesignStyles } from '../components/print/designDraft.mjs';

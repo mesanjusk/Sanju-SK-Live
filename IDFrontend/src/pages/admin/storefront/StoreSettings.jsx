@@ -19,6 +19,18 @@ function Rows({ value, onChange, blank, add, children, max = 40 }) {
 const Rupees = ({ label, value, onChange, ...p }) => { const [t, setT] = useState(fromPaise(value)); const bad = Number.isNaN(toPaise(t)); return <Field label={label} value={t} error={bad} onChange={(v) => { setT(v); const n = toPaise(v); if (!Number.isNaN(n)) onChange(n); }} slotProps={{ htmlInput: { inputMode: 'decimal' } }} {...p} />; };
 const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
 
+/** Counts repeated and broken records. Nothing is changed. */
+function DataCheck() {
+  const [state, setState] = useState({}), run = async () => { setState({ busy: true }); try { setState({ data: (await api.get(BASE + '/data-check')).data }); } catch (e) { setState({ error: errorText(e) }); } };
+  const { busy, data, error } = state, found = data?.checks.filter((c) => c.count) || [];
+  return <Part title="Data check" help="Looks for repeated and broken records. It only counts them; nothing is changed.">
+    <Box><Button variant="outlined" onClick={run} disabled={busy}>{busy ? 'Checking…' : 'Check now'}</Button></Box>
+    {error && <Alert severity="warning">{error}</Alert>}
+    {data && <Alert severity={found.length ? 'info' : 'success'}>{found.length ? `${found.length} of ${data.checks.length} checks need a look.` : `All ${data.checks.length} checks are clear.`}</Alert>}
+    {found.map((c) => <Box key={c.key}><Typography fontWeight={600}>{c.label}: {c.count}</Typography><Typography variant="body2" color="text.secondary">{c.advice}</Typography>{c.examples.length > 0 && <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{c.examples.join(', ')}</Typography>}</Box>)}
+  </Part>;
+}
+
 export default function StoreSettings() {
   const s = useLoad(() => api.get(BASE + '/settings'), 'settings'), [f, setF] = useState(null), [start, setStart] = useState(''), [busy, setBusy] = useState(false), [note, setNote] = useState(null), [history, setHistory] = useState(false), [version, setVersion] = useState(0);
   useEffect(() => { if (s.data) { setF(s.data.settings); setStart(JSON.stringify(s.data.settings)); setVersion((n) => n + 1); } }, [s.data]);
@@ -53,6 +65,7 @@ export default function StoreSettings() {
             <Toggle label="Ask visitors for permission with a small notice" value={f.analytics.ask} onChange={(ask) => put('analytics', { ask })} />
             {!f.analytics.ask && <Typography variant="body2" color="text.secondary">Without the notice, visitors are measured only if they allow it on the Ordering information page, so the numbers stay very low.</Typography>}
           </Part>
+          <DataCheck />
         </div>
         <Box sx={{ position: 'sticky', bottom: 0, bgcolor: 'background.default', py: 2, zIndex: 2 }}>{note && <Alert severity={note.ok ? 'success' : 'warning'} sx={{ mb: 1 }} onClose={() => setNote(null)}>{note.text}</Alert>}<Button variant="contained" size="large" disabled={!dirty || busy} onClick={save}>{busy ? 'Saving…' : 'Save changes'}</Button>{dirty && <Button onClick={() => { setF(JSON.parse(start)); setVersion((n) => n + 1); }}>Discard</Button>}</Box>
       </Stack>}</Loading>
