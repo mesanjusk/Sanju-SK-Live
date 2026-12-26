@@ -91,16 +91,20 @@ async function startEmbedded() {
     });
   });
 
+  // One-time, repeat-safe copy of the old website database into web_*
+  // collections of the shared MIS database. Insert-only; runs before
+  // initialisation so copied accounts keep their ids.
+  const websiteCopy = hasDatabase ? copyOldWebsiteDatabase() : Promise.resolve();
+  // Wedding websites get their collections before the first visitor arrives: the
+  // shared cluster has a limit of 500, and a visit makes other shop tools create
+  // theirs. A slow or failed set-up never keeps the site closed.
+  if (hasDatabase) await within(websiteCopy.then(prepareWeddingWebsites), 20_000);
+
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, '0.0.0.0', resolve);
   });
   console.log('Unified Next.js server and storefront API listening on port ' + port);
-  // One-time, repeat-safe copy of the old website database into web_*
-  // collections of the shared MIS database. Insert-only; runs before
-  // initialisation so copied accounts keep their ids.
-  const websiteCopy = hasDatabase ? copyOldWebsiteDatabase() : Promise.resolve();
-  if (hasDatabase) void websiteCopy.then(prepareWeddingWebsites);
   if (hasDatabase && process.env.SK_INITIALIZE_DATABASE === '1') {
     // Opt-in, repeat-safe initialisation (collections, indexes, role catalogue,
     // first admin from SK_ADMIN_*). Never deletes. Runs after the server is up
@@ -139,6 +143,13 @@ async function startEmbedded() {
       const probe=await probePrivateStorage(cloudinary);console.log('SK Cloudinary preflight: '+JSON.stringify(probe));
     }catch{console.error('SK media preflight failed; no existing media changed.')}})();
   }
+}
+
+/** Wait for the work, but no longer than `ms`; it then carries on in the background. */
+async function within(work, ms) {
+  let timer;
+  await Promise.race([work, new Promise((resolve) => { timer = setTimeout(resolve, ms); })]);
+  clearTimeout(timer);
 }
 
 // Wedding websites in the shop: indexes, and the first designs once per database.
