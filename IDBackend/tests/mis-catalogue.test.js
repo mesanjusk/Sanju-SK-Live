@@ -259,7 +259,8 @@ test('designs from MIS Website Designs add photos without new products and never
   const before = buildCatalog({ ...inputs, publishWithoutImage: true });
   const c = buildCatalog({ ...inputs, designs, publishWithoutImage: true });
   assert.equal(c.products.length, before.products.length - 1); // only the hidden wedding card goes
-  const vc = toPublicProduct(c.products.find((p) => p.title === 'Visiting Card'));
+  const item = c.products.find((p) => p.title === 'Visiting Card'), inList = toPublicProduct(item), vc = toPublicProduct(item, { full: true });
+  assert.deepEqual([inList.designCount, inList.designs], [2, undefined], 'lists stay small');
   assert.deepEqual(vc.designs.map((d) => d.name), ['Shop Opening', 'Doctor Blue 12']);
   assert.deepEqual(vc.images, ['https://res.cloudinary.com/dmvvfvlrc/a.jpg']);
   assert.equal(vc.imagePlaceholder, false);
@@ -268,7 +269,7 @@ test('designs from MIS Website Designs add photos without new products and never
   assert.deepEqual(card.images, ['https://res.cloudinary.com/x/a.jpg', 'https://res.cloudinary.com/dmvvfvlrc/w.jpg']);
   assert.equal(card.designUuid, 'd-w1');
   assert.ok(!c.products.some((p) => p.code === '9999'));
-  const json = JSON.stringify(c.products.map(toPublicProduct));
+  const json = JSON.stringify(c.products.map((p) => toPublicProduct(p, { full: true })));
   assert.doesNotMatch(json, /private\/print|print\.pdf|secret|bg\.png|d-vc-draft/);
 });
 

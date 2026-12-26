@@ -5,6 +5,7 @@ import { buildCatalog, priceQuote } from '../utils/misCatalog.js';
 import { relatedProducts } from '../utils/relatedProducts.js';
 import { createShopCartRouter } from '../routes/shopCart.js';
 import { issueGuestToken } from '../platform/designStore.js';
+import { forMisInbox, orderForCustomer } from '../platform/storefront/journey.js';
 import { normalizeMobile, cleanPrint, cleanOptions, cartWhatsappText, cleanLayout } from '../platform/shopCart.js';
 
 // ---- tiny in-memory Mongo stand-in ----------------------------------------
@@ -83,6 +84,11 @@ const catalogValue = buildCatalog({
     choices: [{ choiceUuid: 's1', label: 'Single side', priceType: 'none', isDefault: true }, { choiceUuid: 's2', label: 'Both sides', priceType: 'per_piece', amount: 0.5 }] }],
 });
 catalogValue.byUuid = new Map(catalogValue.products.map((p) => [p.productUuid, p]));
+// One item with two designs, and one with several photos but no designs.
+const cloud = (name) => `https://res.cloudinary.com/x/image/upload/${name}.jpg`;
+const letterhead = catalogValue.products.find((p) => p.title === 'Letterhead');
+letterhead.designs = [{ designUuid: 'd-blue', name: 'Doctor Blue', code: 'LH-1', images: [cloud('blue-1'), cloud('blue-2')], imageAlts: [], templates: [] },
+  { designUuid: 'd-red', name: 'Red', code: '', images: [cloud('red-1')], imageAlts: [], templates: [] }];
 const byTitle = (t) => catalogValue.products.find((p) => p.title === t);
 
 async function server(db, env = {}, deps = {}) {
@@ -350,4 +356,35 @@ test('a failed index build does not take the cart down', async () => {
 test('a location QR keeps only a safe https link and stays square', () => {
   const [ok, ...rest] = cleanLayout([{ k: 'q', t: 'qr', x: 50, y: 80, w: 20, h: 90, rot: 0, url: 'https://maps.app.goo.gl/abc123' }, { k: 'bad', t: 'qr', w: 20, url: 'javascript:alert(1)' }, { k: 'bad2', t: 'qr', w: 20, url: 'http://example.com/x' }]);
   assert.equal(ok.url, 'https://maps.app.goo.gl/abc123'); assert.equal(ok.h, ok.w); assert.equal(rest.length, 0);
+});
+
+test('one item with many designs: the chosen design and photo stay with the line, the studio and the order', async () => {
+  const db = fakeDb(), { s, call } = await server(db);
+  try {
+    const user = call(issueGuestToken(process.env)), item = byTitle('Letterhead'), banner = byTitle('Star Flex Banner');
+    const add = (body) => user('POST', '/cart/items', { productUuid: item.productUuid, qty: 100, ...body });
+    const refused = await add({ designUuid: 'hidden-since' });
+    assert.deepEqual([refused.status, refused.body.message], [422, 'This design is no longer available. Please choose another one.']);
+    const line = (await add({ designUuid: 'd-blue', photo: 1, design: { name: 'forged' } })).body;
+    await add({ designUuid: 'd-red', photo: 7 });
+    await add({});
+    // No designs on this item, but several photos: the photo is kept instead.
+    Object.assign(banner, { images: [cloud('f1'), cloud('f2'), cloud('f3')], imagePlaceholder: false });
+    await user('POST', '/cart/items', { productUuid: banner.productUuid, qty: 1, width: 4, height: 3, sizeUnit: 'ft', photo: 2 });
+    const { items } = (await user('GET', '/cart')).body;
+    assert.deepEqual(items.map((i) => i.design?.label), ['Doctor Blue (LH-1)', 'Red', undefined, 'Photo 3']);
+    assert.deepEqual(items.map((i) => i.product.image), [cloud('blue-2'), cloud('red-1'), '', cloud('f3')]);
+    const opened = (await user('GET', '/cart/items/' + line.cartItemUuid)).body;
+    assert.deepEqual([opened.product.images, opened.design.photo], [[cloud('blue-1'), cloud('blue-2')], 1]);
+
+    const done = (await user('POST', '/cart/confirm', { attemptId: 'design-attempt-00001' })).body;
+    assert.match(done.whatsappText, /1\. Letterhead, design Doctor Blue \(LH-1\) x 100/);
+    assert.match(done.whatsappText, /4\. Star Flex Banner, Photo 3 \(4 x 3 ft\)/);
+    const order = db.data.get('cart_orders')[0];
+    assert.deepEqual(order.lines.map((l) => l.images), [[cloud('blue-1'), cloud('blue-2')], [cloud('red-1')], [], [cloud('f1'), cloud('f2'), cloud('f3')]]);
+    assert.deepEqual(orderForCustomer(order).lines.map((l) => [l.design, l.image]), [['Doctor Blue (LH-1)', cloud('blue-2')], ['Red', cloud('red-1')], ['', ''], ['Photo 3', cloud('f3')]]);
+    assert.match(forMisInbox(order).customer.instructions, /Letterhead - Doctor Blue \(LH-1\) x 100/);
+    assert.equal(forMisInbox({ ...order, lines: order.lines.slice(0, 1) }).title, 'Letterhead - Doctor Blue (LH-1)');
+    assert.equal(forMisInbox({ ...order, lines: [] }).title, 'Website enquiry');
+  } finally { s.close(); }
 });

@@ -78,7 +78,7 @@ function publicProfile(profile) {
     .map((img, index) => ({ url: text(img && img.url, 500), kind: img && img.kind, alt: text(img && img.alt, 160), index }))
     .filter((img) => /^https:\/\//.test(img.url))
     .sort((a, b) => (DISPLAY_RANK[a.kind] ?? 9) - (DISPLAY_RANK[b.kind] ?? 9) || a.index - b.index)
-    .slice(0, 6);
+    .slice(0, 12); // as many as MIS keeps for one item
   const link = (value, host) => {
     const v = text(value, 300);
     try { return v && /^https:/.test(v) && host.test(new URL(v).hostname) ? v : ''; } catch { return ''; }
@@ -100,7 +100,7 @@ function publicProfile(profile) {
 // Public view of a design from MIS item_designs: name, photos and the names of
 // its editable templates only. Print files, template artwork and layouts stay
 // in MIS.
-const MAX_DESIGN_PHOTOS = 12;
+const MAX_DESIGN_PHOTOS = 20; // as many as MIS keeps for one design
 function publicDesign(design) {
   const photos = (design.photos || [])
     .map((p) => ({ url: text(p && p.url, 500), alt: text(p && p.alt, 160) }))
@@ -374,8 +374,9 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
   return { categories, products, skipped };
 }
 
-// The only shape a product ever has outside this module.
-function toPublicProduct(product) {
+// The only shape a product ever has outside this module. Lists only need to
+// know how many designs an item has; its own page gets them all.
+function toPublicProduct(product, { full = false } = {}) {
   const out = {
     productUuid: product.productUuid, kind: product.kind, itemUuid: product.itemUuid,
     title: product.title, slug: product.slug, categoryId: product.categoryId,
@@ -392,7 +393,8 @@ function toPublicProduct(product) {
   if (product.options && product.options.length) {
     out.options = product.options.map((o) => ({ ...o, choices: o.choices.map((c) => ({ ...c })) }));
   }
-  if (product.designs) {
+  if (product.designs) out.designCount = product.designs.length;
+  if (product.designs && full) {
     out.designs = product.designs.map((d) => ({ ...d, images: [...d.images], imageAlts: [...d.imageAlts], templates: d.templates.map((t) => ({ ...t })) }));
   }
   if (product.details) { out.details = { ...product.details }; out.imageAlts = product.imageAlts || []; }

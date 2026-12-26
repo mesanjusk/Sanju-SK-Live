@@ -28,11 +28,12 @@ function Line({ item, onRemove, busy }) {
   const details = website ? websiteText(website) : printText(item.print);
   return (
     <li className="sk-cart-line">
-      <Link to={`/catalogue/${product.productUuid}`} className="sk-cart-thumb">
+      <Link to={`/catalogue/${product.productUuid}${item.design?.designUuid ? '?design=' + item.design.designUuid : ''}`} className="sk-cart-thumb">
         {product.image ? <img src={product.image.replace('/image/upload/', '/image/upload/c_fill,w_200,h_200,q_auto,f_auto/')} alt="" /> : <span>{product.title.slice(0, 1)}</span>}
       </Link>
       <div className="sk-cart-body">
         <h3>{product.title}</h3>
+        {item.design && <p>{item.design.designUuid ? 'Design: ' : ''}{item.design.label}</p>}
         {!website && <p className="sk-muted">{optionText(options, price?.addons)}</p>}
         <p className={details ? 'sk-cart-print' : 'sk-cart-print is-empty'}>{details || (website ? 'Add your names, date and photos' : 'Add your wording in the print studio')}</p>
         <div className="sk-cart-line-actions">

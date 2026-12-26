@@ -9,7 +9,9 @@ export const SERVICES = [
 ];
 
 export function defaultOptions(product, saved) {
-  const minQty = Math.max(1, Number(product?.pricing?.minQty) || Number(product?.minQty) || 1);
+  // Prices by quantity start at the smallest slab, whatever the minimum says.
+  const slabs = (product?.pricing?.slabs || []).map((s) => Number(s.minQty)).filter((n) => n > 0);
+  const minQty = Math.max(1, Number(product?.pricing?.minQty) || Number(product?.minQty) || 1, slabs.length ? Math.min(...slabs) : 1);
   return {
     qty: saved?.qty ?? (product?.kind === 'wedding_card' ? Math.max(100, minQty) : minQty),
     width: saved?.width ?? '', height: saved?.height ?? '', sizeUnit: saved?.sizeUnit ?? 'ft',

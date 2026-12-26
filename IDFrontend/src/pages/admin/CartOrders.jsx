@@ -97,7 +97,7 @@ function CartOrderList({ version, onOpen }) {
                   <TableCell><Link component="button" type="button" sx={{ fontWeight: 600 }} onClick={(e) => { e.stopPropagation(); onOpen(o.orderUuid); }}>{o.orderNumber}</Link>
                     <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{when(o.createdAt)}</Typography></TableCell>
                   <TableCell>{o.customer ? <>{o.customer.name}<Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{o.customer.mobile}</Typography></> : 'Not registered'}</TableCell>
-                  <TableCell>{o.lines.map((l, i) => <Typography key={i} variant="body2">{l.title}{l.qty ? ' x ' + l.qty : ''}
+                  <TableCell>{o.lines.map((l, i) => <Typography key={i} variant="body2">{l.title}{l.design ? `, ${l.design}` : ''}{l.qty ? ' x ' + l.qty : ''}
                     {l.pages > 0 && <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}> · design{l.pages > 1 ? `, ${l.pages} pages` : ''}{l.photos ? `, ${l.photos} photo${l.photos > 1 ? 's' : ''}` : ''}</Typography>}</Typography>)}</TableCell>
                   {priced && <TableCell>{price(o)}</TableCell>}
                   <TableCell><StageChip stage={o.stage} />{screen.rowNote && <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{screen.rowNote(o)}</Typography>}</TableCell>
@@ -213,7 +213,11 @@ function OrderLine({ line, number, order, onSaved }) {
           {!line.website && <Typography sx={{ color: 'text.secondary' }}>{lineDetails(line)}</Typography>}
           {line.priceOnRequest !== undefined && <Typography variant="body2">{line.priceOnRequest ? 'Price to confirm' : line.website && !line.estimate ? 'Free' : rupees(line.estimate)}</Typography>}
         </Box>
-        {line.website ? <WebsiteLine order={order} line={line} onSaved={onSaved} /> : design ? <Design design={design} line={line} /> : <Typography sx={{ color: 'text.secondary' }}>The customer did not add a design or wording for this item.</Typography>}
+        {line.design && <Stack direction="row" sx={{ gap: 2, alignItems: 'center' }}>
+          <Link href={line.design.image} target="_blank" rel="noopener noreferrer"><Box component="img" src={line.design.image.replace('/image/upload/', '/image/upload/c_limit,w_240,q_auto,f_auto/')} alt="The design the customer chose. Opens full size." sx={{ display: 'block', width: 96, height: 96, objectFit: 'contain', bgcolor: 'grey.100', borderRadius: 1 }} /></Link>
+          <Box><Typography variant="caption" sx={{ color: 'text.secondary' }}>Design the customer chose</Typography><Typography sx={{ fontWeight: 600 }}>{line.design.label}</Typography></Box>
+        </Stack>}
+        {line.website ? <WebsiteLine order={order} line={line} onSaved={onSaved} /> : design ? <Design design={design} line={line} /> : <Typography sx={{ color: 'text.secondary' }}>{line.design ? 'The customer did not add wording for this item.' : 'The customer did not add a design or wording for this item.'}</Typography>}
       </Stack>
     </SurfaceCard>
   );

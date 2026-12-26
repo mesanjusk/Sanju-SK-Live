@@ -64,6 +64,18 @@
 .sk-store-pin-placeholder small{font-size:12px;color:#666;}
 .sk-store-pin-placeholder.big{aspect-ratio:3/4;border-radius:24px;background:linear-gradient(135deg,#fde2e4,#fff1e6);}
 .sk-store-pin-placeholder.big span{font-size:24px;}
+.sk-store-pin-badge.is-designs{left:auto;right:10px;}
+.sk-store-designs{min-width:0;padding:14px 16px 0;}
+.sk-store-designs p{margin:0 0 8px;font-size:14px;overflow-wrap:anywhere;}
+.sk-store-design-strip{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 8px;margin:0 -3px;scrollbar-width:thin;}
+.sk-store-design-strip button{flex:0 0 64px;height:64px;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--sk-soft);cursor:pointer;font:inherit;font-size:13px;font-weight:600;color:inherit;}
+.sk-store-design-strip button img{display:block;width:100%;height:100%;object-fit:cover;}
+.sk-store-design-strip button[aria-checked="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px #111;}
+.sk-store-design-strip button:focus-visible,.sk-store-design-pin:focus-visible{outline:3px solid #0a66c2;outline-offset:3px;}
+.sk-store-design-pin{display:block;width:100%;padding:0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;border-radius:16px;}
+.sk-store-design-pin.is-chosen .sk-store-pin-media{box-shadow:0 0 0 2px #fff,0 0 0 4px #111;}
+.sk-store-design-name{display:block;font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere;}
+.sk-store-design-more{text-align:center;margin:0 0 24px;}
 .sk-store-pin-text{display:block;padding:8px 6px 2px;}
 .sk-store-pin-text h3{font-size:14px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .sk-store-pin-text p{margin-top:2px;font-size:13px;color:var(--sk-muted);}
@@ -198,6 +210,8 @@
 .sk-store-carousel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;}
 .sk-store-carousel::-webkit-scrollbar{display:none;}
 .sk-store-carousel>img{flex:0 0 100%;width:100%;max-height:78vh;max-height:calc(100svh - 270px);min-height:240px;object-fit:contain;scroll-snap-align:center;display:block;background:#fafafa;}
+/* Room for the design pictures, so Edit and Order stay above the dock. */
+.sk-store-closeup.has-designs .sk-store-carousel>img{max-height:calc(100svh - 385px);}
 @media(min-width:820px){.sk-store-carousel{border-radius:20px;}}
 .sk-store-dots{position:absolute;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:8px;pointer-events:none;}
 @media(min-width:820px){.sk-store-dots{bottom:30px;}}

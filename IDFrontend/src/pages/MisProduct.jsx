@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { FaArrowLeft, FaPen } from 'react-icons/fa';
 import { fetchMisProduct, fetchMisRelated, priceLabel } from '../components/mis/misCatalogueApi';
 import StoreHeader, { StoreDock } from '../components/store/StoreHeader';
 import StoreMasonry, { MasonrySkeleton } from '../components/store/StoreMasonry';
 import ProductOptions, { defaultOptions, optionsBody } from '../components/store/ProductOptions';
 import { shopApi, shopMessage } from '../components/store/shopApi';
+import StoreDesigns, { DesignStrip } from '../components/store/StoreDesigns';
+import { choiceOf, chosenDesign, photosOf } from '../components/store/designModel.mjs';
 import { choicesReady, isPriceTable } from '../components/store/priceTableModel.mjs';
 import '../components/store/store.css';
 
@@ -28,7 +30,10 @@ export default function MisProduct() {
   const [adding, setAdding] = useState('');
   const [message, setMessage] = useState({ kind: '', text: '' });
   const [sizeFor, setSizeFor] = useState('');
-  const track = useRef(null);
+  const track = useRef(null), allDesigns = useRef(null);
+  // One item, many designs: the chosen one is in the address, so it can be shared.
+  const [params, setParams] = useSearchParams();
+  const designs = product?.designs || [], design = chosenDesign(product, params.get('design'));
 
   useEffect(() => {
     let active = true;
@@ -61,7 +66,7 @@ export default function MisProduct() {
         if (mode === 'edit') window.location.assign(editUrl); else navigate('/cart');
         return;
       }
-      const line = await shopApi.add({ productUuid: product.productUuid, ...optionsBody(product, options) });
+      const line = await shopApi.add({ productUuid: product.productUuid, ...optionsBody(product, options), ...choiceOf(product, design, imageIndex) });
       navigate(mode === 'edit' && line?.cartItemUuid ? `/cart/${line.cartItemUuid}/studio` : '/cart');
     } catch (err) {
       setMessage({ kind: 'error', text: shopMessage(err, 'Could not add this item. Please try again.') });
@@ -78,7 +83,14 @@ export default function MisProduct() {
     if (el && el.clientWidth) setImageIndex(Math.round(el.scrollLeft / el.clientWidth));
   };
 
-  const images = product?.images?.length && !product.imagePlaceholder ? product.images : [];
+  const choose = (d) => {
+    setParams((p) => { p.set('design', d.designUuid); return p; }, { replace: true });
+    setImageIndex(0);
+    track.current?.scrollTo({ left: 0 });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const photos = product ? photosOf(product, design) : [], images = photos.map((p) => p.src);
 
   return (
     <div className="sk-store">
@@ -89,13 +101,13 @@ export default function MisProduct() {
           <div className="sk-store-empty"><p>This product is not available.</p><Link to="/catalogue" className="sk-store-btn">Browse all products</Link></div>
         )}
         {product && options && (
-          <article className="sk-store-closeup">
+          <article className={'sk-store-closeup' + (designs.length > 1 ? ' has-designs' : '')}>
             <div className="sk-store-closeup-media">
               <button type="button" className="sk-store-back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/catalogue'))} aria-label="Back"><FaArrowLeft aria-hidden="true" /></button>
               {images.length ? (
                 <div className="sk-store-carousel" ref={track} onScroll={onScroll} aria-roledescription="carousel" aria-label="Photos">
                   {images.map((src, i) => (
-                    <img key={src} src={src} alt={product.imageAlts?.[i] || product.title} loading={i ? 'lazy' : 'eager'} aria-hidden={i !== imageIndex} />
+                    <img key={src} src={src} alt={photos[i].alt} loading={i ? 'lazy' : 'eager'} aria-hidden={i !== imageIndex} />
                   ))}
                 </div>
               ) : <div className="sk-store-pin-placeholder big"><span>{product.title}</span><small>Photo coming soon</small></div>}
@@ -107,6 +119,7 @@ export default function MisProduct() {
                 </div>
               )}
             </div>
+            {designs.length > 1 && <DesignStrip designs={designs} chosen={design} onChoose={choose} onSeeAll={() => allDesigns.current?.scrollIntoView({ behavior: 'smooth' })} />}
             <div className="sk-store-closeup-row">
               <div className="sk-store-closeup-title">
                 <h1>{product.title}</h1>
@@ -136,6 +149,12 @@ export default function MisProduct() {
               </div>
             )}
           </article>
+        )}
+        {designs.length > 1 && (
+          <section className="sk-store-related" aria-labelledby="sk-all-designs" ref={allDesigns}>
+            <h2 id="sk-all-designs">All {designs.length} designs of {product.title}</h2>
+            <StoreDesigns designs={designs} chosen={design} onChoose={choose} />
+          </section>
         )}
         {product !== null && (
           <section className="sk-store-related" aria-label="More like this">

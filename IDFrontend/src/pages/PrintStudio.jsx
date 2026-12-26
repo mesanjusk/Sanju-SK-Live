@@ -107,7 +107,7 @@ export default function PrintStudio() {
     let live = true;
     shopApi.item(cartItemUuid).then((row) => {
       if (!live) return;
-      const p = row.print || {};
+      const p = row.print || { imageIndex: row.design?.photo || 0 }; // starts on the design photo they chose
       const count = (row.product.images?.length ? row.product.images : [row.product.image]).filter(Boolean).length;
       setLine(row);
       setOptions(defaultOptions(row.product, row.options));

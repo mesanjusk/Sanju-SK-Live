@@ -22,6 +22,7 @@ import { randomUUID } from 'node:crypto';
 import { newOrderNumber } from './orders.js';
 import { JOURNEY, journeyOf, orderToken } from './storefront/journey.js';
 import { WEBSITE_KIND, WebsiteError, claimDraft, markOrdered, websiteSummaries } from './websites.js';
+import { DesignChoiceError, designLabel, lineImages, pickDesign, publicDesign } from './itemDesigns.js';
 import { CUSTOMER_PHOTO_MAX_BYTES, CUSTOMER_PHOTO_TYPES, customerUploadRecord } from './customerAssets.js';
 
 export const CART_ITEMS = 'cart_items';
@@ -287,7 +288,8 @@ export async function readCart(db, { guest, catalog, quote, cookies, newId }) {
     const site = sites.get(row.website?.invitationId), product = lineProduct(cat, row, site);
     return {
       cartItemUuid: row.cartItemUuid,
-      product: product ? publicCard(product) : { productUuid: row.productUuid, title: row.title, image: row.image || '' },
+      product: product ? { ...publicCard(product), ...(row.design ? { image: row.design.image } : {}) } : { productUuid: row.productUuid, title: row.title, image: row.image || '' },
+      ...(row.design ? { design: publicDesign(row.design) } : {}),
       options: row.options,
       print: publicPrint(row.print),
       price: priceLine(product, row.options, quote),
@@ -327,11 +329,13 @@ export async function addItem(db, { guest, catalog, quote, input, cookies, newId
   const count = await db.collection(CART_ITEMS).countDocuments({ ...ownerFilter(guest), status: 'in_cart' });
   if (count >= MAX_CART_LINES) throw new CartInputError('Your cart is full. Confirm or remove some items first.');
   const website = product.kind === WEBSITE_KIND ? await claimDraft(db, { invitationId: input.invitationId, cookies, product, newId }).catch((e) => { throw e instanceof WebsiteError ? new CartInputError(e.message) : e; }) : null;
+  let design;
+  try { design = pickDesign(product, input); } catch (e) { throw e instanceof DesignChoiceError ? new CartInputError(e.message) : e; }
   const customer = await customerOf(db, guest);
   const now = new Date();
   const doc = {
     cartItemUuid: randomUUID(), guestKey: guest, ...(customer ? { customerUuid: customer.customerUuid } : {}),
-    productUuid: product.productUuid, itemUuid: product.itemUuid || '', title: product.title, image: product.images?.[0] || '',
+    productUuid: product.productUuid, itemUuid: product.itemUuid || '', title: product.title, image: design?.image || product.images?.[0] || '', ...(design ? { design } : {}),
     options, print: website ? null : withoutPhotos(cleanPrint(input.print)), ...(website ? { website } : {}), status: 'in_cart', createdAt: now, updatedAt: now,
   };
   await db.collection(CART_ITEMS).insertOne(doc);
@@ -382,7 +386,8 @@ export async function getItem(db, { guest, catalog, quote, cartItemUuid }) {
   const product = (await catalog()).byUuid.get(row.productUuid);
   return {
     cartItemUuid: row.cartItemUuid,
-    product: product ? { ...publicCard(product), images: product.images || [] } : { productUuid: row.productUuid, title: row.title, image: row.image, images: row.image ? [row.image] : [] },
+    ...(row.design ? { design: publicDesign(row.design) } : {}),
+    product: product ? { ...publicCard(product), images: lineImages(product, row.design) } : { productUuid: row.productUuid, title: row.title, image: row.image, images: row.image ? [row.image] : [] },
     options: row.options,
     print: publicPrint(row.print),
     photos: await linePhotos(db, guest, row.cartItemUuid),
@@ -479,7 +484,7 @@ export async function confirmCart(db, { guest, catalog, quote, input, newId }) {
     return {
       cartItemUuid: row.cartItemUuid, productUuid: product?.productUuid || row.productUuid, itemUuid: row.itemUuid || '', title: product?.title || row.title, ...(row.website ? { website: row.website } : {}),
       // The design sits on these product photos; keep them even if the product changes later.
-      kind: product?.kind || (row.website ? WEBSITE_KIND : ''), images: (product?.images || (row.image ? [row.image] : [])).slice(0, 21),
+      kind: product?.kind || (row.website ? WEBSITE_KIND : ''), images: (product || row.design ? lineImages(product, row.design) : row.image ? [row.image] : []).slice(0, 21), ...(row.design ? { design: row.design } : {}),
       options: row.options, print: row.print || null, photos: photos[i].filter((photo) => row.print.layout.some((box) => box.asset === photo.assetUuid)),
       addons: price.addons || [],
       estimate: price.total ?? null, priceOnRequest: Boolean(price.priceOnRequest || price.error || !price.available),
@@ -523,7 +528,8 @@ export function cartWhatsappText(order) {
     const size = l.options.width ? ` (${l.options.width} x ${l.options.height} ${l.options.sizeUnit})` : '';
     const extras = l.addons?.length ? ` [${l.addons.join('; ')}]` : '';
     if (l.kind === WEBSITE_KIND) return void out.push(`${i + 1}. ${l.title}: ${l.estimate ? rupees(l.estimate) : 'free'}`);
-    out.push(`${i + 1}. ${l.title}${size}${extras} x ${l.options.qty}` + (l.priceOnRequest ? ' (price to confirm)' : ' ' + rupees(l.estimate)));
+    const design = l.design ? `, ${l.design.designUuid ? 'design ' : ''}${designLabel(l.design)}` : '';
+    out.push(`${i + 1}. ${l.title}${design}${size}${extras} x ${l.options.qty}` + (l.priceOnRequest ? ' (price to confirm)' : ' ' + rupees(l.estimate)));
   });
   if (order.estimate) out.push('Estimate: ' + rupees(order.estimate) + (order.needsQuote ? ' + items to quote' : ''));
   // Where the customer sees the final price, approves it and follows the work.

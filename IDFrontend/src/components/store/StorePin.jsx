@@ -33,6 +33,7 @@ export default function StorePin({ product }) {
         <span className="sk-store-pin-hover" aria-hidden="true">
           <span className="sk-store-pin-order">Order</span>
         </span>
+        {product.designCount > 1 && <span className="sk-store-pin-badge is-designs">{product.designCount} designs</span>}
         {product.details?.badge && <span className="sk-store-pin-badge">{product.details.badge}</span>}
       </Link>
       <Link to={href} className="sk-store-pin-text">
