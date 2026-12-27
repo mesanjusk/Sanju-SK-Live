@@ -97,7 +97,7 @@ export function createStorefrontAdminRouter({ verify, getDb: rawDb, catalog, ref
   }));
   /** Which card each file belongs to, before anything is uploaded. */
   router.post('/photos/match', has('products.edit'), wrap(async (req, res) => {
-    const { view } = await state(), codes = view.items.filter((i) => i.code).map(({ productUuid, code, brand, codeLabel }) => ({ productUuid, code, brand, codeLabel }));
+    const { view } = await state(), codes = view.items.filter((i) => i.code && !i.baseUuid).map(({ productUuid, code, brand, codeLabel }) => ({ productUuid, code, brand, codeLabel }));
     const names = (Array.isArray(req.body?.names) ? req.body.names : []).slice(0, 500).map((n) => cleanText(n, 200));
     res.json({ matches: names.map((name) => ({ name, match: matchFileName(name, codes) })) });
   }));

@@ -1,28 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { choiceOf, chosenDesign, designName, photosOf } from './designModel.mjs';
+import { choiceOf, designAddress, designName, photosOf } from './designModel.mjs';
 
-const blue = { designUuid: 'd1', name: 'Doctor Blue', code: 'VC-012', images: ['b1', 'b2'], imageAlts: ['Front', ''] };
-const red = { designUuid: 'd2', name: '', code: 'VC-013', images: ['r1'], imageAlts: [] };
-const card = { title: 'Visiting Card', images: ['own', 'b1'], imageAlts: ['Paper', ''], designs: [blue, red] };
-
-test('names, and the design in the address or the first one', () => {
-  assert.deepEqual([designName(blue), designName(red), designName({})], ['Doctor Blue (VC-012)', 'VC-013', 'Design']);
-  assert.equal(chosenDesign(card, 'd2'), red);
-  assert.equal(chosenDesign(card, 'gone'), blue);
-  assert.equal(chosenDesign({ images: ['a'] }), null);
+test('design names: name and code, once each', () => {
+  assert.deepEqual([{ name: 'Blue', code: 'VC-1' }, { name: 'VC-1', code: 'VC-1' }, { name: '', code: 'VC-2' }, {}].map(designName), ['Blue (VC-1)', 'VC-1', 'VC-2', 'Design']);
 });
 
-test('a design shows its own photos first, then the general ones once', () => {
-  assert.deepEqual(photosOf(card, blue).map((p) => p.src), ['b1', 'b2', 'own']);
-  assert.deepEqual(photosOf(card, blue).map((p) => p.alt), ['Front', 'Visiting Card, Doctor Blue (VC-012)', 'Paper']);
-  assert.deepEqual(photosOf({ title: 'Mug', images: ['a', 'b'] }, null).map((p) => p.src), ['a', 'b']);
-  assert.deepEqual(photosOf({ title: 'Mug', images: ['a'], imagePlaceholder: true }, null), []);
+test('the old address of an item opens the design that was shared, else its first design', () => {
+  const item = { unlisted: true, designs: [{ designUuid: 'a', productUuid: 'pa' }, { designUuid: 'b', productUuid: 'pb' }] };
+  assert.deepEqual([designAddress(item), designAddress(item, 'b'), designAddress(item, 'gone')], ['/catalogue/pa', '/catalogue/pb', '/catalogue/pa']);
+  assert.equal(designAddress({ ...item, unlisted: undefined }, 'b'), '', 'a design keeps its own page');
+  assert.equal(designAddress({ unlisted: true }), '');
 });
 
-test('the cart gets the design and photo; a general photo is not a design photo', () => {
-  assert.deepEqual(choiceOf(card, blue, 1), { designUuid: 'd1', photo: 1 });
-  assert.deepEqual(choiceOf(card, blue, 2), { designUuid: 'd1', photo: 0 });
-  assert.deepEqual(choiceOf({ images: ['a', 'b', 'c'] }, null, 2), { photo: 2 });
-  assert.deepEqual(choiceOf({ images: ['a'] }, null, 0), {});
+test('photos and the photo that was looked at', () => {
+  const p = { title: 'Card – Blue', images: ['1', '2'], imageAlts: ['front'] };
+  assert.deepEqual(photosOf(p), [{ src: '1', alt: 'front' }, { src: '2', alt: 'Card – Blue' }]);
+  assert.deepEqual([choiceOf(p, 1), choiceOf({ images: ['1'] }, 0), choiceOf({ images: ['1', '2'], imagePlaceholder: true }, 1)], [{ photo: 1 }, {}, {}]);
+  assert.deepEqual(photosOf({ imagePlaceholder: true, images: ['x'] }), []);
 });

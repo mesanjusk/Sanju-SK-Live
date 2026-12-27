@@ -19,10 +19,11 @@
 // from the MIS rate cards; the browser never sends a price.
 
 import { randomUUID } from 'node:crypto';
+import { addonLabels } from '../utils/misCatalog.js';
 import { newOrderNumber } from './orders.js';
 import { JOURNEY, journeyOf, orderToken } from './storefront/journey.js';
 import { WEBSITE_KIND, WebsiteError, claimDraft, markOrdered, websiteSummaries } from './websites.js';
-import { DesignChoiceError, designLabel, lineImages, pickDesign, publicDesign } from './itemDesigns.js';
+import { DesignChoiceError, designLabel, lineImages, lineTitle, pickDesign, publicDesign } from './itemDesigns.js';
 import { CUSTOMER_PHOTO_MAX_BYTES, CUSTOMER_PHOTO_TYPES, customerUploadRecord } from './customerAssets.js';
 
 export const CART_ITEMS = 'cart_items';
@@ -223,7 +224,7 @@ const publicPrint = (print) => (print ? {
 } : null);
 
 const publicCard = (p) => ({
-  productUuid: p.productUuid, title: p.title, kind: p.kind, slug: p.slug, categoryId: p.categoryId,
+  productUuid: p.productUuid, title: lineTitle(p), kind: p.kind, slug: p.slug, categoryId: p.categoryId,
   image: p.images?.[0] || '', priceOnRequest: Boolean(p.priceOnRequest), pricingType: p.pricing?.pricingType || '',
   minQty: Number(p.pricing?.minQty) || 1, unit: p.pricing?.unit || '',
   options: (p.options || []).map((o) => ({ ...o, choices: o.choices.map((c) => ({ ...c })) })),
@@ -236,7 +237,7 @@ const publicCard = (p) => ({
 export function priceLine(product, options, quote) {
   if (!product) return { available: false, error: 'This product is no longer available.' };
   if (product.kind === WEBSITE_KIND) return { available: true, total: product.startingPrice, gst: 0, lines: [], addons: [] };
-  if (product.priceOnRequest) return { available: true, priceOnRequest: true };
+  if (product.priceOnRequest) { const addons = addonLabels(product, options.addons); return { available: true, priceOnRequest: true, ...(addons.length ? { addons } : {}) }; }
   const q = quote(product, { productUuid: product.productUuid, ...options, nameLabelQty: options.qty });
   if (q.error) return { available: true, error: q.error };
   // The picked options (8 X 10 in · Artcard · 250…) lead the list shown on the line and in WhatsApp.
@@ -335,7 +336,7 @@ export async function addItem(db, { guest, catalog, quote, input, cookies, newId
   const now = new Date();
   const doc = {
     cartItemUuid: randomUUID(), guestKey: guest, ...(customer ? { customerUuid: customer.customerUuid } : {}),
-    productUuid: product.productUuid, itemUuid: product.itemUuid || '', title: product.title, image: design?.image || product.images?.[0] || '', ...(design ? { design } : {}),
+    productUuid: product.productUuid, itemUuid: product.itemUuid || '', title: lineTitle(product), image: design?.image || product.images?.[0] || '', ...(design ? { design } : {}),
     options, print: website ? null : withoutPhotos(cleanPrint(input.print)), ...(website ? { website } : {}), status: 'in_cart', createdAt: now, updatedAt: now,
   };
   await db.collection(CART_ITEMS).insertOne(doc);
@@ -482,7 +483,7 @@ export async function confirmCart(db, { guest, catalog, quote, input, newId }) {
     const product = lineProduct(cat, row, sites.get(row.website?.invitationId));
     const price = priceLine(product, row.options, quote);
     return {
-      cartItemUuid: row.cartItemUuid, productUuid: product?.productUuid || row.productUuid, itemUuid: row.itemUuid || '', title: product?.title || row.title, ...(row.website ? { website: row.website } : {}),
+      cartItemUuid: row.cartItemUuid, productUuid: product?.productUuid || row.productUuid, itemUuid: row.itemUuid || '', title: product ? lineTitle(product) : row.title, ...(row.website ? { website: row.website } : {}),
       // The design sits on these product photos; keep them even if the product changes later.
       kind: product?.kind || (row.website ? WEBSITE_KIND : ''), images: (product || row.design ? lineImages(product, row.design) : row.image ? [row.image] : []).slice(0, 21), ...(row.design ? { design: row.design } : {}),
       options: row.options, print: row.print || null, photos: photos[i].filter((photo) => row.print.layout.some((box) => box.asset === photo.assetUuid)),

@@ -16,6 +16,6 @@ export const inputs = () => ({
   ] },
   publishUnpriced: true, publishWithoutImage: true,
 });
-export const fixtureCatalogue = () => buildCatalog(inputs());
+export const fixtureCatalogue = (more = {}) => buildCatalog({ ...inputs(), ...more });
 export const quote = (product, input) => priceQuote(product, input, { secret: 'test' });
 export const find = (list, title) => list.find((p) => p.title === title || p.misTitle === title);

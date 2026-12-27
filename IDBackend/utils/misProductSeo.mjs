@@ -3,7 +3,7 @@ export const misProductPath = product => typeof product?.productUuid === 'string
   ? '/catalogue/' + product.productUuid : null;
 
 export function misSitemapPaths(products) {
-  return [...new Set(products.filter(p => p.details?.searchIndexable !== false)
+  return [...new Set(products.filter(p => !p.unlisted && p.details?.searchIndexable !== false)
     .map(misProductPath).filter(Boolean))].sort();
 }
 

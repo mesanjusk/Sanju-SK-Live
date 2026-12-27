@@ -19,7 +19,7 @@ const singular = (name) => sameName(name).replace(/(\p{L}{3,})s\b/gu, '$1');
 export function findDuplicates(products) {
   const groups = new Map();
   for (const p of products) {
-    if (p.kind === 'wedding_card') continue; // codes are unique in MIS
+    if (p.kind === 'wedding_card' || p.baseUuid || p.unlisted) continue; // card codes and design names are unique in MIS
     const key = singular(p.title);
     if (key) groups.set(key, [...(groups.get(key) || []), p]);
   }
