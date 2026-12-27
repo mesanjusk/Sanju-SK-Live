@@ -35,7 +35,7 @@ export async function checkData(db, items = [], { now = new Date() } = {}) {
   const known = (rows) => new Set(rows.flatMap((c) => [String(c._id), c.name])), inCategory = known(categories), inSubcategory = known(subcategories);
   const lost = (id, set) => Boolean(id) && !set.has(String(id));
 
-  const cards = repeated(items.filter((i) => i.kind === 'wedding_card'), (i) => plain(i.codeLabel));
+  const cards = repeated(items.filter((i) => i.kind === 'wedding_card' && !i.baseUuid), (i) => plain(i.codeLabel));
   add('card_codes', 'Wedding card numbers used by more than one card', cards, 'Correct the number in MIS.', names(cards, (i) => i.codeLabel));
   const sameName = items.filter((i) => i.duplicateOf);
   add('product_names', 'Products repeating another product’s name', sameName, 'Only one is shown to customers. Rename or remove the other in MIS.', sameName.slice(0, 20).map((i) => i.misTitle));

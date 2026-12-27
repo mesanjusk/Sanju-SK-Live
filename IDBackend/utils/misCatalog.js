@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { v5 as uuidv5 } from 'uuid';
 import { computeRateCardAmount, computeGst } from './misPricing/rateCardPricing.js';
 import { calculateWeddingQuote, roundMoney } from './misPricing/weddingCardPricing.js';
-import { optionsForItem, priceOptions } from './misPricing/optionPricing.js';
+import { cardRefs, optionsForItem, priceOptions, resolveSelection } from './misPricing/optionPricing.js';
 import { choicesFor, quote as quoteTable } from './misPricing/priceTablePricing.js';
 
 // Fixed namespace so the same MIS record always gets the same product UUID.
@@ -110,6 +110,9 @@ function publicDesign(design) {
     designUuid: text(design.designUuid, 40),
     name: text(design.name, 120),
     code: text(design.code, 40),
+    description: text(design.description, 2000),
+    // Add-ons this design is without (a card with no doori, for example).
+    optionsOff: (design.optionsOff || []).map((id) => text(id, 40)),
     images: photos.map((p) => p.url),
     imageAlts: photos.map((p) => p.alt),
     templates: (design.templates || []).filter((t) => t && t.active !== false && text(t.templateUuid))
@@ -152,10 +155,33 @@ function tableStartingPrice(table) {
   return { startingPrice: money(cheapest.rate), startingQty: table.mode === 'pack' ? cheapest.qty : null };
 }
 
+// Every design is a product of its own: its name, photos and page, with the
+// price and add-ons of the MIS item (or wedding card) it belongs to. The item
+// itself then leaves the lists (`unlisted`), but its old address, saved carts
+// and orders keep working.
+function designProducts(base, designs) {
+  return designs.map((d, designOrder) => {
+    const label = d.name || d.code, id = productUuid('design', d.designUuid);
+    const title = !label ? base.title : key(label).startsWith(key(base.title)) ? label : `${base.title} – ${label}`;
+    const { designs: _all, options = [], designUuid: _own, templates: _t, ...rest } = base;
+    return {
+      ...rest, productUuid: id, baseUuid: base.productUuid, baseTitle: base.title,
+      designUuid: d.designUuid, designName: d.name, designCode: d.code, designOrder,
+      title, slug: `${slugify(title)}-${id.slice(0, 8)}`, images: d.images, imageAlts: d.imageAlts, imagePlaceholder: false, templates: d.templates,
+      options: options.filter((o) => !d.optionsOff.includes(o.optionUuid)),
+      // Search engines get the design's own words, never the item's title twice.
+      ...(base.details || d.description ? { details: { ...(base.details || EMPTY_DETAILS), description: d.description || base.details?.description || '', seoTitle: '', ...(d.description ? { seoDescription: '' } : {}) } } : {}),
+    };
+  });
+}
+const EMPTY_DETAILS = Object.freeze({ description: '', badge: '', sku: '', size: '', material: '', customizationDetails: '', youtubeUrl: '', instagramUrl: '', seoTitle: '', seoDescription: '', searchIndexable: true });
+const withDesigns = (products) => products.flatMap((p) => (p.designs?.length ? [{ ...p, unlisted: true }, ...designProducts(p, p.designs)] : [p]));
+
 // Builds the published catalogue from MIS masters. Products are:
 // - finished, active items with an active rate card, in groups that are not
 //   raw materials, consumables or outsourced work;
-// - non-archived Wedding Card designs that have at least one image.
+// - non-archived Wedding Cards that have at least one image;
+// - each published design of either, in place of the item it belongs to.
 // Items listed in hiddenItemUuids are never published.
 // publishUnpriced: finished items with no rate card appear as "price on
 // request" (no price shown). publishWithoutImage: wedding designs with no
@@ -173,7 +199,10 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
   const hidden = new Set(hiddenItemUuids.map((v) => text(v)).filter(Boolean));
   // Designs from MIS "Website Designs". Published ones add photos; a hidden
   // Wedding Card design takes that card off the website; drafts change nothing.
+  // A wedding card has one record of its own (weddingCode: extra photos, show or
+  // hide) and any number of designs (cardRef "M:501").
   const designsByItem = new Map();
+  const designsByCard = new Map();
   const cardDesign = new Map();
   const sortedDesigns = [...designs].sort((a, b) => (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0) || text(a.name).localeCompare(text(b.name)));
   for (const d of sortedDesigns) {
@@ -185,8 +214,9 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
     if (d.status !== 'published') continue;
     const pd = publicDesign(d);
     if (!pd.designUuid || !pd.images.length) continue;
-    if (!designsByItem.has(text(d.itemUuid))) designsByItem.set(text(d.itemUuid), []);
-    designsByItem.get(text(d.itemUuid)).push(pd);
+    const ref = text(d.cardRef, 20), list = ref ? designsByCard : designsByItem, of = ref ? `${text(d.itemUuid)}:${ref}` : text(d.itemUuid);
+    if (!list.has(of)) list.set(of, []);
+    list.get(of).push(pd);
   }
   const profileByItem = new Map(webProfiles.filter((p) => text(p.itemUuid)).map((p) => [text(p.itemUuid), p]));
   const groupByName = new Map();
@@ -206,7 +236,7 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
     if (key(card.itemName) && !cardByName.has(key(card.itemName))) cardByName.set(key(card.itemName), card);
   }
 
-  const products = [];
+  let products = [];
   const skipped = { noItemUuid: 0, notFinishedItem: 0, noRateCard: 0, hiddenGroup: 0, unknownGroup: 0,
     weddingWithoutImage: 0, weddingArchived: 0, weddingHiddenDesign: 0, withDesigns: 0, withOptions: 0, hiddenByOwner: 0, rateCardMatchedByName: 0,
     unpricedPublished: 0, withoutImagePublished: 0, hiddenOnWebsite: 0, withWebsiteDetails: 0, withPriceTable: 0,
@@ -317,10 +347,12 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
       const design = cardDesign.get(`${weddingItemUuid}:${text(variant.brand, 12)}:${text(variant.code, 5)}`);
       if (design && design.status === 'hidden') { skipped.weddingHiddenDesign += 1; continue; }
       const extra = design ? publicDesign(design) : null;
+      const themes = designsByCard.get(`${weddingItemUuid}:${text(variant.brand, 12)}:${text(variant.code, 5)}`);
+      if (themes) skipped.withDesigns += 1;
       // The card's own photos first, then photos added in Website Designs.
       const images = [...new Set([...publicImages(variant.images, variant.imageUrl), ...(extra ? extra.images : [])])].slice(0, MAX_DESIGN_PHOTOS);
-      if (!images.length && !publishWithoutImage) { skipped.weddingWithoutImage += 1; continue; }
-      if (!images.length) skipped.withoutImagePublished += 1;
+      if (!images.length && !themes && !publishWithoutImage) { skipped.weddingWithoutImage += 1; continue; }
+      if (!images.length && !themes) skipped.withoutImagePublished += 1;
       const brand = text(variant.brand, 12);
       const code = text(variant.code, 5);
       const quote = calculateWeddingQuote(variant, 100);
@@ -337,17 +369,21 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
         code,
         startingPrice: quote.error ? null : quote.discountedUnitPrice,
         pricing: { pricingType: 'wedding_card', unit: 'Nos', minQty: 1, services: WEDDING_SERVICES },
+        options: optionsFor({ Item_uuid: weddingItemUuid, Item_group: weddingParent.Item_group, refs: cardRefs(brand, code) }, false),
         ...(extra ? { designUuid: extra.designUuid, templates: extra.templates } : {}),
+        ...(themes ? { designs: themes } : {}),
         _source: { variant },
       });
     }
   }
 
   skipped.withOptions = products.filter((p) => p.options && p.options.length).length;
+  products = withDesigns(products);
+  skipped.designProducts = products.filter((p) => p.baseUuid).length;
 
   // Categories: every group holding a product, plus its ancestors.
   const counts = new Map();
-  for (const p of products) counts.set(p.categoryId, (counts.get(p.categoryId) || 0) + 1);
+  for (const p of products) if (!p.unlisted) counts.set(p.categoryId, (counts.get(p.categoryId) || 0) + 1);
   const wanted = new Set();
   for (const id of counts.keys()) {
     let current = groupById.get(id);
@@ -374,9 +410,9 @@ function buildCatalog({ groups = [], items = [], rateCards = [], weddingParent =
   return { categories, products, skipped };
 }
 
-// The only shape a product ever has outside this module. Lists only need to
-// know how many designs an item has; its own page gets them all.
-function toPublicProduct(product, { full = false } = {}) {
+// The only shape a product ever has outside this module.
+// others: the designs of the same item, for its own page.
+function toPublicProduct(product, { others } = {}) {
   const out = {
     productUuid: product.productUuid, kind: product.kind, itemUuid: product.itemUuid,
     title: product.title, slug: product.slug, categoryId: product.categoryId,
@@ -393,9 +429,15 @@ function toPublicProduct(product, { full = false } = {}) {
   if (product.options && product.options.length) {
     out.options = product.options.map((o) => ({ ...o, choices: o.choices.map((c) => ({ ...c })) }));
   }
-  if (product.designs) out.designCount = product.designs.length;
-  if (product.designs && full) {
-    out.designs = product.designs.map((d) => ({ ...d, images: [...d.images], imageAlts: [...d.imageAlts], templates: d.templates.map((t) => ({ ...t })) }));
+  if (product.baseUuid) {
+    Object.assign(out, { baseTitle: product.baseTitle, designUuid: product.designUuid, designName: product.designName, designCode: product.designCode });
+    if (product.templates?.length) out.templates = product.templates.map((t) => ({ ...t }));
+    out.imageAlts = product.imageAlts || [];
+  }
+  if (product.unlisted) out.unlisted = true;
+  if (others) {
+    out.designs = others.map((d) => ({ productUuid: d.productUuid, designUuid: d.designUuid, name: d.designName, code: d.designCode,
+      image: d.images[0], imageAlt: d.imageAlts?.[0] || '', photos: d.images.length }));
   }
   if (product.details) { out.details = { ...product.details }; out.imageAlts = product.imageAlts || []; }
   return out;
@@ -412,6 +454,18 @@ function toFeet(value, unit) {
 function validQty(value) {
   const n = Number(value);
   return Number.isSafeInteger(n) && n >= 1 && n <= 1000000 ? n : null;
+}
+
+// "Lamination: Without" is not worth a word on the cart or the order; "Printing
+// sides: Single side" is. Free default choices are no line on the estimate.
+const free = (choice) => !choice.priceType || choice.priceType === 'none';
+const said = ({ choice }) => !(free(choice) && /^(without|none|no)(\s|$)/i.test(choice.label));
+const addonPicks = (chosen) => chosen.filter(said).map(({ option, choice }) => ({ optionUuid: option.optionUuid, choiceUuid: choice.choiceUuid, label: `${option.name}: ${choice.label}` }));
+const addonLines = ({ lines, chosen }) => lines.filter((_, i) => !(chosen[i].choice.isDefault && free(chosen[i].choice)));
+/** What was picked for a product without a price, so our studio can quote it. */
+function addonLabels(product, selection) {
+  const { picks = [] } = resolveSelection(product.options || [], selection);
+  return addonPicks(picks).map((a) => a.label);
 }
 
 function quoteRateCard(product, input) {
@@ -448,10 +502,10 @@ function quoteRateCard(product, input) {
   });
   if (addons.error) return { error: addons.error };
   const subtotal = money(baseAmount + addons.total);
-  const chosen = addons.chosen.map(({ option, choice }) => ({ optionUuid: option.optionUuid, choiceUuid: choice.choiceUuid, label: `${option.name}: ${choice.label}` }));
+  const chosen = addonPicks(addons.chosen);
   const gstPercent = Number(card.gstPercent) || 0;
   const { gst } = computeGst(subtotal, gstPercent);
-  return { qty, inputs: { widthFt: roundMoney(widthFt), heightFt: roundMoney(heightFt), addons: chosen }, lines: [line, ...addons.lines],
+  return { qty, inputs: { widthFt: roundMoney(widthFt), heightFt: roundMoney(heightFt), addons: chosen }, lines: [line, ...addonLines(addons)],
     subtotal, gstPercent, gst: money(gst), total: money(subtotal + money(gst)) };
 }
 
@@ -480,14 +534,14 @@ function quotePriceTable(product, input) {
   });
   if (addons.error) return { error: addons.error };
   const subtotal = money(baseAmount + addons.total);
-  const chosen = addons.chosen.map(({ option, choice }) => ({ optionUuid: option.optionUuid, choiceUuid: choice.choiceUuid, label: `${option.name}: ${choice.label}` }));
+  const chosen = addonPicks(addons.chosen);
   const line = { label: text(product.title), qty, rate: money(q.rate), unit: 'per piece', total: baseAmount };
   return {
     qty,
     // The size is shown from width/height on the line, so it is not repeated in the summary.
     inputs: { choices: values, summary: text(table.mode === 'sqft' ? q.summary.split(' · ').slice(1).join(' · ') : q.summary, 300), dispatchDays: q.days || 0,
       ...(table.mode === 'sqft' ? { width, height, sizeUnit: table.sizeUnit } : {}), addons: chosen },
-    lines: [line, ...addons.lines], subtotal, gstPercent: 0, gst: 0, total: subtotal,
+    lines: [line, ...addonLines(addons)], subtotal, gstPercent: 0, gst: 0, total: subtotal,
   };
 }
 
@@ -519,8 +573,13 @@ function quoteWeddingCard(product, input) {
   const lines = quote.lines.filter((l) => l.selected).map((l) => ({
     label: text(l.label, 45), qty: l.qty, rate: money(l.rate), unit: l.unit, total: money(l.total),
   }));
-  return { qty, inputs: { selected: WEDDING_SERVICES.filter((s) => quote.selected[s]), nameLabelQty: quote.nameLabelQty },
-    lines, subtotal: money(quote.amount), gstPercent: 0, gst: 0, total: money(quote.amount) };
+  // Add-ons (front and back, lamination, acrylic, doori…) on top of the card's own services.
+  const addons = priceOptions(product.options || [], input.addons, { qty, baseAmount: money(quote.amount) });
+  if (addons.error) return { error: addons.error };
+  const subtotal = money(quote.amount + addons.total);
+  return { qty, inputs: { selected: WEDDING_SERVICES.filter((s) => quote.selected[s]), nameLabelQty: quote.nameLabelQty,
+    addons: addonPicks(addons.chosen) },
+    lines: [...lines, ...addonLines(addons)], subtotal, gstPercent: 0, gst: 0, total: subtotal };
 }
 
 function signQuote(payload, secret) {
@@ -577,7 +636,7 @@ export async function loadMisCatalogInputs(mis) {
     }).catch(onVisibilityError),
     // Public fields only; print files, template artwork and layouts are never read.
     mis.find('item_designs', { status: { $in: ['published', 'hidden'] } }, {
-      designUuid: 1, itemUuid: 1, weddingBrand: 1, weddingCode: 1, name: 1, code: 1, status: 1, sortOrder: 1,
+      designUuid: 1, itemUuid: 1, weddingBrand: 1, weddingCode: 1, cardRef: 1, name: 1, code: 1, description: 1, optionsOff: 1, status: 1, sortOrder: 1,
       'photos.url': 1, 'photos.alt': 1, 'templates.templateUuid': 1, 'templates.name': 1, 'templates.side': 1, 'templates.active': 1,
     }).catch(onVisibilityError),
     // Selling fields only; staff-only production details (vendor, our cost) are never read.
@@ -596,5 +655,5 @@ export async function loadMisCatalogInputs(mis) {
 }
 
 export {
-  buildCatalog, toPublicProduct, priceQuote, priceChoices, verifyQuoteToken, signQuote, toFeet, slugify, productUuid,
+  addonLabels, buildCatalog, toPublicProduct, priceQuote, priceChoices, verifyQuoteToken, signQuote, toFeet, slugify, productUuid,
 };

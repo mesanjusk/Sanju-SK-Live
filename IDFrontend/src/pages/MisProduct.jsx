@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { FaArrowLeft, FaPen } from 'react-icons/fa';
 import { fetchMisProduct, fetchMisRelated, priceLabel } from '../components/mis/misCatalogueApi';
 import StoreHeader, { StoreDock } from '../components/store/StoreHeader';
@@ -7,7 +7,7 @@ import StoreMasonry, { MasonrySkeleton } from '../components/store/StoreMasonry'
 import ProductOptions, { defaultOptions, optionsBody } from '../components/store/ProductOptions';
 import { shopApi, shopMessage } from '../components/store/shopApi';
 import StoreDesigns, { DesignStrip } from '../components/store/StoreDesigns';
-import { choiceOf, chosenDesign, photosOf } from '../components/store/designModel.mjs';
+import { choiceOf, designAddress, photosOf } from '../components/store/designModel.mjs';
 import { choicesReady, isPriceTable } from '../components/store/priceTableModel.mjs';
 import '../components/store/store.css';
 
@@ -17,9 +17,10 @@ const hasSize = (o) => Number(o?.width) > 0 && Number(o?.height) > 0;
 const ready = (p, o) => (isPriceTable(p) ? choicesReady(p, o) : !needsSize(p) || hasSize(o));
 
 // Pinterest-style close-up: a swipeable photo carousel, then one row with the
-// name, price, Edit and Order, and "More like this" underneath. Quantity,
-// wording and add-ons are chosen in the print studio (Edit) or the cart.
-// All prices come from the server.
+// name, price, Edit and Order, and "More like this" underneath. An item with
+// add-ons (lamination, both sides, doori…) also asks for them here, with the
+// price; otherwise quantity and wording are chosen in the print studio (Edit)
+// or the cart. All prices come from the server.
 export default function MisProduct() {
   const { productUuid } = useParams();
   const navigate = useNavigate();
@@ -30,17 +31,24 @@ export default function MisProduct() {
   const [adding, setAdding] = useState('');
   const [message, setMessage] = useState({ kind: '', text: '' });
   const [sizeFor, setSizeFor] = useState('');
-  const track = useRef(null), allDesigns = useRef(null);
-  // One item, many designs: the chosen one is in the address, so it can be shared.
-  const [params, setParams] = useSearchParams();
-  const designs = product?.designs || [], design = chosenDesign(product, params.get('design'));
+  const track = useRef(null), allDesigns = useRef(null), optionsBox = useRef(null);
+  const [params] = useSearchParams();
+  // The other designs of the same item. Moving between them keeps the page in place.
+  const designs = product?.designs || [], design = designs.find((d) => d.productUuid === product.productUuid);
+  const family = useRef([]);
+  family.current = product?.unlisted ? [] : designs.map((d) => d.productUuid);
+  const asks = Boolean(product?.options?.length);
 
   useEffect(() => {
     let active = true;
-    setProduct(undefined); setRelated(null); setImageIndex(0); setMessage({ kind: '', text: '' });
-    window.scrollTo({ top: 0 });
+    const sibling = family.current.includes(productUuid);
+    if (!sibling) { setProduct(undefined); setRelated(null); }
+    setImageIndex(0); setMessage({ kind: '', text: '' });
+    track.current?.scrollTo({ left: 0 });
+    window.scrollTo({ top: 0, behavior: sibling ? 'smooth' : 'auto' });
     fetchMisProduct(productUuid)
-      .then((p) => { if (!active) return; setProduct(p); setOptions(defaultOptions(p)); })
+      // The quantity and size stay when another design is opened; add-ons start again, as they may differ.
+      .then((p) => { if (!active) return; setProduct(p); setOptions((o) => (sibling && o ? { ...defaultOptions(p, { ...o, addons: undefined }), choicesComplete: o.choicesComplete } : defaultOptions(p))); })
       .catch(() => { if (active) setProduct(null); });
     fetchMisRelated(productUuid, 30).then((rows) => active && setRelated(rows)).catch(() => active && setRelated([]));
     return () => { active = false; };
@@ -57,7 +65,12 @@ export default function MisProduct() {
   // screen. Edit: the item goes into the cart and opens in the print studio.
   // Items priced by area cannot be added without a size, so ask for it first.
   const go = async (mode) => {
-    if (!ready(product, options)) { setSizeFor(mode); return; }
+    if (!ready(product, options)) {
+      if (!asks) { setSizeFor(mode); return; }
+      setMessage({ kind: 'error', text: isPriceTable(product) ? 'Choose each option first.' : 'Enter the size first.' });
+      optionsBox.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     setSizeFor(''); setAdding(mode); setMessage({ kind: '', text: '' });
     try {
       if (product.website) {
@@ -66,7 +79,7 @@ export default function MisProduct() {
         if (mode === 'edit') window.location.assign(editUrl); else navigate('/cart');
         return;
       }
-      const line = await shopApi.add({ productUuid: product.productUuid, ...optionsBody(product, options), ...choiceOf(product, design, imageIndex) });
+      const line = await shopApi.add({ productUuid: product.productUuid, ...optionsBody(product, options), ...choiceOf(product, imageIndex) });
       navigate(mode === 'edit' && line?.cartItemUuid ? `/cart/${line.cartItemUuid}/studio` : '/cart');
     } catch (err) {
       setMessage({ kind: 'error', text: shopMessage(err, 'Could not add this item. Please try again.') });
@@ -83,14 +96,10 @@ export default function MisProduct() {
     if (el && el.clientWidth) setImageIndex(Math.round(el.scrollLeft / el.clientWidth));
   };
 
-  const choose = (d) => {
-    setParams((p) => { p.set('design', d.designUuid); return p; }, { replace: true });
-    setImageIndex(0);
-    track.current?.scrollTo({ left: 0 });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const photos = product ? photosOf(product, design) : [], images = photos.map((p) => p.src);
+  const photos = product ? photosOf(product) : [], images = photos.map((p) => p.src);
+  // Once only: while the design loads, the old item is still here but the address is already new.
+  const moved = product?.productUuid === productUuid && designAddress(product, params.get('design'));
+  if (moved) return <Navigate to={moved} replace />;
 
   return (
     <div className="sk-store">
@@ -119,7 +128,7 @@ export default function MisProduct() {
                 </div>
               )}
             </div>
-            {designs.length > 1 && <DesignStrip designs={designs} chosen={design} onChoose={choose} onSeeAll={() => allDesigns.current?.scrollIntoView({ behavior: 'smooth' })} />}
+            {designs.length > 1 && <DesignStrip designs={designs} chosen={design} onSeeAll={() => allDesigns.current?.scrollIntoView({ behavior: 'smooth' })} />}
             <div className="sk-store-closeup-row">
               <div className="sk-store-closeup-title">
                 <h1>{product.title}</h1>
@@ -135,6 +144,11 @@ export default function MisProduct() {
               </div>
             )}
             {message.text && <p role="alert" className="sk-error sk-store-closeup-msg">{message.text}</p>}
+            {asks && (
+              <section className="sk-store-closeup-options" aria-label="Choose your options" ref={optionsBox}>
+                <ProductOptions product={product} value={options} onChange={(o) => { setOptions(o); setMessage({ kind: '', text: '' }); }} />
+              </section>
+            )}
             {sizeFor && (
               <div className="sk-store-sheet" role="dialog" aria-modal="true" aria-label={isPriceTable(product) ? 'Choose your options' : 'Enter your size'} onClick={(e) => e.target === e.currentTarget && setSizeFor('')}>
                 <form className="sk-store-sheet-body" onSubmit={(e) => { e.preventDefault(); if (ready(product, options)) go(sizeFor); }}>
@@ -152,8 +166,8 @@ export default function MisProduct() {
         )}
         {designs.length > 1 && (
           <section className="sk-store-related" aria-labelledby="sk-all-designs" ref={allDesigns}>
-            <h2 id="sk-all-designs">All {designs.length} designs of {product.title}</h2>
-            <StoreDesigns designs={designs} chosen={design} onChoose={choose} />
+            <h2 id="sk-all-designs">All {designs.length} designs of {product.baseTitle}</h2>
+            <StoreDesigns designs={designs} chosen={design} />
           </section>
         )}
         {product !== null && (

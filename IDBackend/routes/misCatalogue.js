@@ -54,6 +54,10 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
           publishUnpriced: env.MIS_SHOW_UNPRICED !== '0', publishWithoutImage: env.MIS_SHOW_WITHOUT_IMAGE !== '0' }));
         value.visibilityReady = inputs.visibilityReady;
         value.byUuid = new Map(value.products.map((p) => [p.productUuid, p]));
+        // An item with designs is not listed itself: its designs are.
+        value.listed = value.products.filter((p) => !p.unlisted);
+        value.designsOf = new Map();
+        for (const p of value.products) if (p.baseUuid) value.designsOf.set(p.baseUuid, [...(value.designsOf.get(p.baseUuid) || []), p]);
         // Items with website details can also be opened by their URL slug.
         value.bySlug = new Map(value.products.filter((p) => p.details && p.slug).map((p) => [p.slug, p]));
         // A staff change during the load makes this copy out of date already.
@@ -80,7 +84,9 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
   router.get('/seo-product/:id', rateLimit({ windowMs: 60_000, max: 120, skip: isInternalCall }), async (req, res) => {
     try {
       const c = await seoCatalog();
-      const p = c.byUuid.get(req.params.id) || c.bySlug.get(req.params.id);
+      const found = c.byUuid.get(req.params.id) || c.bySlug.get(req.params.id);
+      // The item's old address counts as its first design, where it sends visitors.
+      const p = found?.unlisted ? c.designsOf.get(found.productUuid)[0] : found;
       if (!p) return res.status(404).json({ message: 'Product not found.' });
       const { productUuid, title, images, imagePlaceholder, details, website } = toPublicProduct(p);
       return res.json({ result: { productUuid, title, images, imagePlaceholder, details, website } });
@@ -92,7 +98,7 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
   router.get('/status', async (req, res) => {
     try {
       const c = await catalog();
-      return res.json({ products: c.products.length, categories: c.categories.length, skipped: c.skipped });
+      return res.json({ products: c.listed.length, categories: c.categories.length, skipped: c.skipped });
     } catch (error) { return fail(res, error); }
   });
 
@@ -107,9 +113,9 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       const offset = Math.min(1_000_000, Math.max(0, Number(req.query.offset) || 0));
       const category = String(req.query.category || '');
       const q = String(req.query.q || '').trim().toLowerCase().slice(0, 80);
-      let rows = c.products;
+      let rows = c.listed;
       if (category) rows = rows.filter((p) => p.categoryId === category);
-      if (q) rows = rows.filter((p) => p.title.toLowerCase().includes(q) || (p.code || '').includes(q) || p.designs?.some((d) => `${d.name} ${d.code}`.toLowerCase().includes(q)));
+      if (q) rows = rows.filter((p) => p.title.toLowerCase().includes(q) || (p.code || '').includes(q) || (p.designCode || '').toLowerCase().includes(q));
       return res.json({ result: rows.slice(offset, offset + limit).map(toPublicProduct), total: rows.length, limit, offset });
     } catch (error) { return fail(res, error); }
   });
@@ -119,7 +125,7 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       const c = await catalog();
       const product = c.byUuid.get(String(req.params.uuid)) || c.bySlug.get(String(req.params.uuid));
       if (!product) return res.status(404).json({ message: 'Product not found.' });
-      return res.json({ result: toPublicProduct(product, { full: true }) });
+      return res.json({ result: toPublicProduct(product, { others: c.designsOf.get(product.baseUuid || product.productUuid) }) });
     } catch (error) { return fail(res, error); }
   });
 
@@ -129,7 +135,7 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       const product = c.byUuid.get(String(req.params.uuid)) || c.bySlug.get(String(req.params.uuid));
       if (!product) return res.status(404).json({ message: 'Product not found.' });
       const limit = Math.min(60, Math.max(1, Number(req.query.limit) || 24));
-      return res.json({ result: relatedProducts(c.products, product, limit).map(toPublicProduct) });
+      return res.json({ result: relatedProducts(c.listed.filter((p) => !p.baseUuid || p.baseUuid !== (product.baseUuid || product.productUuid)), product, limit).map(toPublicProduct) });
     } catch (error) { return fail(res, error); }
   });
 

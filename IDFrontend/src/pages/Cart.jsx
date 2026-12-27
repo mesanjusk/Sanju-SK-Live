@@ -9,7 +9,8 @@ import '../components/store/store.css';
 
 const optionText = (o, addons = []) => [
   o.width ? `${o.width} × ${o.height} ${o.sizeUnit}` : '',
-  ...addons.map((a) => a.replace(/^[^:]+:\s*/, '')),
+  // "Matte" says enough; "With" needs its name: "Doori: With".
+  ...addons.map((a) => { const own = a.replace(/^[^:]+:\s*/, ''); return /^(with|without|yes|no)$/i.test(own) ? a : own; }),
   `Qty ${Number(o.qty).toLocaleString('en-IN')}`,
 ].filter(Boolean).join(' · ');
 

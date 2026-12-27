@@ -3,7 +3,7 @@
 // refreshes its products, so the shop, the cart and the older catalogue API
 // always agree on prices, holds and names.
 
-import { applyPriceDecisions, inspectPrices, reviewState } from './priceCheck.js';
+import { checkCatalogue, reviewState } from './priceCheck.js';
 import { buildView } from './view.js';
 import { ensureMerchIndexes, readMerch } from './merchandising.js';
 import { defaultSettings, readSettings } from './settings.js';
@@ -73,13 +73,12 @@ export function createStorefrontService({ getDb, now = () => new Date(), log = c
       [settings, merch, reviews] = await Promise.all([readSettings(db), readMerch(db), readReviews(db)]);
       if (now().getTime() - stats.at > STATS_MS) stats = { at: now().getTime(), value: await readStats(db, now()).catch((e) => { failed('statistics', e); return stats.value; }) };
       const photos = (p) => (p.images?.length && !p.imagePlaceholder) || Boolean(merch.get(p.productUuid)?.images?.length);
-      seen = await trackFirstSeen(db, catalogue.products, photos, now()).catch((e) => { failed('new-design dates', e); return new Map(); });
+      seen = await trackFirstSeen(db, catalogue.products.filter((p) => !p.unlisted), photos, now()).catch((e) => { failed('new-design dates', e); return new Map(); });
     } catch (error) {
       // Without website details the shop still works, and suspicious prices are still held.
       failed('details', error);
     }
-    const source = catalogue.products, rows = inspectPrices(source);
-    const products = applyPriceDecisions(source, rows, reviews, { hold: settings.policy.holdSuspiciousPrices });
+    const { items: source, rows, products } = checkCatalogue(catalogue.products, reviews, { hold: settings.policy.holdSuspiciousPrices });
     const view = buildView({ products, categories: catalogue.categories, merch, stats: stats.value, seen, settings });
     // Website photos and names also reach the cart and the print studio.
     const shown = products.map((p) => { const i = view.byUuid.get(p.productUuid); return i.images.length ? { ...p, images: i.images.map((x) => x.url), imageAlts: i.images.map((x) => x.alt || i.name), imagePlaceholder: false } : p; });

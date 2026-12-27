@@ -358,7 +358,26 @@ test('a location QR keeps only a safe https link and stays square', () => {
   assert.equal(ok.url, 'https://maps.app.goo.gl/abc123'); assert.equal(ok.h, ok.w); assert.equal(rest.length, 0);
 });
 
-test('one item with many designs: the chosen design and photo stay with the line, the studio and the order', async () => {
+test('a design is ordered as its own product, and the order names the item and the design', async () => {
+  const db = fakeDb(), { s, call } = await server(db);
+  const design = { ...byTitle('Visiting Card'), productUuid: '11111111-2222-5333-8444-555555555555', baseUuid: byTitle('Visiting Card').productUuid, baseTitle: 'Visiting Card',
+    title: 'Visiting Card – Doctor Blue', designUuid: 'd-doc', designName: 'Doctor Blue', designCode: 'VC-1', images: [cloud('d1'), cloud('d2')], imagePlaceholder: false };
+  catalogValue.byUuid.set(design.productUuid, design);
+  try {
+    const user = call(issueGuestToken(process.env));
+    const line = (await user('POST', '/cart/items', { productUuid: design.productUuid, qty: 100, photo: 1, addons: { 'o-sides': ['s2'] }, designUuid: 'forged' })).body;
+    const [row] = (await user('GET', '/cart')).body.items;
+    assert.deepEqual([row.product.title, row.product.productUuid, row.design.label, row.product.image, row.price.total], ['Visiting Card', design.productUuid, 'Doctor Blue (VC-1)', cloud('d2'), 200]);
+    assert.deepEqual((await user('GET', '/cart/items/' + line.cartItemUuid)).body.product.images, [cloud('d1'), cloud('d2')]);
+    const done = (await user('POST', '/cart/confirm', { attemptId: 'design-attempt-00002' })).body;
+    assert.match(done.whatsappText, /1\. Visiting Card, design Doctor Blue \(VC-1\).*Both sides.* x 100/);
+    const order = db.data.get('cart_orders')[0];
+    assert.deepEqual([order.lines[0].title, order.lines[0].design.designUuid, order.lines[0].images], ['Visiting Card', 'd-doc', [cloud('d1'), cloud('d2')]]);
+    assert.match(forMisInbox(order).customer.instructions, /Visiting Card - Doctor Blue \(VC-1\) x 100/);
+  } finally { catalogValue.byUuid.delete(design.productUuid); s.close(); }
+});
+
+test('an item saved with a design before designs were products: the chosen design and photo stay with the line, the studio and the order', async () => {
   const db = fakeDb(), { s, call } = await server(db);
   try {
     const user = call(issueGuestToken(process.env)), item = byTitle('Letterhead'), banner = byTitle('Star Flex Banner');

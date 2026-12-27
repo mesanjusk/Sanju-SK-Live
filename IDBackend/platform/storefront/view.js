@@ -37,7 +37,8 @@ export function buildCategories(misCategories, overrides = {}) {
 }
 
 const shortId = (uuid) => uuid.slice(0, 8);
-const naturalCode = (p) => `${p.brand || '~'}:${String(p.code || '').padStart(6, '0')}:${p.name.toLowerCase()}`;
+// By card number, then name; the designs of one item keep the order staff gave them.
+const naturalCode = (p) => `${p.brand || '~'}:${String(p.code || '').padStart(6, '0')}:${p.baseUuid ? `${p.baseTitle.toLowerCase()}:${String(p.designOrder).padStart(5, '0')}` : p.name.toLowerCase()}`;
 
 function imagesOf(product, merch) {
   const mis = product.imagePlaceholder ? [] : (product.images || []).map((url, i) => ({ url, alt: product.imageAlts?.[i] || '', role: '' }));
@@ -55,6 +56,14 @@ function imagesOf(product, merch) {
  * @param stats    Map productUuid -> { views, saves, orders }
  * @param seen     Map productUuid -> Date the design or its photo was first added to the website
  */
+/** What staff set on the website for an item also holds for its designs, except its name, photos and wording. */
+function detailsOf(p, merch) {
+  const own = merch.get(p.productUuid), item = p.baseUuid && merch.get(p.baseUuid);
+  if (!item) return own || null;
+  const { name: _name, images: _images, description: _text, featured: _featured, ...shared } = item;
+  return { ...shared, ...own, attributes: { ...(shared.attributes || {}), ...(own?.attributes || {}) } };
+}
+
 export function buildView({ products, categories, merch = new Map(), stats = new Map(), seen = new Map(), settings }) {
   const cats = buildCategories(categories, settings.categories);
   const withImages = products.map((p) => {
@@ -63,7 +72,7 @@ export function buildView({ products, categories, merch = new Map(), stats = new
   });
   const repeats = findDuplicates(withImages);
   const items = withImages.map((p) => {
-    const m = merch.get(p.productUuid) || null;
+    const m = detailsOf(p, merch);
     const quality = productQuality(p, m, { duplicateOf: repeats.get(p.productUuid), requireApproval: settings.policy.requireApproval });
     const category = cats.of(p.categoryId);
     const attributes = { ...attributesFromMis(p), ...(m?.attributes || {}) };
@@ -85,13 +94,13 @@ export function buildView({ products, categories, merch = new Map(), stats = new
       customisation: p.details?.customizationDetails || '', deliveryNote: m?.deliveryNote || '',
       addedAt: seen.get(p.productUuid) || null, views: s.views, saves: s.saves, orders: s.orders,
       seo: { title: p.details?.seoTitle || '', description: p.details?.seoDescription || '', indexable: p.details?.searchIndexable !== false && m?.searchIndexable !== false },
-      quality, duplicateOf: repeats.get(p.productUuid) || null, misSlug: p.details ? p.slug : '', misTitle: p.title, itemUuid: p.itemUuid,
+      quality, duplicateOf: repeats.get(p.productUuid) || null, ...(p.baseUuid ? { baseUuid: p.baseUuid, baseTitle: p.baseTitle, designName: p.designName || p.designCode, designOrder: p.designOrder } : {}), ...(p.unlisted ? { unlisted: true } : {}), misSlug: p.details ? p.slug : '', misTitle: p.title, itemUuid: p.itemUuid,
     };
-    item.text = [name, p.title, `${p.brand || ''}${p.code || ''}`, item.codeLabel, category.name, item.description,
+    item.text = [name, p.title, p.designCode || '', `${p.brand || ''}${p.code || ''}`, item.codeLabel, category.name, item.description,
       ...Object.entries(attributes).flatMap(([k, v]) => (Array.isArray(v) ? v : v === true ? [ATTRIBUTES.find((a) => a.key === k)?.label] : []))].join(' ').toLowerCase();
     return item;
   });
-  const listed = items.filter((i) => i.quality.listed && !cats.all.get(i.category.slug)?.hidden && (i.quality.hasPhoto || settings.policy.showWithoutPhoto));
+  const listed = items.filter((i) => !i.unlisted && i.quality.listed && !cats.all.get(i.category.slug)?.hidden && (i.quality.hasPhoto || settings.policy.showWithoutPhoto));
   const counts = new Map();
   for (const i of listed) counts.set(i.category.slug, (counts.get(i.category.slug) || 0) + 1);
   const publicCategories = [...cats.all.values()].filter((c) => !c.hidden && counts.get(c.slug))
@@ -101,14 +110,19 @@ export function buildView({ products, categories, merch = new Map(), stats = new
   const byShort = new Map();
   for (const i of items) if (!byShort.has(shortId(i.productUuid))) byShort.set(shortId(i.productUuid), i);
   const byMisSlug = new Map(items.filter((i) => i.misSlug).map((i) => [i.misSlug, i]));
-  return { items, listed, categories: publicCategories, byUuid, byShort, byMisSlug, misCategoryOf: (id) => cats.of(id) };
+  const designsOf = new Map();
+  for (const i of listed) if (i.baseUuid) designsOf.set(i.baseUuid, [...(designsOf.get(i.baseUuid) || []), i]);
+  // An item with designs stays reachable by its address only; the lists hold its designs.
+  return { items: items.filter((i) => !i.unlisted), listed, categories: publicCategories, byUuid, byShort, byMisSlug, designsOf, misCategoryOf: (id) => cats.of(id) };
 }
 
 /** A product from any address it ever had: new slug, MIS slug or product UUID. */
 export function findProduct(view, id) {
   const key = String(id ?? '').toLowerCase();
   if (!/^[a-z0-9-]{1,140}$/.test(key)) return null;
-  return view.byUuid.get(key) || view.byMisSlug.get(key) || view.byShort.get(/(?:^|-)([0-9a-f]{8})$/.exec(key)?.[1]) || null;
+  const item = view.byUuid.get(key) || view.byMisSlug.get(key) || view.byShort.get(/(?:^|-)([0-9a-f]{8})$/.exec(key)?.[1]) || null;
+  // An item whose designs are now products opens at its first design.
+  return (item?.unlisted && view.designsOf.get(item.productUuid)?.[0]) || item;
 }
 /** May this product's page be opened? Hidden and draft items may not. */
 export const isOpen = (item) => Boolean(item) && !['hidden', 'draft', 'ready'].includes(item.quality.state) && !isPlaceholderName(item.misTitle);
@@ -232,7 +246,7 @@ export const countMatching = (view, filter) => filterItems(view.listed, parseQue
 const shared = (a, b) => ['style', 'tradition', 'colour', 'material', 'tier'].reduce((n, k) => n + (a.attributes[k] || []).filter((v) => (b.attributes[k] || []).includes(v)).length, 0);
 /** Similar looks, then similar price. Photo-less items never crowd out photographed ones. */
 export function relatedItems(view, item, limit = 8) {
-  const pool = view.listed.filter((i) => i.productUuid !== item.productUuid && i.category.slug === item.category.slug);
+  const pool = view.listed.filter((i) => i.productUuid !== item.productUuid && i.category.slug === item.category.slug && !(item.baseUuid && i.baseUuid === item.baseUuid));
   const similar = pool.map((i) => ({ i, n: shared(item, i) * 4 + (i.quality.hasPhoto ? 3 : 0) + (i.brand === item.brand ? 1 : 0) }))
     .sort((a, b) => b.n - a.n || Math.abs(Number(a.i.code) - Number(item.code)) - Math.abs(Number(b.i.code) - Number(item.code)) || naturalCode(a.i).localeCompare(naturalCode(b.i))).slice(0, limit).map((r) => r.i);
   const taken = new Set(similar.map((i) => i.productUuid));
@@ -246,5 +260,6 @@ export function productDetail(view, item) {
     ...cardOf(item), slug: item.slug, pageUrl: item.pageUrl, images: item.images, description: item.description, specs: describeAttributes(item.attributes), attributes: item.attributes,
     pricing: item.pricing, priceHeld: item.priceHeld, videoUrl: item.videoUrl, inclusions: item.inclusions, exclusions: item.exclusions, faqs: item.faqs, customisation: item.customisation,
     deliveryNote: item.deliveryNote, seo: item.seo, ...relatedItems(view, item),
+    baseTitle: item.baseTitle || '', designs: (item.baseUuid ? view.designsOf.get(item.baseUuid) || [] : []).filter((i) => i.productUuid !== item.productUuid).map(cardOf),
   };
 }

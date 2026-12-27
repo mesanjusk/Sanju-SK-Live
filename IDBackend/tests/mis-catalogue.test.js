@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import express from 'express';
-import { buildCatalog, priceQuote, toPublicProduct, verifyQuoteToken, toFeet } from '../utils/misCatalog.js';
+import { addonLabels, buildCatalog, priceQuote, toPublicProduct, verifyQuoteToken, toFeet } from '../utils/misCatalog.js';
 import { readOnlyMis, MIS_READ_COLLECTIONS, misCatalogueEnabled } from '../utils/misReadOnly.js';
 import { createMisCatalogueRouter } from '../routes/misCatalogue.js';
 
@@ -191,7 +191,7 @@ test('vendored MIS pricing files are unchanged copies', () => {
 const PINNED = {
   rateCardPricing: '6525ed987e389446c20a36b4fb965885e34a4faaad42f24f79841401354b98ca',
   weddingCardPricing: '0b70aa160aabf50cd1847cf48f612da9ab02e41301a4d2bb13ae8c7deb8cea50',
-  optionPricing: '44a3da3827575cf62bd7372c0b5f4e8c2ddd17bd6e9302dee57fe08e3086d119',
+  optionPricing: '07db7d19023eb154380e7e7d64ecacb4dfb6bb38699bcc86e5c12147a1ff8c2e',
   priceTablePricing: '1962aee3665ce81b905b6a77dc934aafce950634d3abe314d25894980e9c1439',
 };
 
@@ -242,35 +242,73 @@ test('MIS Website Items details: photos, text, slug and draft/hidden status', ()
   assert.equal(toPublicProduct(sticker).details, undefined);
 });
 
-test('designs from MIS Website Designs add photos without new products and never leak print files', () => {
+test('every design is a product of its own; its item leaves the lists but its old address keeps working', () => {
+  const pic = (n) => `https://res.cloudinary.com/dmvvfvlrc/${n}.jpg`;
   const designs = [
-    { designUuid: 'd-vc-2', itemUuid: 'i-vc', name: 'Doctor Blue 12', status: 'published', sortOrder: 2,
-      photos: [{ url: 'https://res.cloudinary.com/dmvvfvlrc/b.jpg', alt: 'blue' }],
+    { designUuid: 'd-vc-2', itemUuid: 'i-vc', name: 'Doctor Blue 12', code: 'VC-012', status: 'published', sortOrder: 2, description: 'For clinics', optionsOff: ['o-lam'],
+      photos: [{ url: pic('b'), alt: 'blue' }],
       templates: [{ templateUuid: 't1', name: 'Front', side: 'front', active: true, layout: { secret: 1 }, background: { url: 'https://x/bg.png' } },
         { templateUuid: 't2', name: 'Old', active: false }],
       originals: [{ publicId: 'private/print', name: 'print.pdf' }] },
-    { designUuid: 'd-vc-1', itemUuid: 'i-vc', name: 'Shop Opening', status: 'published', sortOrder: 1, photos: [{ url: 'https://res.cloudinary.com/dmvvfvlrc/a.jpg' }] },
+    { designUuid: 'd-vc-1', itemUuid: 'i-vc', name: 'Shop Opening', status: 'published', sortOrder: 1, photos: [{ url: pic('a') }] },
     { designUuid: 'd-vc-draft', itemUuid: 'i-vc', name: 'Draft', status: 'draft', photos: [{ url: 'https://x/d.jpg' }] },
     { designUuid: 'd-vc-nophoto', itemUuid: 'i-vc', name: 'No photo', status: 'published', photos: [] },
+    // The card's own record adds photos; a hidden one takes the card off the website.
     { designUuid: 'd-w1', itemUuid: 'i-wed', weddingBrand: 'M', weddingCode: '1234', status: 'published',
-      photos: [{ url: 'https://res.cloudinary.com/dmvvfvlrc/w.jpg' }], templates: [{ templateUuid: 'tw', name: 'Front', side: 'front' }] },
+      photos: [{ url: pic('w') }], templates: [{ templateUuid: 'tw', name: 'Front', side: 'front' }] },
     { designUuid: 'd-w2', itemUuid: 'i-wed', weddingBrand: 'M', weddingCode: '9999', status: 'hidden', photos: [] },
+    // Designs of a card number.
+    { designUuid: 'd-hidden-card', itemUuid: 'i-wed', cardRef: 'M:9999', name: 'Lotus', status: 'published', photos: [{ url: pic('l') }] },
   ];
-  const before = buildCatalog({ ...inputs, publishWithoutImage: true });
-  const c = buildCatalog({ ...inputs, designs, publishWithoutImage: true });
-  assert.equal(c.products.length, before.products.length - 1); // only the hidden wedding card goes
-  const item = c.products.find((p) => p.title === 'Visiting Card'), inList = toPublicProduct(item), vc = toPublicProduct(item, { full: true });
-  assert.deepEqual([inList.designCount, inList.designs], [2, undefined], 'lists stay small');
-  assert.deepEqual(vc.designs.map((d) => d.name), ['Shop Opening', 'Doctor Blue 12']);
-  assert.deepEqual(vc.images, ['https://res.cloudinary.com/dmvvfvlrc/a.jpg']);
-  assert.equal(vc.imagePlaceholder, false);
-  assert.deepEqual(vc.designs[1].templates, [{ templateUuid: 't1', name: 'Front', side: 'front' }]);
+  const options = [{ optionUuid: 'o-lam', name: 'Lamination', scope: 'all', selection: 'one', status: 'active',
+    choices: [{ choiceUuid: 'l0', label: 'Without', isDefault: true }, { choiceUuid: 'l1', label: 'With', priceType: 'per_piece', amount: 2 }] }];
+  const c = buildCatalog({ ...inputs, designs, options, publishWithoutImage: true });
+  const item = c.products.find((p) => p.title === 'Visiting Card'), own = c.products.filter((p) => p.baseUuid === item.productUuid);
+  assert.equal(item.unlisted, true);
+  assert.deepEqual(own.map((p) => p.title), ['Visiting Card – Shop Opening', 'Visiting Card – Doctor Blue 12'], 'in the order staff gave');
+  assert.equal(new Set(c.products.map((p) => p.productUuid)).size, c.products.length);
+  const group = c.categories.find((x) => x.categoryId === item.categoryId);
+  assert.equal(group.productCount, c.products.filter((p) => p.categoryId === item.categoryId && !p.unlisted).length);
+  const [first, blue] = own.map((p) => toPublicProduct(p));
+  assert.deepEqual([blue.images, blue.startingPrice, blue.designCode, blue.baseTitle], [[pic('b')], item.startingPrice, 'VC-012', 'Visiting Card']);
+  assert.deepEqual(blue.templates, [{ templateUuid: 't1', name: 'Front', side: 'front' }]);
+  assert.equal(blue.details.description, 'For clinics');
+  // An add-on can be switched off for one design.
+  assert.deepEqual([first.options?.length, blue.options], [1, undefined]);
+  assert.equal(priceQuote(own[0], { qty: 200, addons: { 'o-lam': 'l1' } }).subtotal, 700);
+  assert.match(priceQuote(own[1], { qty: 200, addons: { 'o-lam': 'l1' } }).error, /no longer available/);
+  assert.deepEqual(toPublicProduct(item, { others: own }).designs.map((d) => [d.name, d.image, d.photos]), [['Shop Opening', pic('a'), 1], ['Doctor Blue 12', pic('b'), 1]]);
+  assert.equal(toPublicProduct(item).designs, undefined, 'lists stay small');
   const card = toPublicProduct(c.products.find((p) => p.kind === 'wedding_card' && p.code === '1234'));
-  assert.deepEqual(card.images, ['https://res.cloudinary.com/x/a.jpg', 'https://res.cloudinary.com/dmvvfvlrc/w.jpg']);
-  assert.equal(card.designUuid, 'd-w1');
-  assert.ok(!c.products.some((p) => p.code === '9999'));
-  const json = JSON.stringify(c.products.map((p) => toPublicProduct(p, { full: true })));
+  assert.deepEqual([card.images, card.designUuid, card.unlisted], [['https://res.cloudinary.com/x/a.jpg', pic('w')], 'd-w1', undefined]);
+  assert.ok(!c.products.some((p) => p.code === '9999'), 'a hidden card hides its designs too');
+  const json = JSON.stringify(c.products.map((p) => toPublicProduct(p, { others: own })));
   assert.doesNotMatch(json, /private\/print|print\.pdf|secret|bg\.png|d-vc-draft/);
+});
+
+test('one wedding card number, many designs, each with add-ons on top of the card price', () => {
+  const pic = (n) => `https://res.cloudinary.com/dmvvfvlrc/${n}.jpg`;
+  const design = (id, name, sortOrder, more = {}) => ({ designUuid: id, itemUuid: 'i-wed', cardRef: 'M:1234', name, status: 'published', sortOrder, photos: [{ url: pic(id + '-1') }, { url: pic(id + '-2') }], ...more });
+  const choice = (id, amount = 0, priceType = amount ? 'per_piece' : 'none') => ({ choiceUuid: id, label: id, priceType, amount, isDefault: !amount });
+  const option = (id, itemUuids, choices, more = {}) => ({ optionUuid: id, name: id, scope: 'item', itemUuids, selection: 'one', status: 'active', choices, ...more });
+  const options = [
+    option('series', ['wedding:M'], [choice('without'), choice('doori', 3)]),
+    option('card', ['wedding:M:1234'], [choice('single'), choice('both', 1.5)]),
+    option('other-series', ['wedding:K'], [choice('a'), choice('b', 1)]),
+    option('all-but', [], [choice('c'), choice('d', 1)], { scope: 'all', excludeItemUuids: ['wedding:M:1234'] }),
+    // Price not entered yet: not offered to customers.
+    option('no-price', ['wedding:M'], [choice('without'), { ...choice('acrylic'), priceType: 'per_piece' }]),
+  ];
+  const c = buildCatalog({ ...inputs, options, designs: [design('ganesh', 'Ganesh', 0), design('peacock', 'Peacock', 1, { optionsOff: ['series'] })] });
+  const [ganesh, peacock] = c.products.filter((p) => p.baseUuid);
+  assert.deepEqual([ganesh.title, peacock.title], ['SK (M) 1234 – Ganesh', 'SK (M) 1234 – Peacock']);
+  assert.deepEqual([ganesh.kind, ganesh.brand, ganesh.code, ganesh.images.length], ['wedding_card', 'M', '1234', 2]);
+  assert.deepEqual([ganesh, peacock].map((p) => p.options.map((o) => o.optionUuid)), [['card', 'series'], ['card']]);
+  // The card's own price stays as it was: 4400 + 300 + 300 + 100 for 200 cards.
+  const plain = priceQuote(ganesh, { qty: 200 }), full = priceQuote(ganesh, { qty: 200, addons: { series: 'doori', card: 'both' } });
+  assert.equal(plain.total, priceQuote(c.products.find((p) => p.unlisted), { qty: 200 }).total);
+  assert.equal(full.total, plain.total + 200 * 4.5);
+  assert.deepEqual(full.inputs.addons.map((a) => a.label), ['card: both', 'series: doori']);
 });
 
 test('add-on options: both sides, frame and installation priced on top, staff-only details never leak', () => {
@@ -291,7 +329,7 @@ test('add-on options: both sides, frame and installation priced on top, staff-on
   assert.deepEqual(vc.options.map((o) => o.optionUuid), ['o-inst', 'o-sides']);
   assert.deepEqual(vc.options[0].choices.map((x) => x.choiceUuid), ['i1']); // no sq-ft lamination on cards
   assert.deepEqual(flex.options.map((o) => o.optionUuid).sort(), ['o-frame', 'o-inst']);
-  assert.equal(wed.options, undefined);
+  assert.deepEqual(wed.options.map((o) => o.optionUuid), ['o-inst'], 'an option for all products is for wedding cards too');
   assert.doesNotMatch(JSON.stringify(c.products.map(toPublicProduct)), /v-secret|costAmount|production/);
 
   // 200 cards both sides: slab 1.5 x 200 = 300 + 0.5 x 200 = 100
@@ -299,6 +337,8 @@ test('add-on options: both sides, frame and installation priced on top, staff-on
   assert.equal(q1.subtotal, 400);
   assert.deepEqual(q1.inputs.addons.map((a) => a.label), ['Printing sides: Both sides']);
   assert.equal(priceQuote(vc, { qty: 200 }).subtotal, 300); // single side is the default
+  assert.deepEqual([priceQuote(vc, { qty: 200 }).inputs.addons.map((a) => a.label), priceQuote(vc, { qty: 200 }).lines.length], [['Printing sides: Single side'], 1], 'a free default is named, but is no line of ₹0');
+  assert.deepEqual([addonLabels(vc, { 'o-sides': 's2' }), addonLabels(vc, {}), addonLabels(vc, { gone: 'x' })], [['Printing sides: Both sides'], ['Printing sides: Single side'], []]);
   assert.match(priceQuote(vc, { qty: 200, addons: { 'o-sides': 'nope' } }).error, /valid/);
 
   // Flex 6 x 3 ft, 1 piece: 18 sq ft x 12 = 216; frame 18 running ft x 20 = 360; installation 300; lamination 18 x 8 = 144; GST 18%

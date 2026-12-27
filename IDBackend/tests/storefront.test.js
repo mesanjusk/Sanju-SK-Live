@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fixtureCatalogue, find, quote } from './helpers/storefrontFixture.js';
-import { applyPriceDecisions, inspectPrices, priceFingerprint, priceReportCsv, reviewState, toCsv } from '../platform/storefront/priceCheck.js';
+import { applyPriceDecisions, checkCatalogue, inspectPrices, priceFingerprint, priceReportCsv, reviewState, toCsv } from '../platform/storefront/priceCheck.js';
 import { buildView, catalogueQuery, findProduct, isOpen, productDetail } from '../platform/storefront/view.js';
 import { defaultSettings, mergeSettings, parseSettings } from '../platform/storefront/settings.js';
 import { bestDiscount, cartQuote, estimate } from '../platform/storefront/estimate.js';
@@ -14,6 +14,7 @@ import { orderForCustomer, orderToken, tokenMatches, forMisInbox } from '../plat
 import { dateRange } from '../platform/storefront/marketing.js';
 import { cleanAnalyticsEvent } from '../utils/growthAnalytics.js';
 import { storefrontEntries } from '../routes/seoRoutes.js';
+import * as seo from '../utils/misProductSeo.mjs';
 
 const settings = defaultSettings();
 function shop({ merch = new Map(), reviews = new Map(), policy = {}, seen, stats } = {}) {
@@ -206,4 +207,30 @@ test('a zero MIS price is shown as "ask for price", never as free', () => {
   const p = { productUuid: 'x', startingPrice: 0, priceOnRequest: false };
   const [out] = applyPriceDecisions([p], [{ issue: 'missing' }], new Map(), { hold: false });
   assert.equal(out.startingPrice, null); assert.equal(out.priceOnRequest, true);
+});
+
+test('designs as products: price decided once on the item, own address, old addresses open the first design', () => {
+  const pic = (n) => ({ url: `https://res.cloudinary.com/x/${n}.jpg` });
+  const theme = (id, name, code, sortOrder) => ({ designUuid: id, itemUuid: 'i-wed', cardRef: 'M:' + code, name, status: 'published', sortOrder, photos: [pic(id)] });
+  const cat = fixtureCatalogue({ designs: [theme('g', 'Ganesh', '507', 1), theme('a', 'Zari', '507', 0), theme('w', 'Peacock', '506', 0)] });
+  const base = find(cat.products, 'SK (M) 507'), held = find(cat.products, 'SK (M) 506');
+  const merch = new Map([[base.productUuid, { productUuid: base.productUuid, name: 'Old name', images: [{ url: 'https://x/own.jpg', role: 'front' }], attributes: { style: ['Royal'] }, badge: 'NEW' }]]);
+  const { rows, products } = checkCatalogue(cat.products, new Map(), { hold: true });
+  assert.equal(rows.length, cat.products.filter((p) => !p.baseUuid).length, 'staff see one row for a card, not one for each design');
+  const view = buildView({ products, categories: cat.categories, merch, settings });
+  const [zari, ganesh] = view.listed.filter((i) => i.baseUuid === base.productUuid).sort((a, b) => a.designOrder - b.designOrder);
+  assert.deepEqual([zari.name, ganesh.name, ganesh.price, ganesh.attributes.style, ganesh.badge], ['SK (M) 507 – Zari', 'SK (M) 507 – Ganesh', products.find((p) => p.productUuid === base.productUuid).startingPrice, ['Royal'], 'NEW']);
+  assert.deepEqual(ganesh.images.map((i) => i.url), [pic('g').url], 'only its own photos');
+  assert.ok(!view.items.some((i) => i.unlisted) && !view.listed.some((i) => i.productUuid === base.productUuid));
+  assert.deepEqual([view.byUuid.get(products.find((p) => p.designUuid === 'w').productUuid).priceHeld, view.byUuid.get(held.productUuid).priceHeld], [true, true]);
+  // Every older address of the card opens its first design.
+  for (const id of [base.productUuid, `sk-m-507-${base.productUuid.slice(0, 8)}`]) assert.equal(findProduct(view, id), zari);
+  assert.equal(findProduct(view, ganesh.slug), ganesh);
+  const page = productDetail(view, ganesh);
+  assert.deepEqual([page.baseTitle, page.designs.map((d) => d.name)], ['SK (M) 507', ['SK (M) 507 – Zari']]);
+  assert.ok(![...page.similar, ...page.budget].some((c) => c.id === zari.productUuid), 'shown once, not again under More like this');
+  // The number finds every design of the card.
+  assert.deepEqual(catalogueQuery(view, { q: 'M507' }).items.map((i) => i.name), ['SK (M) 507 – Zari', 'SK (M) 507 – Ganesh']);
+  const { misSitemapPaths } = seo;
+  assert.ok(!misSitemapPaths(products).includes('/catalogue/' + base.productUuid) && misSitemapPaths(products).includes('/catalogue/' + ganesh.productUuid));
 });

@@ -1,26 +1,20 @@
-// One item, many designs, each with its own photos (IDBackend/platform/itemDesigns.js).
+// Every design of an item or wedding card is a product of its own
+// (IDBackend/platform/itemDesigns.js); its page also shows the item's other designs.
 
 export const designName = (d) => (d?.name && d.code && d.name !== d.code ? `${d.name} (${d.code})` : d?.name || d?.code || 'Design');
 
-/** The design being looked at: the one in the address, else the first. */
-export const chosenDesign = (product, designUuid) => {
-  const designs = product?.designs || [];
-  return designs.find((d) => d.designUuid === designUuid) || designs[0] || null;
-};
-
-/** Photos to swipe through: the design's own first, then the item's general ones. */
-export function photosOf(product, design) {
-  const own = product?.imagePlaceholder ? [] : product?.images || [], alts = product?.imageAlts || [];
-  if (!design) return own.map((src, i) => ({ src, alt: alts[i] || product.title }));
-  const name = `${product.title}, ${designName(design)}`;
-  return [
-    ...design.images.map((src, i) => ({ src, alt: design.imageAlts?.[i] || name })),
-    ...own.filter((src) => !product.designs.some((d) => d.images.includes(src))).map((src) => ({ src, alt: alts[own.indexOf(src)] || product.title })),
-  ];
+/** The item's own old address, or a link shared before designs had pages: where to go instead. */
+export function designAddress(product, designUuid) {
+  if (!product?.unlisted || !product.designs?.length) return '';
+  const d = product.designs.find((x) => x.designUuid === designUuid) || product.designs[0];
+  return '/catalogue/' + d.productUuid;
 }
 
-/** What goes into the cart, so our studio knows which design was meant. */
-export function choiceOf(product, design, photo) {
-  if (design) return { designUuid: design.designUuid, photo: photo < design.images.length ? photo : 0 };
-  return product?.images?.length > 1 ? { photo } : {};
+/** Photos to swipe through. */
+export function photosOf(product) {
+  const own = product?.imagePlaceholder ? [] : product?.images || [];
+  return own.map((src, i) => ({ src, alt: product.imageAlts?.[i] || product.title }));
 }
+
+/** What goes into the cart next to the product, so our studio knows which photo was meant. */
+export const choiceOf = (product, photo) => (product?.images?.length > 1 && !product.imagePlaceholder ? { photo } : {});

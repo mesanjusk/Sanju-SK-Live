@@ -138,6 +138,21 @@ export function applyPriceDecisions(products, rows, reviews, { hold }) {
   });
 }
 
+/**
+ * Every product of the catalogue with its price checked and decided. Prices
+ * belong to MIS items, so staff decide once for an item and all its designs.
+ */
+export function checkCatalogue(catalogue, reviews, { hold }) {
+  const items = catalogue.filter((p) => !p.baseUuid), rows = inspectPrices(items);
+  const checked = new Map(applyPriceDecisions(items, rows, reviews, { hold }).map((p) => [p.productUuid, p]));
+  const products = catalogue.map((p) => {
+    if (!p.baseUuid) return checked.get(p.productUuid);
+    const { startingPrice, priceState, priceHeld, priceOnRequest, _source } = checked.get(p.baseUuid);
+    return { ...p, startingPrice, priceState, _source, ...(priceHeld ? { priceHeld } : {}), ...(priceOnRequest ? { priceOnRequest } : {}) };
+  });
+  return { items, rows, products };
+}
+
 const csvCell = (v) => {
   const s = String(v ?? '');
   // A leading = + - @ would run as a formula in Excel.
