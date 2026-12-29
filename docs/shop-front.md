@@ -38,7 +38,7 @@ In the print studio, the monogram, location QR and print check appear only when 
 
 | Screen | Use |
 |---|---|
-| Price approval | Final price, customer approval, confirmation, payments, proof, print check |
+| Price approval | The customer's artwork, print check, proof, price link. Opened from the order in MIS with "Artwork and print file" |
 | Lead follow-up | 11 stages, person, reminder, history |
 | Quotations | Final amount and PDF link |
 | Marketing | Date range, sources, campaigns, searches, CSV |
@@ -50,7 +50,8 @@ In the print studio, the monogram, location QR and print check appear only when 
 ## What changes on existing pages
 
 - A price that looks wrong (for example the price of 100 cards typed as the price of one) shows "Ask for price" until someone decides it in Price check. A zero price shows "Ask for price" instead of "₹0". Switch the first rule off in Shop settings, What to show.
-- An order from the cart is an enquiry until its price is approved, so printing stages open after "Confirm the order" in Price approval.
+- An order from the cart is a normal MIS order within a minute. Staff change its progress, bill and payment in MIS; MIS writes `mis` (order number, stage, total, paid) and `stage` on the cart order, and the customer's page follows. Until MIS has it, it can be moved in Price approval.
+- Once MIS has an order in print or later it counts as confirmed, and the MIS bill is shown as its final price unless the customer approved another one here.
 - The static service pages also open at their address without `/index.html`.
 
 ## Still needs a person
@@ -58,7 +59,7 @@ In the print studio, the monogram, location QR and print check appear only when 
 - Decide the prices waiting in Price check, and add photos.
 - Tag products (style, tradition, language) to get those filters.
 - Rates for extras, and whether GST is added to estimates.
-- `WHATSAPP_APP_SECRET`, `MIS_ORDER_WEBHOOK_URL` and `MIS_ORDER_WEBHOOK_SECRET` on the server.
+- `WHATSAPP_APP_SECRET` on the server.
 - Google and Meta IDs, and submitting the sitemap in Search Console.
 
 Not included: CMYK conversion and PDF/X (print files are RGB), invoices (they stay in MIS), and automatic WhatsApp reminders.

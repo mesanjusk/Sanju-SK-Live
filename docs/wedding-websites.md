@@ -10,7 +10,7 @@ Customers order a wedding website the same way as a printed card: design, Order,
 | Order | The browser gets its own private draft, and the cart line points to it | `POST /api/shop-website` in `modules/einvite`, then `POST /api/shop/cart/items` |
 | Fill in | `/design/<id>`: names, date, functions, venue, photos, music, wording. "Done" returns to the cart | `modules/einvite/src/components/invite/live` |
 | Confirm | Same order number and WhatsApp message as every order | `IDBackend/platform/shopCart.js` |
-| Check and publish | Workspace → Website cart orders → the order. Names and date must be filled in | `IDFrontend/src/pages/admin/WebsiteLine.jsx` |
+| Check and publish | MIS order → "Artwork and print file", or Workspace → Price approval → the order. Names and date must be filled in | `IDFrontend/src/pages/admin/WebsiteLine.jsx` |
 | Send the links | Guest link and private edit link, with a ready WhatsApp message. Nothing is sent automatically | `websiteLinks` |
 | Guest replies | On the order, and on the couple's private page | `modules/einvite/src/components/guest/guest-replies.tsx` |
 

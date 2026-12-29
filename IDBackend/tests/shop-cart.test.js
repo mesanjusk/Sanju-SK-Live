@@ -5,7 +5,7 @@ import { buildCatalog, priceQuote } from '../utils/misCatalog.js';
 import { relatedProducts } from '../utils/relatedProducts.js';
 import { createShopCartRouter } from '../routes/shopCart.js';
 import { issueGuestToken } from '../platform/designStore.js';
-import { forMisInbox, orderForCustomer } from '../platform/storefront/journey.js';
+import { orderForCustomer } from '../platform/storefront/journey.js';
 import { normalizeMobile, cleanPrint, cleanOptions, cartWhatsappText, cleanLayout } from '../platform/shopCart.js';
 
 // ---- tiny in-memory Mongo stand-in ----------------------------------------
@@ -373,7 +373,6 @@ test('a design is ordered as its own product, and the order names the item and t
     assert.match(done.whatsappText, /1\. Visiting Card, design Doctor Blue \(VC-1\).*Both sides.* x 100/);
     const order = db.data.get('cart_orders')[0];
     assert.deepEqual([order.lines[0].title, order.lines[0].design.designUuid, order.lines[0].images], ['Visiting Card', 'd-doc', [cloud('d1'), cloud('d2')]]);
-    assert.match(forMisInbox(order).customer.instructions, /Visiting Card - Doctor Blue \(VC-1\) x 100/);
   } finally { catalogValue.byUuid.delete(design.productUuid); s.close(); }
 });
 
@@ -402,8 +401,5 @@ test('an item saved with a design before designs were products: the chosen desig
     const order = db.data.get('cart_orders')[0];
     assert.deepEqual(order.lines.map((l) => l.images), [[cloud('blue-1'), cloud('blue-2')], [cloud('red-1')], [], [cloud('f1'), cloud('f2'), cloud('f3')]]);
     assert.deepEqual(orderForCustomer(order).lines.map((l) => [l.design, l.image]), [['Doctor Blue (LH-1)', cloud('blue-2')], ['Red', cloud('red-1')], ['', ''], ['Photo 3', cloud('f3')]]);
-    assert.match(forMisInbox(order).customer.instructions, /Letterhead - Doctor Blue \(LH-1\) x 100/);
-    assert.equal(forMisInbox({ ...order, lines: order.lines.slice(0, 1) }).title, 'Letterhead - Doctor Blue (LH-1)');
-    assert.equal(forMisInbox({ ...order, lines: [] }).title, 'Website enquiry');
   } finally { s.close(); }
 });

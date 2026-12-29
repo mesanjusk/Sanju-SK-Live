@@ -12,11 +12,11 @@ Every design of an MIS item or wedding card number is a product of its own on sa
 
 | What | Where |
 |---|---|
-| Add designs | MIS → Workflow → Design → Website Designs → the product, or Wedding Card → the card number. "Add many designs" turns a pile of photos into designs in one go |
+| Add designs | MIS → Items Report → the item or wedding card number → Photos, designs and add-ons. It also opens by itself after Add Item. "Add many designs" turns a pile of photos into designs in one go |
 | Order on the website | "Earlier" and "Later" on the same list |
-| Add-ons (lamination, front and back, acrylic, doori…) | The "Add-on options" tab. For every product, an item group, chosen items, a whole series of wedding cards, or one card number |
+| Add-ons (lamination, front and back, acrylic, doori…) | The "Add-ons" tab of the same window. For every product, an item group, chosen items, a whole series of wedding cards, or one card number |
 | An add-on one design cannot have | The design → "Add-ons for this design" → untick it |
-| Hide a card with all its designs | The card → "Card photos and show/hide" |
+| Hide a card or item with all its designs | "Card photos and show/hide", or "Item photos and show/hide" |
 
 ## What customers see
 

@@ -5,8 +5,8 @@ import CartJourney from './CartJourney';
 import PrintFile from './PrintFile';
 import { dayText } from './kit';
 
-// Website cart orders with their final price, the customer's approval, payments,
-// proof and print check. The plain list stays under "Website cart orders".
+// Website orders with their final price, the customer's approval, proof and print
+// check. Opened from the order in MIS, or from this list.
 const deliveryText = ({ method, address, city, pincode }) => (method === 'delivery' ? `Deliver to: ${address}, ${city} ${pincode}` : 'Customer will collect');
 
 const Facts = ({ order }) => <>

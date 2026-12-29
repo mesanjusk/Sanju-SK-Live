@@ -6,11 +6,6 @@ export const ALL_STAGES = Object.freeze([
   ['new', 'New'], ['old_design', 'Old design'], ['designing', 'Designing'], ['proof_sent', 'Proof sent'], ['ready_for_print', 'Ready for print'], ['printing', 'Printing'],
   ['post_print', 'Post-print work'], ['fitting', 'Fitting and packing'], ['ready', 'Ready'], ['delivered', 'Delivered'], ['hold', 'On hold'], ['cancelled', 'Cancelled'],
 ]);
-/** The steps of the Website cart orders screen. */
-export const STAGES = Object.freeze([
-  ['new', 'New'], ['designing', 'Designing'], ['proof_sent', 'Proof sent'], ['printing', 'Printing'],
-  ['ready', 'Ready'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'],
-]);
 export const stageLabel = (key) => ALL_STAGES.find(([k]) => k === key)?.[1] || 'New';
 const LANGUAGES = { en: 'English', hi: 'Hindi', mr: 'Marathi' };
 
