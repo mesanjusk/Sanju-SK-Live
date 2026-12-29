@@ -21,7 +21,7 @@
 import { randomUUID } from 'node:crypto';
 import { addonLabels } from '../utils/misCatalog.js';
 import { newOrderNumber } from './orders.js';
-import { JOURNEY, journeyOf, orderToken } from './storefront/journey.js';
+import { JOURNEY, finalPaiseOf, journeyOf, orderToken } from './storefront/journey.js';
 import { WEBSITE_KIND, WebsiteError, claimDraft, markOrdered, websiteSummaries } from './websites.js';
 import { DesignChoiceError, designLabel, lineImages, lineTitle, pickDesign, publicDesign } from './itemDesigns.js';
 import { CUSTOMER_PHOTO_MAX_BYTES, CUSTOMER_PHOTO_TYPES, customerUploadRecord } from './customerAssets.js';
@@ -305,7 +305,7 @@ export async function readCart(db, { guest, catalog, quote, cookies, newId }) {
     customer: publicCustomer(customer),
     orders: orders.map((o) => ({
       orderNumber: o.orderNumber, createdAt: o.createdAt, status: o.status, lineCount: o.lines.length, estimate: o.estimate, free: isFree(o.lines),
-      journey: journeyOf(o), label: o.stage === 'cancelled' ? 'Cancelled' : JOURNEY[journeyOf(o)].label, finalPaise: o.finalPaise ?? null, link: orderLink(o),
+      journey: journeyOf(o), label: o.stage === 'cancelled' ? 'Cancelled' : JOURNEY[journeyOf(o)].label, finalPaise: finalPaiseOf(o), link: orderLink(o),
     })),
   };
 }
@@ -483,7 +483,7 @@ export async function confirmCart(db, { guest, catalog, quote, input, newId }) {
     const product = lineProduct(cat, row, sites.get(row.website?.invitationId));
     const price = priceLine(product, row.options, quote);
     return {
-      cartItemUuid: row.cartItemUuid, productUuid: product?.productUuid || row.productUuid, itemUuid: row.itemUuid || '', title: product ? lineTitle(product) : row.title, ...(row.website ? { website: row.website } : {}),
+      cartItemUuid: row.cartItemUuid, productUuid: product?.productUuid || row.productUuid, itemUuid: row.itemUuid || '', title: product ? lineTitle(product) : row.title, ...(product?.kind === 'wedding_card' ? { card: `${product.brand}:${product.code}` } : {}), ...(row.website ? { website: row.website } : {}),
       // The design sits on these product photos; keep them even if the product changes later.
       kind: product?.kind || (row.website ? WEBSITE_KIND : ''), images: (product || row.design ? lineImages(product, row.design) : row.image ? [row.image] : []).slice(0, 21), ...(row.design ? { design: row.design } : {}),
       options: row.options, print: row.print || null, photos: photos[i].filter((photo) => row.print.layout.some((box) => box.asset === photo.assetUuid)),

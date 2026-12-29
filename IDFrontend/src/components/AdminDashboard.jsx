@@ -53,7 +53,6 @@ import WorkspaceOverview from './admin/WorkspaceOverview';
 
 const MediaLibrary = lazy(() => import('../pages/admin/MediaLibrary'));
 const DesignStudio = lazy(() => import('../studio/DesignStudio'));
-const CartOrders = lazy(() => import('../pages/admin/CartOrders'));
 const PriceApproval = lazy(() => import('../pages/admin/storefront/PriceApproval'));
 const LeadPipeline = lazy(() => import('../pages/admin/storefront/LeadPipeline'));
 const Quotations = lazy(() => import('../pages/admin/storefront/Quotations'));
@@ -93,7 +92,6 @@ const ALL_NAV = [
   { key: 'analytics',     label: 'Analytics',     Icon: BarChartIcon,        permission: 'canViewAnalytics' },
   { key: 'customers',     label: 'Customers',            Icon: PeopleIcon,      permission: 'canManageOrders' },
   { key: 'orders',        label: 'Orders & production', Icon: AttachMoneyIcon, permission: 'canManageOrders' },
-  { key: 'cart-orders',   label: 'Website cart orders', Icon: ShoppingCartIcon, permission: 'canManageOrders' },
   { key: 'leads',         label: 'Leads',         Icon: LeaderboardIcon,     permission: 'canManageLeads' },
   { key: 'inbox',         label: 'WA Inbox',      Icon: InboxIcon,           permission: 'canManageWhatsApp' },
   { key: 'calendar', label: 'SK Calendar', Icon: Inventory2Icon, permission: 'canManageUsers' },
@@ -155,7 +153,9 @@ export default function AdminDashboard() {
   },[attempt,navigate]);
   const userName=session?.name||'Team member',userRole=session?.role||'',permissions=session?.permissions||{};
   const NAV=visibleNavigation(ALL_NAV,session);
-  const activeTab=NAV.some(n=>n.key===requestedTab)?requestedTab:NAV[0]?.key;
+  // Website orders are MIS orders now; old links to their list open the order's artwork and price page.
+  const wantedTab=requestedTab==='cart-orders'?'price-approval':requestedTab;
+  const activeTab=NAV.some(n=>n.key===wantedTab)?wantedTab:NAV[0]?.key;
   const handleTab=key=>{
     if(!NAV.some(n=>n.key===key))return;
     setRequestedTab(key);navigate('/admin?tab='+encodeURIComponent(key));
@@ -197,7 +197,6 @@ export default function AdminDashboard() {
       case 'overview':      return <WorkspaceOverview key={session.id} onNavigate={handleTab} permissions={permissions} name={userName} role={userRole} />;
       case 'analytics':     return <PageContainer title="Analytics" breadcrumb={['Admin', 'Analytics']}><AnalyticsPage /></PageContainer>;
       case 'customers':     return <Suspense fallback={<CircularProgress size={24} aria-label="Loading customer history" />}><CustomerOrders /></Suspense>;
-      case 'cart-orders':   return <Suspense fallback={<CircularProgress size={24} aria-label="Loading cart orders" />}><CartOrders /></Suspense>;
       case 'orders':        return <PageContainer title="Orders" breadcrumb={['Admin', 'Orders']}><OrdersManager canFinance={canManageFinance(session)} /></PageContainer>;
       case 'leads':         return <PageContainer title="Leads" breadcrumb={['Admin', 'Leads']}><LeadsManager /></PageContainer>;
       case 'calendar-artwork-review': return <AdminWorkspaceFrame key="calendarReview" workspace="calendarReview" />;

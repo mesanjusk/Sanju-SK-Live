@@ -3,8 +3,12 @@
 //
 // `status` belongs to the cart ("confirmed"). The studio's own progress is kept
 // apart in `stage` / `stageHistory`, so nothing that reads `status` changes.
+//
+// Each order is also a normal MIS order. Staff work in MIS: it writes the stage
+// here. This screen stays for what MIS has no place for: the customer's artwork
+// and print file, proofs, the price link and publishing wedding websites.
 
-import { JOURNEY, MIS_STAGE, isConfirmed, journeyOf } from './storefront/journey.js';
+import { JOURNEY, MIS_STAGE, finalPaiseOf, isConfirmed, journeyOf } from './storefront/journey.js';
 import { isFree, orderLink } from './shopCart.js';
 import { websiteForStaff } from './websites.js';
 import { designLabel } from './itemDesigns.js';
@@ -43,7 +47,7 @@ export function searchFilter(value) {
 function summary(order, { finance }) {
   return {
     orderUuid: order.orderUuid, orderNumber: order.orderNumber, createdAt: order.createdAt, stage: stageOf(order),
-    journey: journeyOf(order), journeyLabel: JOURNEY[journeyOf(order)].label, needsLegacyCheck: !order.journey,
+    misOrder: order.mis?.orderNumber ?? null, journey: journeyOf(order), journeyLabel: JOURNEY[journeyOf(order)].label, needsLegacyCheck: !order.journey,
     customer: order.customer ? { name: order.customer.name || '', mobile: order.customer.mobile || '' } : null,
     lines: (order.lines || []).map((line) => ({
       title: line.title, qty: line.options?.qty ?? null, design: designLabel(line.design),
@@ -88,7 +92,7 @@ export async function readCartOrder(db, { orderUuid, finance, catalog, newId }) 
     ...summary(order, { finance }),
     canCancel: finance, notes: order.notes || '', delivery: order.delivery || null, weddingDate: order.weddingDate || '', neededBy: order.neededBy || '', promisedOn: order.promisedOn || '',
     misStage: MIS_STAGE[stageOf(order)], approvals: (order.approvals || []).filter((a) => finance || a.kind !== 'quotation'), proof: order.proof || null,
-    ...(finance ? { finalPaise: order.finalPaise ?? null, advancePaise: order.advancePaise ?? null, payments: order.payments || [], link: orderLink(order) } : {}),
+    ...(finance ? { finalPaise: finalPaiseOf(order), misAmount: order.mis?.amount ?? null, advancePaise: order.advancePaise ?? null, payments: order.payments || [], link: orderLink(order) } : {}),
     history: (order.stageHistory || []).filter((h) => finance || !h.money).map(({ stage, note, by, at }) => ({ stage, note, by, at })),
     lines: order.lines.map((line) => {
       const product = current.get(line.productUuid);
@@ -111,6 +115,7 @@ export async function updateCartOrder(db, { orderUuid, input, finance, actor }) 
   if (stage !== from && [stage, from].includes('cancelled') && !finance) throw new CartOrderInputError('Only a manager can cancel or reopen an order.');
   const order = await findOrder(db, orderUuid);
   if (stageOf(order) !== from) throw new CartOrderConflict('Someone else has just changed this order. It has been reloaded.');
+  if (stage !== from && order.mis?.orderNumber) throw new CartOrderInputError(`This is MIS order ${order.mis.orderNumber}. Change its progress in MIS; it shows here within a minute.`);
   // Requests made before prices were tracked here (no `journey`) can still move freely.
   if (PRODUCTION.has(stage) && stage !== from && order.journey && !isConfirmed(order)) throw new CartOrderInputError('Open this order in “Price approval” first: set the final price and confirm the order.');
   const at = new Date();
@@ -121,9 +126,9 @@ export async function updateCartOrder(db, { orderUuid, input, finance, actor }) 
   if (!matchedCount) throw new CartOrderConflict('Someone else has just changed this order. It has been reloaded.');
 }
 
-/** Publishing finishes an order that is only websites. Other orders keep their stage. */
+/** Publishing finishes an order that is only websites. Other orders, and those in MIS, keep their stage. */
 export async function recordWebsiteStep(db, order, { action, site, actor }, at = new Date()) {
-  const only = order.lines.every((l) => l.website), stage = only && action === 'publish' ? 'delivered' : only && action === 'pause' ? 'designing' : stageOf(order);
+  const only = !order.mis?.orderNumber && order.lines.every((l) => l.website), stage = only && action === 'publish' ? 'delivered' : only && action === 'pause' ? 'designing' : stageOf(order);
   const note = action === 'publish' ? `Website published: ${site.url}` : 'Website paused. Guests cannot open it.';
   await db.collection(ORDERS).updateOne({ orderUuid: order.orderUuid }, { $set: { stage, stageUpdatedAt: at, updatedAt: at }, $push: { stageHistory: { $each: [{ stage, note, by: actor, at }], $slice: -200 } } });
 }

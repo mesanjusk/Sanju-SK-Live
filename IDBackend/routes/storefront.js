@@ -47,7 +47,7 @@ const browseLink = (filter) => {
   return (category ? '/shop/' + category : '/catalogue') + (q ? '?' + q : '');
 };
 
-export function createStorefrontRouter({ getDb: rawDb, catalog, quote, newId, whatsappNumber = async () => '', onLead = () => {}, onDecision = () => {}, limits = {}, env = process.env }) {
+export function createStorefrontRouter({ getDb: rawDb, catalog, quote, newId, whatsappNumber = async () => '', onLead = () => {}, limits = {}, env = process.env }) {
   const router = express.Router();
   const getDb = safeDb(rawDb, env);
   const limit = (max, windowMs = 60_000) => rateLimit({ windowMs, max, key: clientAddress, skip: isInternalCall });
@@ -198,7 +198,6 @@ export function createStorefrontRouter({ getDb: rawDb, catalog, quote, newId, wh
     const order = await orderByRef(req.body?.ref);
     await customerDecision(getDb(), order, req.body);
     const now = await orderByRef(req.body.ref);
-    void Promise.resolve().then(() => onDecision(now)).catch(() => {});
     res.json(await forCustomer(req, now));
   }));
 

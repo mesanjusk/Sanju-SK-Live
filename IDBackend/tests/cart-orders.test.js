@@ -80,6 +80,17 @@ test('stage changes are recorded, need the stage on screen, and leave the cart s
   assert.equal((await staff('GET', '/not-an-id')).status, 404);
 });
 
+test('once the order is in MIS its progress is changed there only; notes still work here', async (t) => {
+  const db = fakeDb(); db.order.mis = { orderNumber: 1203, orderUuid: 'm', stage: 'new_design', amount: 640 };
+  const staff = await start(t, db, 'staff'), admin = await start(t, db, 'admin');
+  const refused = await staff('PATCH', ONE, { from: 'new', stage: 'designing' });
+  assert.deepEqual([refused.status, /MIS order 1203/.test(refused.body.message)], [422, true]);
+  assert.equal((await staff('PATCH', ONE, { from: 'new', stage: 'new', note: 'Called' })).status, 200);
+  assert.match((await admin('POST', ONE + '/journey', { action: 'payment', paise: 1000 })).body.message, /MIS order 1203/);
+  const [seen, own] = [(await staff('GET', ONE)).body, (await admin('GET', ONE)).body];
+  assert.deepEqual([seen.misOrder, seen.misAmount, own.misAmount], [1203, undefined, 640], 'amounts stay with managers');
+});
+
 test('search understands order numbers, mobiles and names, and never runs as a pattern', () => {
   assert.deepEqual(searchFilter('  '), {});
   assert.deepEqual(searchFilter({ $gt: '' }), {});

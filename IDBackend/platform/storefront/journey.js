@@ -21,7 +21,14 @@ export const JOURNEY = Object.freeze({
   in_production: { label: 'In production', customer: 'Your order is being made.' },
 });
 export const JOURNEY_KEYS = Object.keys(JOURNEY);
-export const journeyOf = (order) => (Object.hasOwn(JOURNEY, order?.journey) ? order.journey : 'enquiry');
+// Every request is also a normal MIS order: MIS makes it and writes its number,
+// stage, total and payment to `mis` (MISBackend/src/services/websiteOrderService.js).
+// Once MIS has it in print or later, the price is agreed whatever was clicked here.
+const AGREED = new Set(['ready_to_print', 'print', 'fitting', 'bind_packing', 'ready', 'delivered', 'paid']);
+const isMaking = (order) => AGREED.has(order?.mis?.stage) && order.stage !== 'cancelled';
+export const journeyOf = (order) => (isMaking(order) ? 'in_production' : Object.hasOwn(JOURNEY, order?.journey) ? order.journey : 'enquiry');
+/** The price the customer approved here, or the MIS bill once the work is under way. */
+export const finalPaiseOf = (order) => order.finalPaise ?? (isMaking(order) && order.mis.amount > 0 ? Math.round(order.mis.amount * 100) : null);
 export const isConfirmed = (order) => JOURNEY_KEYS.indexOf(journeyOf(order)) >= JOURNEY_KEYS.indexOf('order_confirmed');
 
 /** The studio's stages and what MIS calls them, so staff see one vocabulary. */
@@ -29,12 +36,6 @@ export const MIS_STAGE = Object.freeze({
   new: 'new_design', old_design: 'old_design', designing: 'new_design', proof_sent: 'approval', ready_for_print: 'ready_to_print', printing: 'print',
   post_print: 'fitting', fitting: 'bind_packing', ready: 'ready', delivered: 'delivered', hold: 'hold', cancelled: 'cancelled',
 });
-/** The website order workflow the MIS inbox already understands. */
-export const WORKFLOW = Object.freeze({
-  new: 'new_order', old_design: 'design_in_progress', designing: 'design_in_progress', proof_sent: 'awaiting_approval', ready_for_print: 'ready_for_print', printing: 'in_print',
-  post_print: 'post_print', fitting: 'post_print', ready: 'ready', delivered: 'delivered', hold: 'on_hold', cancelled: 'cancelled',
-});
-
 // ---- the customer's private link --------------------------------------------------
 // Derived from the order's random ID and the server secret, so it can be shown
 // again without storing it, and cannot be worked out from an order number.
@@ -48,14 +49,16 @@ export function tokenMatches(orderUuid, token, env = process.env) {
 const maskMobile = (m) => (m ? m.slice(0, 2) + '******' + m.slice(-2) : '');
 /** What the holder of the link may see. No notes, staff names or full mobile number. */
 export function orderForCustomer(order) {
-  const journey = journeyOf(order), paid = (order.payments || []).reduce((n, p) => n + p.paise, 0);
+  const journey = journeyOf(order), final = finalPaiseOf(order), here = (order.payments || []).reduce((n, p) => n + p.paise, 0);
+  // Payments are kept in MIS. Without one recorded here only "paid in full" is known.
+  const paid = order.mis?.paid && final != null ? final : here, known = !order.mis || order.mis.paid || here > 0;
   return {
     orderNumber: order.orderNumber, createdAt: order.createdAt, journey, label: JOURNEY[journey].label, message: order.stage === 'cancelled' ? 'This request was cancelled.' : JOURNEY[journey].customer,
     stage: order.stage || 'new', cancelled: order.stage === 'cancelled', name: order.customer?.name || '', mobile: maskMobile(order.customer?.mobile),
     lines: (order.lines || []).map((l) => ({ title: l.title, qty: l.options?.qty ?? null, extras: l.addons || [], estimate: l.priceOnRequest ? null : l.estimate, hasDesign: Boolean(l.print), image: l.design?.image || l.images?.[0] || '', design: designLabel(l.design), website: Boolean(l.website) })),
     free: (order.lines || []).length > 0 && order.lines.every((l) => l.website && l.estimate === 0),
     estimatePaise: Math.round((order.estimate || 0) * 100), needsQuote: Boolean(order.needsQuote),
-    finalPaise: order.finalPaise ?? null, advancePaise: order.advancePaise ?? null, paidPaise: paid, balancePaise: order.finalPaise != null ? Math.max(0, order.finalPaise - paid) : null,
+    finalPaise: final, advancePaise: order.advancePaise ?? null, paidPaise: paid, balancePaise: final != null && known ? Math.max(0, final - paid) : null,
     delivery: order.delivery || null, promisedOn: order.promisedOn || '',
     approvals: (order.approvals || []).map(({ kind, decision, at, note }) => ({ kind, decision, at, note })),
     proof: order.proof?.url ? { url: order.proof.url, version: order.proof.version, sentAt: order.proof.sentAt, decision: order.proof.decision || '' } : null,
@@ -100,6 +103,7 @@ export async function staffJourney(db, order, input, { actor, cloudImage, now = 
   // Notes about money are marked, so production staff are never shown an amount.
   const money = ['quote', 'approve', 'payment'].includes(input?.action);
   let note;
+  if (order.mis?.orderNumber && ['payment', 'produce'].includes(input?.action)) throw new JourneyError(`This is MIS order ${order.mis.orderNumber}. Record payments and progress in MIS.`);
   switch (input?.action) {
     case 'quote':
       set.finalPaise = paise(input.finalPaise, 'the final amount');
@@ -149,19 +153,4 @@ export async function staffJourney(db, order, input, { actor, cloudImage, now = 
   // Matching `updatedAt` stops a double click recording one payment twice.
   const { matchedCount } = await db.collection('cart_orders').updateOne({ orderUuid: order.orderUuid, journey: order.journey ?? { $exists: false }, updatedAt: order.updatedAt }, { $set: set, $push: push });
   if (!matchedCount) throw new JourneyConflict('Someone else has just changed this order. It has been reloaded.');
-}
-
-/** A cart order or a lead in the shape the signed MIS website-order inbox accepts. */
-export function forMisInbox(order) {
-  const lines = order.lines || [], first = lines[0];
-  const qty = Math.min(100000, Math.max(1, lines.reduce((n, l) => n + (Number(l.options?.qty) || 0), 0) || 1));
-  return {
-    _id: order._id, title: (lines.length > 1 ? `${first.title} and ${lines.length - 1} more` : first?.title ? first.title + (first.design ? ` - ${designLabel(first.design)}` : '') : 'Website enquiry').slice(0, 200), quantity: qty,
-    customer: { name: order.customer?.name || '', phone: order.customer?.mobile || '', address: order.delivery?.address || '', instructions: [order.orderNumber, ...lines.map((l) => `${l.title}${l.design ? ` - ${designLabel(l.design)}` : ''} x ${l.options?.qty}`)].join('; ').slice(0, 500) },
-    customization: { artworkNotes: cleanText(order.notes, 500) }, workflowStatus: WORKFLOW[order.stage] || 'new_order',
-    status: ({ quotation_sent: 'quoted', quotation_approved: 'quoted', payment_received: 'paid' })[journeyOf(order)] || (isConfirmed(order) ? 'pending_payment' : 'pending_quote'),
-    artworkStatus: order.proof?.decision === 'approved' ? 'approved' : order.proof?.url ? 'awaiting_approval' : 'not_submitted',
-    amountPaise: Math.min(100000000, order.finalPaise ?? Math.round((order.estimate || 0) * 100)), createdAt: order.createdAt, updatedAt: order.updatedAt,
-    history: (order.stageHistory || []).map((h) => ({ event: 'stage', createdAt: h.at })),
-  };
 }

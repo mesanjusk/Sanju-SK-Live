@@ -10,11 +10,13 @@ import { FONTS } from '../../studio/fonts.mjs';
 import { PrintPage } from '../../studio/print/PrintPage.jsx';
 import { usePageAspect } from '../../studio/print/usePageAspect.js';
 import { usePreviewFonts } from '../../studio/print/usePreviewFonts.js';
-import { STAGES, designOf, downloadUrl, lineDetails, stageLabel, whatsappLink, wordingText } from './cartOrderModel.mjs';
+import { designOf, downloadUrl, lineDetails, stageLabel, whatsappLink, wordingText } from './cartOrderModel.mjs';
 import WebsiteLine from './WebsiteLine';
 import '../../studio/print/print-studio.css';
 
-// Orders customers confirmed from the website cart, with the exact design they made.
+// Orders customers confirmed from the website cart, with the exact design they
+// made. Each is also a normal MIS order, where staff change its progress and bill;
+// this is for the artwork, print file, proof and price link.
 const BASE = '/api/workspace/cart-orders';
 export const STAGE_COLOR = { new: 'error', designing: 'warning', proof_sent: 'info', printing: 'primary', ready: 'success', delivered: 'default', cancelled: 'default' };
 const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
@@ -24,12 +26,11 @@ const message = (error, fallback) => error.response?.data?.message || fallback;
 const price = (o) => (o.free ? 'Free' : o.estimate ? rupees(o.estimate) + (o.needsQuote ? ' + quote' : '') : 'To quote');
 const StageChip = ({ stage }) => <Chip size="small" label={stageLabel(stage)} color={useContext(Screen).colors[stage] || 'default'} />;
 
-// "Price approval" is this screen with more on it; see storefront/PriceApproval.jsx.
-// Optional parts: rowNote(order), isLocked(stage, order), progressHint(order), Facts, Steps, LineExtra.
-const PLAIN = { tab: 'cart-orders', title: 'Website cart orders', group: 'Sales & operations', stages: STAGES, colors: STAGE_COLOR };
-const Screen = createContext(PLAIN);
+// The screen itself is set up in storefront/PriceApproval.jsx.
+// Parts: rowNote(order), isLocked(stage, order), progressHint(order), Facts, Steps, LineExtra.
+const Screen = createContext(null);
 
-export default function CartOrders({ screen = PLAIN }) {
+export default function CartOrders({ screen }) {
   const [params, setParams] = useSearchParams();
   const orderUuid = params.get('order');
   const show = (id) => setParams(id ? { tab: screen.tab, order: id } : { tab: screen.tab });
@@ -94,7 +95,7 @@ function CartOrderList({ version, onOpen }) {
               <TableHead><TableRow><TableCell>Order</TableCell><TableCell>Customer</TableCell><TableCell>Items</TableCell>{priced && <TableCell>Estimate</TableCell>}<TableCell>Stage</TableCell></TableRow></TableHead>
               <TableBody>{data.orders.map((o) => (
                 <TableRow key={o.orderUuid} hover onClick={() => onOpen(o.orderUuid)} sx={{ cursor: 'pointer', verticalAlign: 'top' }}>
-                  <TableCell><Link component="button" type="button" sx={{ fontWeight: 600 }} onClick={(e) => { e.stopPropagation(); onOpen(o.orderUuid); }}>{o.orderNumber}</Link>
+                  <TableCell><Link component="button" type="button" sx={{ fontWeight: 600 }} onClick={(e) => { e.stopPropagation(); onOpen(o.orderUuid); }}>{o.orderNumber}</Link>{o.misOrder && <Typography variant="body2">MIS order {o.misOrder}</Typography>}
                     <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{when(o.createdAt)}</Typography></TableCell>
                   <TableCell>{o.customer ? <>{o.customer.name}<Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>{o.customer.mobile}</Typography></> : 'Not registered'}</TableCell>
                   <TableCell>{o.lines.map((l, i) => <Typography key={i} variant="body2">{l.title}{l.design ? `, ${l.design}` : ''}{l.qty ? ' x ' + l.qty : ''}
@@ -186,10 +187,10 @@ function Progress({ order, onSaved, reload }) {
     <SurfaceCard>
       <Stack sx={{ gap: 2 }}>
         <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}><Typography variant="h6">Progress</Typography><StageChip stage={order.stage} /></Stack>
-        <TextField select size="small" label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
+        {order.misOrder ? <Typography variant="body2" color="text.secondary">This is MIS order {order.misOrder}. Change its progress, bill and payment in MIS; it shows here within a minute.</Typography> : <><TextField select size="small" label="Stage" value={stage} onChange={(e) => setStage(e.target.value)}>
           {stages.map(([key, label]) => <MenuItem key={key} value={key} disabled={locked(key)}>{label}</MenuItem>)}
         </TextField>
-        {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}
+        {hint && <Typography variant="body2" color="text.secondary">{hint}</Typography>}</>}
         <TextField size="small" label="Note for the team (optional)" multiline minRows={2} value={note} onChange={(e) => setNote(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }} />
         {error && <Alert severity="warning">{error}</Alert>}
         <Button variant="contained" onClick={save} disabled={busy || (stage === order.stage && !note.trim())}>Save</Button>

@@ -17,7 +17,7 @@ import {
 import { WebsiteError, pauseWebsite, publishWebsite, websiteForStaff, websiteLinks } from '../platform/websites.js';
 import { JourneyConflict, JourneyError, staffJourney } from '../platform/storefront/journey.js';
 
-export function createCartOrdersRouter({ verify, getDb: rawDb, catalog, newId, onChange = () => {}, env = process.env }) {
+export function createCartOrdersRouter({ verify, getDb: rawDb, catalog, newId, env = process.env }) {
   const router = express.Router();
   const getDb = () => {
     const db = rawDb();
@@ -40,8 +40,6 @@ export function createCartOrdersRouter({ verify, getDb: rawDb, catalog, newId, o
     console.error('Cart orders error:', error?.name || 'Error', error?.codeName || error?.code || '');
     return res.status(503).json({ message: 'Cart orders are temporarily unavailable. Please try again.' });
   });
-  // Tell MIS in the background; a failed message never blocks staff.
-  const changed = (orderUuid) => void findCartOrder(getDb(), orderUuid).then((order) => onChange(order)).catch(() => {});
   const cloudImage = (value) => (/^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/[^\s]+$/.test(value || '') ? value : '');
   const read = (req) => readCartOrder(getDb(), { orderUuid: req.params.orderUuid, finance: req.finance, catalog, newId });
 
@@ -52,7 +50,6 @@ export function createCartOrdersRouter({ verify, getDb: rawDb, catalog, newId, o
   router.get('/:orderUuid', wrap(async (req, res) => res.json(await read(req))));
   router.patch('/:orderUuid', wrap(async (req, res) => {
     await updateCartOrder(getDb(), { orderUuid: req.params.orderUuid, input: req.body, finance: req.finance, actor: req.user.username });
-    changed(req.params.orderUuid);
     res.json(await read(req));
   }));
   // Final price, approval, confirmation, payments, proof: { action, … }
@@ -60,7 +57,6 @@ export function createCartOrdersRouter({ verify, getDb: rawDb, catalog, newId, o
     if (!req.finance && req.body?.action !== 'proof') return res.status(403).json({ message: 'Only a manager can change prices, confirmations and payments.' });
     const order = await findCartOrder(getDb(), req.params.orderUuid);
     await staffJourney(getDb(), order, req.body, { actor: String(req.user.username || 'Staff').slice(0, 150), cloudImage });
-    changed(req.params.orderUuid);
     return res.json(await read(req));
   }));
   // Wedding website on the order: { cartItemUuid, action: 'publish' | 'pause' | 'links' }
@@ -73,7 +69,6 @@ export function createCartOrdersRouter({ verify, getDb: rawDb, catalog, newId, o
     if (!['publish', 'pause'].includes(action)) throw new WebsiteError('Choose publish or pause.');
     const site = action === 'publish' ? await publishWebsite(db, id, { newId, mobile: order.customer?.mobile }) : await pauseWebsite(db, id, { newId });
     await recordWebsiteStep(db, order, { action, site, actor: String(req.user.username || 'Staff').slice(0, 150) });
-    changed(order.orderUuid);
     return res.json({ ...await read(req), ...(action === 'publish' ? { links: websiteLinks(site) } : {}) });
   }));
   return router;

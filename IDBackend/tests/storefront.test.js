@@ -10,7 +10,7 @@ import { mulDiv, percentOf, toPaise } from '../platform/storefront/money.js';
 import { matchFileName, parseMerch } from '../platform/storefront/merchandising.js';
 import { SERVICE_PAGES, isIndexable, servicePage } from '../platform/storefront/servicePages.js';
 import { quotationPdf } from '../platform/storefront/quotationPdf.js';
-import { orderForCustomer, orderToken, tokenMatches, forMisInbox } from '../platform/storefront/journey.js';
+import { orderForCustomer, orderToken, tokenMatches } from '../platform/storefront/journey.js';
 import { dateRange } from '../platform/storefront/marketing.js';
 import { cleanAnalyticsEvent } from '../utils/growthAnalytics.js';
 import { storefrontEntries } from '../routes/seoRoutes.js';
@@ -189,8 +189,18 @@ test('order links cannot be guessed and show no private details', () => {
   const seen = orderForCustomer(order), text = JSON.stringify(seen);
   assert.deepEqual([seen.balancePaise, seen.mobile], [300000, '98******10']);
   assert.doesNotMatch(text, /secret note|9876543210|Ravi|guestKey/);
-  const mis = forMisInbox(order);
-  assert.deepEqual([mis.customer.phone, mis.quantity, mis.amountPaise, mis.status], ['9876543210', 300, 500000, 'paid']);
+});
+
+test('the customer page follows the MIS order: work, bill and payment', () => {
+  const order = { orderUuid: 'o', orderNumber: 'SK-1', createdAt: new Date(), journey: 'enquiry', stage: 'printing', estimate: 100, lines: [{ title: 'Card', options: { qty: 100 }, estimate: 100 }], mis: { orderNumber: 1203, stage: 'print', amount: 125.5, paid: false } };
+  const seen = orderForCustomer(order);
+  assert.deepEqual([seen.journey, seen.stage, seen.finalPaise, seen.balancePaise], ['in_production', 'printing', 12550, null], 'the bill is known; what is paid is not');
+  assert.deepEqual([orderForCustomer({ ...order, mis: { ...order.mis, paid: true } }).paidPaise, orderForCustomer({ ...order, mis: { ...order.mis, paid: true } }).balancePaise], [12550, 0]);
+  const waiting = orderForCustomer({ ...order, stage: 'new', mis: { ...order.mis, stage: 'new_design' } });
+  assert.deepEqual([waiting.journey, waiting.finalPaise], ['enquiry', null], 'before printing nothing is called final');
+  assert.equal(orderForCustomer({ ...order, finalPaise: 12000 }).finalPaise, 12000, 'a price the customer approved stays');
+  assert.equal(orderForCustomer({ ...order, stage: 'cancelled' }).cancelled, true);
+  assert.doesNotMatch(JSON.stringify(seen), /1203/);
 });
 
 test('analytics keep MIS product IDs and Hindi searches, never contact details; CSV cannot run formulas', () => {
