@@ -39,7 +39,6 @@ export default function ProductPage({ data, shell }) {
         {p.faqs.length > 0 && <section><h2>Questions</h2>{p.faqs.map((f) => <details key={f.q} className="st-faq"><summary>{f.q}</summary><p>{f.a}</p></details>)}</section>}
       </div>
       {video && <section className="sk-store-related"><h2>Video</h2><iframe className="st-video" src={'https://www.youtube-nocookie.com/embed/' + video} title={`Video of ${p.name}`} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="fullscreen; picture-in-picture" /></section>}
-      {p.designs?.length > 0 && <section className="sk-store-related" aria-label="Other designs"><h2>Other designs of {p.baseTitle}</h2><CardGrid cards={p.designs} whatsapp={config.whatsapp} /></section>}
       {p.similar.length > 0 && <section className="sk-store-related" aria-label="More like this"><h2>More like this</h2><CardGrid cards={p.similar} whatsapp={config.whatsapp} /></section>}
       {p.budget.length > 1 && <section className="sk-store-related" aria-label="Around the same price"><h2>Around the same price</h2><CardGrid cards={p.budget} whatsapp={config.whatsapp} /><p className="sk-store-note"><Link className="st-link" to={budget}>See all near this price</Link></p></section>}
       <RecentlyViewed except={p.id} whatsapp={config.whatsapp} />

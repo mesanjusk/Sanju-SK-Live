@@ -1,7 +1,5 @@
-// Every design of an item or wedding card is a product of its own
-// (IDBackend/platform/itemDesigns.js); its page also shows the item's other designs.
-
-export const designName = (d) => (d?.name && d.code && d.name !== d.code ? `${d.name} (${d.code})` : d?.name || d?.code || 'Design');
+// Every design of an item or wedding card is a product of its own,
+// with its own page and photos (IDBackend/platform/itemDesigns.js).
 
 /** The item's own old address, or a link shared before designs had pages: where to go instead. */
 export function designAddress(product, designUuid) {

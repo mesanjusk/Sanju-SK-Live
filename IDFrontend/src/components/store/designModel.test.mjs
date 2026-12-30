@@ -1,10 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { choiceOf, designAddress, designName, photosOf } from './designModel.mjs';
-
-test('design names: name and code, once each', () => {
-  assert.deepEqual([{ name: 'Blue', code: 'VC-1' }, { name: 'VC-1', code: 'VC-1' }, { name: '', code: 'VC-2' }, {}].map(designName), ['Blue (VC-1)', 'VC-1', 'VC-2', 'Design']);
-});
+import { choiceOf, designAddress, photosOf } from './designModel.mjs';
 
 test('the old address of an item opens the design that was shared, else its first design', () => {
   const item = { unlisted: true, designs: [{ designUuid: 'a', productUuid: 'pa' }, { designUuid: 'b', productUuid: 'pb' }] };
