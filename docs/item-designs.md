@@ -12,15 +12,15 @@ Every design of an MIS item or wedding card number is a product of its own on sa
 
 | What | Where |
 |---|---|
-| Add designs | MIS → Items Report → the item or wedding card number → Photos, designs and add-ons. It also opens by itself after Add Item. "Add many designs" turns a pile of photos into designs in one go |
+| Add designs | MIS → Items Report → the item → Photos and designs → Add designs. Choose the photos; each photo becomes a design. The first time, the item's own photos are kept as its first design |
 | Order on the website | "Earlier" and "Later" on the same list |
-| Add-ons (lamination, front and back, acrylic, doori…) | The "Add-ons" tab of the same window. For every product, an item group, chosen items, a whole series of wedding cards, or one card number |
+| Add-ons (lamination, front and back, acrylic, doori…) | The "Add-ons" tab of the item. For every product, an item group, chosen items, a whole series of wedding cards, or one card number |
 | An add-on one design cannot have | The design → "Add-ons for this design" → untick it |
-| Hide a card or item with all its designs | "Card photos and show/hide", or "Item photos and show/hide" |
+| Hide a card or item with all its designs | "Card photos and show/hide", or the "Show on sanjusk.in" switch of the item |
 
 ## What customers see
 
-- The product page has the design's own photos, a row of small pictures for the other designs, and all designs of the item above "More like this".
+- The product page has the design's own photos with a thumbnail of each, a row of small pictures for the other designs, and all designs of the item above "More like this".
 - An item with add-ons asks for them on its page, with the price. Items without add-ons look as before.
 - An add-on whose price was not entered in MIS is not shown.
 - The price is the item's (or card's) price. A price held in Price check is held for all its designs; staff decide once.
