@@ -246,7 +246,7 @@ export const countMatching = (view, filter) => filterItems(view.listed, parseQue
 const shared = (a, b) => ['style', 'tradition', 'colour', 'material', 'tier'].reduce((n, k) => n + (a.attributes[k] || []).filter((v) => (b.attributes[k] || []).includes(v)).length, 0);
 /** Similar looks, then similar price. Photo-less items never crowd out photographed ones. */
 export function relatedItems(view, item, limit = 8) {
-  const pool = view.listed.filter((i) => i.productUuid !== item.productUuid && i.category.slug === item.category.slug && !(item.baseUuid && i.baseUuid === item.baseUuid));
+  const pool = view.listed.filter((i) => i.productUuid !== item.productUuid && i.category.slug === item.category.slug);
   const similar = pool.map((i) => ({ i, n: shared(item, i) * 4 + (i.quality.hasPhoto ? 3 : 0) + (i.brand === item.brand ? 1 : 0) }))
     .sort((a, b) => b.n - a.n || Math.abs(Number(a.i.code) - Number(item.code)) - Math.abs(Number(b.i.code) - Number(item.code)) || naturalCode(a.i).localeCompare(naturalCode(b.i))).slice(0, limit).map((r) => r.i);
   const taken = new Set(similar.map((i) => i.productUuid));
@@ -260,6 +260,5 @@ export function productDetail(view, item) {
     ...cardOf(item), slug: item.slug, pageUrl: item.pageUrl, images: item.images, description: item.description, specs: describeAttributes(item.attributes), attributes: item.attributes,
     pricing: item.pricing, priceHeld: item.priceHeld, videoUrl: item.videoUrl, inclusions: item.inclusions, exclusions: item.exclusions, faqs: item.faqs, customisation: item.customisation,
     deliveryNote: item.deliveryNote, seo: item.seo, ...relatedItems(view, item),
-    baseTitle: item.baseTitle || '', designs: (item.baseUuid ? view.designsOf.get(item.baseUuid) || [] : []).filter((i) => i.productUuid !== item.productUuid).map(cardOf),
   };
 }

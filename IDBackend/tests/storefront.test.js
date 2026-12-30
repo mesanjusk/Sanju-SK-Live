@@ -237,8 +237,8 @@ test('designs as products: price decided once on the item, own address, old addr
   for (const id of [base.productUuid, `sk-m-507-${base.productUuid.slice(0, 8)}`]) assert.equal(findProduct(view, id), zari);
   assert.equal(findProduct(view, ganesh.slug), ganesh);
   const page = productDetail(view, ganesh);
-  assert.deepEqual([page.baseTitle, page.designs.map((d) => d.name)], ['SK (M) 507', ['SK (M) 507 – Zari']]);
-  assert.ok(![...page.similar, ...page.budget].some((c) => c.id === zari.productUuid), 'shown once, not again under More like this');
+  assert.equal(page.designs, undefined, 'a design is a product of its own');
+  assert.equal(page.similar.filter((c) => c.id === zari.productUuid).length, 1, 'other designs are found under More like this');
   // The number finds every design of the card.
   assert.deepEqual(catalogueQuery(view, { q: 'M507' }).items.map((i) => i.name), ['SK (M) 507 – Zari', 'SK (M) 507 – Ganesh']);
   const { misSitemapPaths } = seo;

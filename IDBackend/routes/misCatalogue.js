@@ -135,7 +135,7 @@ export function createMisCatalogueRouter({ env = process.env, mongoose, connect 
       const product = c.byUuid.get(String(req.params.uuid)) || c.bySlug.get(String(req.params.uuid));
       if (!product) return res.status(404).json({ message: 'Product not found.' });
       const limit = Math.min(60, Math.max(1, Number(req.query.limit) || 24));
-      return res.json({ result: relatedProducts(c.listed.filter((p) => !p.baseUuid || p.baseUuid !== (product.baseUuid || product.productUuid)), product, limit).map(toPublicProduct) });
+      return res.json({ result: relatedProducts(c.listed, product, limit).map(toPublicProduct) });
     } catch (error) { return fail(res, error); }
   });
 

@@ -7,7 +7,6 @@ import StoreMasonry, { MasonrySkeleton } from '../components/store/StoreMasonry'
 import PhotoThumbs from '../components/store/PhotoThumbs';
 import ProductOptions, { defaultOptions, optionsBody } from '../components/store/ProductOptions';
 import { shopApi, shopMessage } from '../components/store/shopApi';
-import StoreDesigns, { DesignStrip } from '../components/store/StoreDesigns';
 import { choiceOf, designAddress, photosOf } from '../components/store/designModel.mjs';
 import { choicesReady, isPriceTable } from '../components/store/priceTableModel.mjs';
 import '../components/store/store.css';
@@ -32,24 +31,17 @@ export default function MisProduct() {
   const [adding, setAdding] = useState('');
   const [message, setMessage] = useState({ kind: '', text: '' });
   const [sizeFor, setSizeFor] = useState('');
-  const track = useRef(null), allDesigns = useRef(null), optionsBox = useRef(null);
+  const track = useRef(null), optionsBox = useRef(null);
   const [params] = useSearchParams();
-  // The other designs of the same item. Moving between them keeps the page in place.
-  const designs = product?.designs || [], design = designs.find((d) => d.productUuid === product.productUuid);
-  const family = useRef([]);
-  family.current = product?.unlisted ? [] : designs.map((d) => d.productUuid);
   const asks = Boolean(product?.options?.length);
 
   useEffect(() => {
     let active = true;
-    const sibling = family.current.includes(productUuid);
-    if (!sibling) { setProduct(undefined); setRelated(null); }
-    setImageIndex(0); setMessage({ kind: '', text: '' });
+    setProduct(undefined); setRelated(null); setImageIndex(0); setMessage({ kind: '', text: '' });
     track.current?.scrollTo({ left: 0 });
-    window.scrollTo({ top: 0, behavior: sibling ? 'smooth' : 'auto' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
     fetchMisProduct(productUuid)
-      // The quantity and size stay when another design is opened; add-ons start again, as they may differ.
-      .then((p) => { if (!active) return; setProduct(p); setOptions((o) => (sibling && o ? { ...defaultOptions(p, { ...o, addons: undefined }), choicesComplete: o.choicesComplete } : defaultOptions(p))); })
+      .then((p) => { if (!active) return; setProduct(p); setOptions(defaultOptions(p)); })
       .catch(() => { if (active) setProduct(null); });
     fetchMisRelated(productUuid, 30).then((rows) => active && setRelated(rows)).catch(() => active && setRelated([]));
     return () => { active = false; };
@@ -111,7 +103,7 @@ export default function MisProduct() {
           <div className="sk-store-empty"><p>This product is not available.</p><Link to="/catalogue" className="sk-store-btn">Browse all products</Link></div>
         )}
         {product && options && (
-          <article className={'sk-store-closeup' + (designs.length > 1 ? ' has-designs' : '')}>
+          <article className="sk-store-closeup">
             <div className="sk-store-closeup-media">
               <button type="button" className="sk-store-back" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/catalogue'))} aria-label="Back"><FaArrowLeft aria-hidden="true" /></button>
               {images.length ? (
@@ -123,7 +115,6 @@ export default function MisProduct() {
               ) : <div className="sk-store-pin-placeholder big"><span>{product.title}</span><small>Photo coming soon</small></div>}
               <PhotoThumbs photos={photos} at={imageIndex} onPick={showImage} />
             </div>
-            {designs.length > 1 && <DesignStrip designs={designs} chosen={design} onSeeAll={() => allDesigns.current?.scrollIntoView({ behavior: 'smooth' })} />}
             <div className="sk-store-closeup-row">
               <div className="sk-store-closeup-title">
                 <h1>{product.title}</h1>
@@ -158,12 +149,6 @@ export default function MisProduct() {
               </div>
             )}
           </article>
-        )}
-        {designs.length > 1 && (
-          <section className="sk-store-related" aria-labelledby="sk-all-designs" ref={allDesigns}>
-            <h2 id="sk-all-designs">All {designs.length} designs of {product.baseTitle}</h2>
-            <StoreDesigns designs={designs} chosen={design} />
-          </section>
         )}
         {product !== null && (
           <section className="sk-store-related" aria-label="More like this">
