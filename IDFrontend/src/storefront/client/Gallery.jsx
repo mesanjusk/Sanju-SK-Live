@@ -1,7 +1,8 @@
-// Photos of one product: the existing shop's carousel and dots, plus full screen.
+// Photos of one product: the existing shop's carousel and thumbnails, plus full screen.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaArrowLeft, FaExpand, FaTimes, FaWhatsapp } from 'react-icons/fa';
+import PhotoThumbs from '../../components/store/PhotoThumbs';
 import { Placeholder } from '../../components/store/StorePin';
 import { SHOP, photo, productMessage, waLink } from '../lib.mjs';
 
@@ -30,7 +31,7 @@ export default function Gallery({ product, whatsapp }) {
         {images.map((img, i) => <img key={img.url} src={photo(img.url, 900)} alt={name(i)} loading={i ? 'lazy' : 'eager'} />)}
       </div>
       <button type="button" className="st-round st-expand" aria-label="See full screen" onClick={() => dialog.current.showModal()}><FaExpand aria-hidden="true" /></button>
-      {images.length > 1 && <div className="sk-store-dots">{images.map((img, i) => <button type="button" key={img.url} aria-selected={i === at} aria-label={`Show ${name(i)}`} onClick={() => go(i)} />)}</div>}
+      <PhotoThumbs photos={images.map((img) => ({ src: img.url }))} at={at} onPick={go} />
       <dialog ref={dialog} className="st-full" aria-label={`Photos of ${product.name}`}>
         <button type="button" className="st-round st-x" aria-label="Close" onClick={() => dialog.current.close()}><FaTimes aria-hidden="true" /></button>
         <div className={zoom ? 'is-zoomed' : ''} onClick={tapZoom}><img src={photo(images[at].url, zoom ? 2000 : 1280)} alt={name(at)} style={zoom ? { transformOrigin: `${zoom.x}% ${zoom.y}%`, transform: 'scale(2.4)' } : undefined} /></div>

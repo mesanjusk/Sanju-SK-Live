@@ -4,6 +4,7 @@ import { FaArrowLeft, FaPen } from 'react-icons/fa';
 import { fetchMisProduct, fetchMisRelated, priceLabel } from '../components/mis/misCatalogueApi';
 import StoreHeader, { StoreDock } from '../components/store/StoreHeader';
 import StoreMasonry, { MasonrySkeleton } from '../components/store/StoreMasonry';
+import PhotoThumbs from '../components/store/PhotoThumbs';
 import ProductOptions, { defaultOptions, optionsBody } from '../components/store/ProductOptions';
 import { shopApi, shopMessage } from '../components/store/shopApi';
 import StoreDesigns, { DesignStrip } from '../components/store/StoreDesigns';
@@ -120,13 +121,7 @@ export default function MisProduct() {
                   ))}
                 </div>
               ) : <div className="sk-store-pin-placeholder big"><span>{product.title}</span><small>Photo coming soon</small></div>}
-              {images.length > 1 && (
-                <div className="sk-store-dots" role="tablist" aria-label="Choose photo">
-                  {images.map((src, i) => (
-                    <button type="button" key={src} role="tab" aria-selected={i === imageIndex} aria-label={`Photo ${i + 1} of ${images.length}`} onClick={() => showImage(i)} />
-                  ))}
-                </div>
-              )}
+              <PhotoThumbs photos={photos} at={imageIndex} onPick={showImage} />
             </div>
             {designs.length > 1 && <DesignStrip designs={designs} chosen={design} onSeeAll={() => allDesigns.current?.scrollIntoView({ behavior: 'smooth' })} />}
             <div className="sk-store-closeup-row">
